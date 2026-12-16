@@ -40,6 +40,14 @@
         {
           "enableRemoteNotifications": false
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "スペースの友達と写真を共有するために、写真へのアクセスを使います。",
+          "cameraPermission": "アルバムに載せる写真を撮るために、カメラを使います。",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

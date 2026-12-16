@@ -2,9 +2,11 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { PhotoGrid } from '@/components/photo-grid';
 import { AppText, Button, Card, Chip, Icon, Screen, SectionTitle } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { fetchRecentPhotos, subscribeToSpaceAlbums, type Photo } from '@/lib/albums';
 import { useUserId } from '@/lib/auth';
 import {
   daysUntil,
@@ -19,7 +21,7 @@ import {
 } from '@/lib/events';
 import { useSpace } from '@/lib/space-context';
 
-/** スペースのホーム。今はメンバーの表示と招待への案内（フェーズ7で充実させる） */
+/** スペースのホーム（近い予定・新しい写真・メンバー・招待） */
 export default function SpaceHomeTab() {
   const userId = useUserId();
   const { spaceId, space, members, reloadMembers } = useSpace();
@@ -42,6 +44,8 @@ export default function SpaceHomeTab() {
       </View>
 
       <UpcomingCard spaceId={spaceId} />
+
+      <AlbumCard spaceId={spaceId} />
 
       <Card style={styles.card}>
         <SectionTitle icon="people-outline" title={`メンバー ${members.length}人`} />
@@ -138,6 +142,62 @@ function UpcomingCard({ spaceId }: { spaceId: string }) {
           </Pressable>
         );
       })}
+    </Card>
+  );
+}
+
+/** 新しい写真（6 枚まで）とアルバムへの入り口 */
+function AlbumCard({ spaceId }: { spaceId: string }) {
+  const [photos, setPhotos] = useState<Photo[] | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setPhotos(await fetchRecentPhotos(spaceId, 6));
+    } catch {
+      // ホームでは写真が読めなくても他の表示を優先する（アルバムの画面でエラーを出す）
+      setPhotos([]);
+    }
+  }, [spaceId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+  useEffect(() => subscribeToSpaceAlbums(spaceId, load), [spaceId, load]);
+
+  const openAlbums = () => router.push({ pathname: '/space/[spaceId]/albums', params: { spaceId } });
+
+  return (
+    <Card style={styles.card}>
+      <SectionTitle
+        icon="images-outline"
+        title="アルバム"
+        right={
+          <Pressable accessibilityRole="link" onPress={openAlbums} hitSlop={8} style={styles.more}>
+            <AppText variant="label" color="primary">
+              すべて見る
+            </AppText>
+            <Icon name="chevron-forward" size={14} color="primary" />
+          </Pressable>
+        }
+      />
+      {photos?.length === 0 ? (
+        <>
+          <AppText color="textSecondary">旅行やイベントの写真を、アルバムにまとめてみんなで共有できます。</AppText>
+          <Button title="アルバムを見る" icon="images-outline" variant="secondary" onPress={openAlbums} />
+        </>
+      ) : (
+        photos && (
+          <PhotoGrid
+            photos={photos}
+            max={6}
+            onPress={(photo) =>
+              router.push({ pathname: '/space/[spaceId]/photo/[photoId]', params: { spaceId, photoId: photo.id } })
+            }
+          />
+        )
+      )}
     </Card>
   );
 }
