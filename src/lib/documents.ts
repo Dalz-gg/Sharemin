@@ -60,13 +60,17 @@ export type Document = {
   diary_date: string | null;
   pinned: boolean;
   visibility: Visibility;
+  /** ノートのページ・付箋の位置など（0008_notes_board.sql） */
+  content: Record<string, unknown>;
+  /** 日記の気分をメンバーに見せるか */
+  share_mood: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
 };
 
 const COLUMNS =
-  'id, space_id, kind, title, body, mood, diary_date, pinned, visibility, created_by, created_at, updated_at';
+  'id, space_id, kind, title, body, mood, diary_date, pinned, visibility, content, share_mood, created_by, created_at, updated_at';
 
 /** スペースの、ある種類の文書一覧（並び順は種類ごとに変える） */
 export async function fetchDocuments(spaceId: string, kind: DocumentKind): Promise<Document[]> {
@@ -111,6 +115,8 @@ export type DocumentValues = {
   diary_date: string | null;
   pinned: boolean;
   visibility: Visibility;
+  content: Record<string, unknown>;
+  share_mood: boolean;
 };
 
 export async function createDocument(
@@ -129,8 +135,9 @@ export async function createDocument(
 }
 
 export async function updateDocument(docId: string, values: Partial<DocumentValues>) {
-  const { error } = await supabase.from('documents').update(values).eq('id', docId);
+  const { data, error } = await supabase.from('documents').update(values).eq('id', docId).select('id');
   if (error) throw error;
+  if (!data?.length) throw new Error('document_not_editable');
 }
 
 export async function deleteDocument(docId: string) {
@@ -153,13 +160,31 @@ export function subscribeToSpaceDocuments(spaceId: string, onChange: () => void)
     .channel(`documents:${spaceId}:${Math.random().toString(36).slice(2)}`)
     .on(
       'postgres_changes',
-      { event: '*', schema: 'public', table: 'documents', filter: `space_id=eq.${spaceId}` },
+      { event: 'INSERT', schema: 'public', table: 'documents', filter: `space_id=eq.${spaceId}` },
       onChange,
     )
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'documents', filter: `space_id=eq.${spaceId}` },
+      onChange,
+    )
+    // 削除の知らせは絞り込みができないので、すべて受け取って読み直す
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'documents' }, onChange)
     .subscribe();
   return () => {
     supabase.removeChannel(channel);
   };
+}
+
+// ---------------------------------------------------------------------
+// みんなの気分（日記の気分だけ。本文が「自分だけ」でも、気分を見せる設定なら届く）
+// ---------------------------------------------------------------------
+export type SpaceMood = { user_id: string; diary_date: string; mood: MoodKey };
+
+export async function fetchSpaceMoods(spaceId: string, from: string, to: string): Promise<SpaceMood[]> {
+  const { data, error } = await supabase.rpc('space_moods', { p_space_id: spaceId, p_from: from, p_to: to });
+  if (error) throw error;
+  return ((data ?? []) as SpaceMood[]).filter((m) => isMoodKey(m.mood));
 }
 
 // ---------------------------------------------------------------------
@@ -175,9 +200,13 @@ export function todayKey(): string {
   return toDateKey(new Date());
 }
 
-/** 今週（月曜はじまり）の 7 日分の 'YYYY-MM-DD' */
-export function thisWeekKeys(today = new Date()): string[] {
-  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7));
+/** 今週（月曜はじまり）の 7 日分の 'YYYY-MM-DD'。weekOffset で前後の週 */
+export function thisWeekKeys(today = new Date(), weekOffset = 0): string[] {
+  const monday = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() - ((today.getDay() + 6) % 7) + weekOffset * 7,
+  );
   return Array.from({ length: 7 }, (_, i) =>
     toDateKey(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)),
   );

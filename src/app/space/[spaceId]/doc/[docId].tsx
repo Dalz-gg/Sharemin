@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
+import { NoteEditor } from '@/components/documents/note-editor';
+import { NoteReader } from '@/components/documents/note-reader';
 import { MoodBadge, MoodPicker } from '@/components/mood-mark';
 import {
   AppText,
@@ -65,6 +67,7 @@ export default function DocumentScreen() {
   const [mood, setMood] = useState<MoodKey | null>(null);
   const [diaryDate, setDiaryDate] = useState<string>(params.date || todayKey());
   const [pinned, setPinned] = useState(false);
+  const [shareMood, setShareMood] = useState(true);
   const [visibility, setVisibility] = useState<Visibility>(parseKind(params.kind) === 'diary' ? 'private' : 'space');
   // 新しい日記：選んだ日付の日記がもうあるとき、その日記
   const [sameDay, setSameDay] = useState<Document | null>(null);
@@ -80,6 +83,7 @@ export default function DocumentScreen() {
         setMood(isMoodKey(loaded.mood) ? loaded.mood : null);
         if (loaded.diary_date) setDiaryDate(loaded.diary_date);
         setPinned(loaded.pinned);
+        setShareMood(loaded.share_mood ?? true);
         setVisibility(loaded.visibility);
       })
       .catch((e) => setError(toMessage(e)))
@@ -120,7 +124,7 @@ export default function DocumentScreen() {
       title: title.trim(),
       body: body.replace(/\s+$/, ''),
       visibility,
-      ...(kind === 'diary' ? { mood, diary_date: diaryDate } : {}),
+      ...(kind === 'diary' ? { mood, diary_date: diaryDate, share_mood: shareMood } : {}),
       ...(kind === 'memo' ? { pinned } : {}),
     };
     try {
@@ -162,9 +166,35 @@ export default function DocumentScreen() {
   }
 
   const isOwner = members.some((m) => m.user_id === userId && m.role === 'owner');
-  const canEdit = isNew || doc?.created_by === userId;
+  const isAuthor = isNew || doc?.created_by === userId;
+  // ホワイトボードの付箋（メンバー全員に公開のメモ）は、だれでも書き換えられる
+  const canEdit = isAuthor || (doc?.kind === 'memo' && doc.visibility === 'space');
   const canDelete = doc !== null && (doc.created_by === userId || (isOwner && doc.visibility === 'space'));
   const screenTitle = isNew ? `新しい${info.label}` : canEdit ? `${info.label}を編集` : info.label;
+
+  // 思い出アルバムノート
+  if (kind === 'note') {
+    if (canEdit) {
+      return (
+        <Screen>
+          <NoteEditor doc={doc} canDelete={canDelete} />
+        </Screen>
+      );
+    }
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: 'ノート' }} />
+        {doc && (
+          <NoteReader doc={doc} author={memberName(doc.created_by)} note={`書き直せるのは、作った ${memberName(doc.created_by)} さんだけです。`} />
+        )}
+        <ErrorText message={error} />
+        {canDelete && (
+          <Button title="削除" variant="danger" icon="trash-outline" onPress={remove} loading={busy === 'delete'} />
+        )}
+        {doc && <HistoryCard doc={doc} memberName={memberName} />}
+      </Screen>
+    );
+  }
 
   // 書いた本人以外は読むだけ
   if (!canEdit && doc) {
@@ -214,25 +244,28 @@ export default function DocumentScreen() {
       )}
 
       <TextField
-        label={kind === 'note' ? 'タイトル' : 'タイトル（なくても大丈夫）'}
+        label="タイトル（なくても大丈夫）"
         value={title}
         onChangeText={setTitle}
-        placeholder={kind === 'note' ? '例：京都旅行のしおり' : kind === 'diary' ? '例：みんなで鍋をした' : ''}
+        placeholder={kind === 'diary' ? '例：みんなで鍋をした' : ''}
         maxLength={60}
-        autoFocus={isNew && kind === 'note'}
       />
 
       <BodyField
-        label={kind === 'diary' ? '本文' : kind === 'memo' ? 'メモ' : '本文'}
+        label={kind === 'memo' ? 'メモ' : '本文'}
         value={body}
         onChange={setBody}
-        placeholder={kind === 'diary' ? '今日はどんな一日でしたか？' : kind === 'memo' ? 'メモを書く…' : '自由に書けます'}
-        autoFocus={isNew && kind !== 'note'}
+        placeholder={kind === 'diary' ? '今日はどんな一日でしたか？' : 'メモを書く…'}
+        autoFocus={isNew}
       />
 
       {kind === 'memo' && <PinToggle pinned={pinned} onChange={setPinned} />}
 
-      <View style={styles.field}>
+      {kind === 'diary' && visibility === 'private' && (
+        <ShareMoodToggle value={shareMood} onChange={setShareMood} />
+      )}
+
+      {isAuthor && <View style={styles.field}>
         <AppText variant="label" color="textSecondary">
           公開範囲
         </AppText>
@@ -246,10 +279,12 @@ export default function DocumentScreen() {
         />
         <AppText variant="small" color="textTertiary">
           {visibility === 'space'
-            ? 'スペースのメンバー全員が読めます。書き直せるのはあなただけです。'
+            ? kind === 'memo'
+              ? 'ホワイトボードに貼られ、メンバー全員が読んだり書き直したりできます。'
+              : 'スペースのメンバー全員が読めます。書き直せるのはあなただけです。'
             : 'あなただけが読めます。あとから公開もできます。'}
         </AppText>
-      </View>
+      </View>}
 
       <ErrorText message={error} />
       <Button
@@ -299,6 +334,36 @@ function BodyField({
   );
 }
 
+function ShareMoodToggle({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      onPress={() => onChange(!value)}
+      style={[
+        styles.pin,
+        {
+          backgroundColor: value ? theme.primarySoft : theme.surface,
+          borderColor: value ? theme.primary : theme.border,
+        },
+      ]}>
+      <Icon name={value ? 'happy-outline' : 'eye-off-outline'} size={20} color={value ? 'primary' : 'textTertiary'} />
+      <View style={styles.flex}>
+        <AppText variant="heading" color={value ? 'primary' : 'text'}>
+          気分だけはみんなに見せる
+        </AppText>
+        <AppText variant="small" color="textSecondary">
+          {value
+            ? '本文は自分だけのまま、気分のスタンプだけが「みんなの気分」に出ます。'
+            : '気分も自分だけのひみつにします。'}
+        </AppText>
+      </View>
+    </Pressable>
+  );
+}
+
+/** ピン留め（ホワイトボードでは、動かないように固定する） */
 function PinToggle({ pinned, onChange }: { pinned: boolean; onChange: (pinned: boolean) => void }) {
   const theme = useTheme();
   return (
@@ -316,10 +381,10 @@ function PinToggle({ pinned, onChange }: { pinned: boolean; onChange: (pinned: b
       <Icon name={pinned ? 'pin' : 'pin-outline'} size={20} color={pinned ? 'primary' : 'textTertiary'} />
       <View style={styles.flex}>
         <AppText variant="heading" color={pinned ? 'primary' : 'text'}>
-          ピン留め
+          ピン留め（固定）
         </AppText>
         <AppText variant="small" color="textSecondary">
-          メモの一覧で、いちばん上に表示します。
+          ホワイトボードの上で、動かせないように固定します。
         </AppText>
       </View>
     </Pressable>

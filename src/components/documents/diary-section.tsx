@@ -1,20 +1,26 @@
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { MemberAvatar } from '@/components/member-avatar';
 import { MoodBadge, MoodPlaceholder } from '@/components/mood-mark';
-import { AppText, Button, Card, EmptyState, Icon, SectionTitle } from '@/components/ui';
+import { AppText, Button, Card, EmptyState, ErrorText, Icon, SectionTitle } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import {
   DocumentKinds,
+  fetchSpaceMoods,
   firstLine,
   formatDiaryDate,
   Moods,
   thisWeekKeys,
   todayKey,
   type Document,
+  type MoodKey,
 } from '@/lib/documents';
+import { toMessage } from '@/lib/errors';
+import { formatDate } from '@/lib/lists';
 import { useSpace } from '@/lib/space-context';
 
 const WEEKDAYS = ['月', '火', '水', '木', '金', '土', '日'];
@@ -54,6 +60,7 @@ export function DiarySection({ docs }: { docs: Document[] }) {
         variant={mine.has(today) ? 'secondary' : 'primary'}
         onPress={() => openDay(today)}
       />
+      <EveryoneMoods docs={docs} today={today} />
 
       {docs.length === 0 ? (
         <EmptyState icon={DocumentKinds.diary.icon} title="日記はまだありません" message={DocumentKinds.diary.empty} />
@@ -123,6 +130,122 @@ function WeekStrip({
   );
 }
 
+/** みんなの気分：メンバーごとに、1 週間の気分を並べる */
+function EveryoneMoods({ docs, today }: { docs: Document[]; today: string }) {
+  const theme = useTheme();
+  const userId = useUserId();
+  const { spaceId, members, memberName } = useSpace();
+  const [week, setWeek] = useState(0);
+  const [moods, setMoods] = useState<Record<string, MoodKey>>({});
+  const [error, setError] = useState<string | null>(null);
+  const days = thisWeekKeys(new Date(), week);
+
+  const from = days[0];
+  const to = days[6];
+  useEffect(() => {
+    let active = true;
+    fetchSpaceMoods(spaceId, from, to)
+      .then((list) => {
+        if (!active) return;
+        setError(null);
+        setMoods(Object.fromEntries(list.map((m) => [`${m.user_id}:${m.diary_date}`, m.mood])));
+      })
+      .catch((e) => active && setError(toMessage(e)));
+    return () => {
+      active = false;
+    };
+    // 日記が変わったら（友達が書いたときも）読み直す
+  }, [spaceId, from, to, docs]);
+
+  // 自分を先頭に
+  const people = [...members].sort((a, b) => (a.user_id === userId ? -1 : b.user_id === userId ? 1 : 0));
+  const todayMoods = people.filter((m) => moods[`${m.user_id}:${today}`]);
+
+  return (
+    <Card style={styles.week}>
+      <SectionTitle
+        icon="people-outline"
+        title="みんなの気分"
+        right={
+          <View style={styles.weekNav}>
+            <Pressable accessibilityRole="button" accessibilityLabel="前の週" hitSlop={8} onPress={() => setWeek((w) => w - 1)}>
+              <Icon name="chevron-back" size={18} color="textSecondary" />
+            </Pressable>
+            <AppText variant="small" color="textSecondary">
+              {week === 0 ? '今週' : `${formatDate(from)}〜`}
+            </AppText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="次の週"
+              hitSlop={8}
+              disabled={week >= 0}
+              onPress={() => setWeek((w) => Math.min(0, w + 1))}
+              style={{ opacity: week >= 0 ? 0.3 : 1 }}>
+              <Icon name="chevron-forward" size={18} color="textSecondary" />
+            </Pressable>
+          </View>
+        }
+      />
+      <ErrorText message={error} />
+
+      {week === 0 && (
+        <View style={[styles.todayRow, { backgroundColor: theme.surfaceMuted }]}>
+          <AppText variant="label" color="textSecondary">
+            今日
+          </AppText>
+          {todayMoods.length === 0 ? (
+            <AppText variant="small" color="textTertiary">
+              まだだれも気分を記録していません
+            </AppText>
+          ) : (
+            todayMoods.map((m) => {
+              const mood = moods[`${m.user_id}:${today}`];
+              return (
+                <View key={m.user_id} style={styles.todayChip}>
+                  <MoodBadge mood={mood} size={22} />
+                  <AppText variant="small" numberOfLines={1}>
+                    {m.user_id === userId ? '自分' : memberName(m.user_id)}
+                  </AppText>
+                </View>
+              );
+            })
+          )}
+        </View>
+      )}
+
+      <View style={styles.gridHeader}>
+        <View style={styles.nameCol} />
+        {days.map((date, i) => (
+          <AppText key={date} variant="small" color={date === today ? 'primary' : 'textTertiary'} style={styles.dayLabel}>
+            {WEEKDAYS[i]}
+          </AppText>
+        ))}
+      </View>
+      {people.map((m) => (
+        <View key={m.user_id} style={styles.gridRow}>
+          <View style={[styles.nameCol, styles.nameCell]}>
+            <MemberAvatar userId={m.user_id} name={memberName(m.user_id)} size={22} />
+            <AppText variant="small" numberOfLines={1} style={styles.flexShrink}>
+              {m.user_id === userId ? '自分' : memberName(m.user_id)}
+            </AppText>
+          </View>
+          {days.map((date) => {
+            const mood = moods[`${m.user_id}:${date}`];
+            return (
+              <View key={date} style={[styles.dayCol, date === today && { backgroundColor: theme.primarySoft, borderRadius: 8 }]}>
+                {mood ? <MoodBadge mood={mood} size={26} /> : <View style={[styles.emptyDot, { backgroundColor: theme.border }]} />}
+              </View>
+            );
+          })}
+        </View>
+      ))}
+      <AppText variant="small" color="textTertiary">
+        日記の本文を「自分だけ」にしていても、気分だけは見せられます（日記を書く画面で選べます）。
+      </AppText>
+    </Card>
+  );
+}
+
 function DiaryCard({ entry }: { entry: Document }) {
   const userId = useUserId();
   const { spaceId, memberName } = useSpace();
@@ -177,4 +300,22 @@ const styles = StyleSheet.create({
   entry: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.three },
   entryBody: { flex: 1, gap: Spacing.half },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + 2 },
+  weekNav: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  todayRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.two,
+    borderRadius: Radius.medium,
+  },
+  todayChip: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  gridHeader: { flexDirection: 'row', alignItems: 'center' },
+  gridRow: { flexDirection: 'row', alignItems: 'center', minHeight: 34 },
+  nameCol: { width: 84 },
+  nameCell: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingRight: Spacing.one },
+  dayCol: { flex: 1, alignItems: 'center', justifyContent: 'center', textAlign: 'center', paddingVertical: 3, minHeight: 32 },
+  dayLabel: { flex: 1, textAlign: 'center' },
+  emptyDot: { width: 6, height: 6, borderRadius: 3 },
+  flexShrink: { flexShrink: 1 },
 });

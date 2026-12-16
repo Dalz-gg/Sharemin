@@ -60,7 +60,8 @@ export default function NotesTab() {
   );
 
   return (
-    <Screen>
+    // メモ（ホワイトボード）は、ボードの中で手書きやドラッグをするので、画面全体はスクロールさせない
+    <Screen scroll={kind !== 'memo'}>
       <SegmentedControl<DocumentKind>
         value={kind}
         onChange={changeKind}
