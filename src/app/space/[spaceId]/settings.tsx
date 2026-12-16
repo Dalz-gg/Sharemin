@@ -12,6 +12,7 @@ import {
   Icon,
   Screen,
   SectionTitle,
+  SegmentedControl,
   TextField,
 } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -24,8 +25,11 @@ import {
   createInvite,
   deleteSpace,
   removeMember,
+  SpaceKindOrder,
+  SpaceKinds,
   updateSpace,
   type Invite,
+  type SpaceKind,
   type SpaceMember,
 } from '@/lib/spaces';
 
@@ -41,6 +45,16 @@ export default function SpaceSettingsScreen() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const isOwner = members.some((m) => m.user_id === userId && m.role === 'owner');
+  const kind: SpaceKind = space?.kind ?? 'group';
+  const pairFull = kind === 'pair' && members.length >= 2;
+
+  const changeKind = (next: SpaceKind) =>
+    run('kind', async () => {
+      if (next === kind) return;
+      if (next === 'pair' && members.length > 2) throw new Error('pair_too_many');
+      await updateSpace(spaceId, { kind: next });
+      await reload();
+    });
 
   useFocusEffect(
     useCallback(() => {
@@ -125,11 +139,15 @@ export default function SpaceSettingsScreen() {
 
       {/* 招待 */}
       <Card style={styles.card}>
-        <SectionTitle icon="paper-plane-outline" title="友達を招待" />
+        <SectionTitle icon="paper-plane-outline" title={kind === 'pair' ? '相手を招待' : '友達を招待'} />
         <AppText color="textSecondary" variant="small">
-          招待コードは 7 日間、20 人まで使えます。
+          {kind === 'pair'
+            ? '2人用のスペースです。招待コードで相手 1 人が参加できます（7 日間有効）。'
+            : '招待コードは 7 日間、20 人まで使えます。'}
         </AppText>
-        {invite ? (
+        {pairFull ? (
+          <AppText color="textTertiary">メンバーが 2 人そろっているので、これ以上は招待できません。</AppText>
+        ) : invite ? (
           <>
             <View style={[styles.codeBox, { backgroundColor: theme.primarySoft }]}>
               <AppText variant="display" color="primary" style={styles.code} selectable>
@@ -146,6 +164,30 @@ export default function SpaceSettingsScreen() {
           </>
         ) : (
           <Button title="招待コードを作る" onPress={makeInvite} loading={busy === 'invite'} />
+        )}
+      </Card>
+
+      {/* 種類（2人用・グループ） */}
+      <Card style={styles.card}>
+        <SectionTitle icon={SpaceKinds[kind].icon} title={`スペースの種類：${SpaceKinds[kind].label}`} />
+        <AppText color="textSecondary" variant="small">
+          {SpaceKinds[kind].description}
+        </AppText>
+        {isOwner && (
+          <SegmentedControl<SpaceKind>
+            value={kind}
+            onChange={changeKind}
+            options={SpaceKindOrder.map((value) => ({
+              value,
+              label: SpaceKinds[value].label,
+              icon: SpaceKinds[value].icon,
+            }))}
+          />
+        )}
+        {isOwner && members.length > 2 && (
+          <AppText color="textTertiary" variant="small">
+            3 人以上いるので、2人用にはできません。
+          </AppText>
         )}
       </Card>
 

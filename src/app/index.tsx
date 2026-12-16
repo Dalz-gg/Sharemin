@@ -15,7 +15,7 @@ import {
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toMessage } from '@/lib/errors';
-import { fetchMySpaces, type Space } from '@/lib/spaces';
+import { fetchMySpaces, SpaceKindOrder, SpaceKinds, type Space } from '@/lib/spaces';
 
 /** スペース一覧（ログイン後に最初に出る画面） */
 export default function SpaceListScreen() {
@@ -73,23 +73,41 @@ export default function SpaceListScreen() {
             />
           )}
 
-          <View style={styles.list}>
-            {spaces?.map((space) => (
-              <Card
-                key={space.id}
-                onPress={() =>
-                  router.push({ pathname: '/space/[spaceId]', params: { spaceId: space.id } })
-                }>
-                <View style={styles.row}>
-                  <SpaceBadge icon={space.icon} color={space.color} />
-                  <AppText variant="heading" style={styles.flex} numberOfLines={1}>
-                    {space.name}
+          {/* 2人用とグループ用で分けて並べる */}
+          {SpaceKindOrder.map((kind) => {
+            const group = (spaces ?? []).filter((space) => (space.kind ?? 'group') === kind);
+            if (!group.length) return null;
+            return (
+              <View key={kind} style={styles.section}>
+                <View style={styles.sectionHead}>
+                  <Icon name={SpaceKinds[kind].icon} size={16} color="textSecondary" />
+                  <AppText variant="label" color="textSecondary">
+                    {SpaceKinds[kind].section}
                   </AppText>
-                  <Icon name="chevron-forward" size={18} color="textTertiary" />
+                  <AppText variant="small" color="textTertiary">
+                    {group.length}
+                  </AppText>
                 </View>
-              </Card>
-            ))}
-          </View>
+                <View style={styles.list}>
+                  {group.map((space) => (
+                    <Card
+                      key={space.id}
+                      onPress={() =>
+                        router.push({ pathname: '/space/[spaceId]', params: { spaceId: space.id } })
+                      }>
+                      <View style={styles.row}>
+                        <SpaceBadge icon={space.icon} color={space.color} />
+                        <AppText variant="heading" style={styles.flex} numberOfLines={1}>
+                          {space.name}
+                        </AppText>
+                        <Icon name="chevron-forward" size={18} color="textTertiary" />
+                      </View>
+                    </Card>
+                  ))}
+                </View>
+              </View>
+            );
+          })}
 
           <View style={styles.actions}>
             <Button title="スペースを作る" icon="add" onPress={() => router.push('/new-space')} />
@@ -115,6 +133,8 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.three,
   },
+  section: { gap: Spacing.two },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.one },
   list: { gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   flex: { flex: 1 },

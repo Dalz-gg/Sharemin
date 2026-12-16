@@ -63,9 +63,14 @@ export default function SpaceHomeTab() {
 
       {members.length <= 1 && (
         <Card style={styles.card}>
-          <SectionTitle icon="paper-plane-outline" title="友達を招待しよう" />
+          <SectionTitle
+            icon="paper-plane-outline"
+            title={space?.kind === 'pair' ? '相手を招待しよう' : '友達を招待しよう'}
+          />
           <AppText color="textSecondary">
-            招待コードを作って友達に送ると、このスペースに参加してもらえます。
+            {space?.kind === 'pair'
+              ? '招待コードを作って相手に送ると、2 人のスペースが始められます。'
+              : '招待コードを作って友達に送ると、このスペースに参加してもらえます。'}
           </AppText>
           <Button title="招待コードを作る" onPress={openSettings} />
         </Card>

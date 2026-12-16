@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { SpaceAppearancePicker } from '@/components/space-appearance-picker';
-import { AppText, Button, ErrorText, Screen, SpaceBadge, TextField } from '@/components/ui';
+import { AppText, Button, ErrorText, Screen, SegmentedControl, SpaceBadge, TextField } from '@/components/ui';
 import { DEFAULT_SPACE_COLOR, DEFAULT_SPACE_ICON, Spacing } from '@/constants/theme';
 import { toMessage } from '@/lib/errors';
-import { createSpace } from '@/lib/spaces';
+import { createSpace, SpaceKindOrder, SpaceKinds, type SpaceKind } from '@/lib/spaces';
 
 export default function NewSpaceScreen() {
+  const [kind, setKind] = useState<SpaceKind>('group');
   const [name, setName] = useState('');
   const [icon, setIcon] = useState<string>(DEFAULT_SPACE_ICON);
   const [color, setColor] = useState<string>(DEFAULT_SPACE_COLOR);
@@ -20,7 +21,7 @@ export default function NewSpaceScreen() {
     if (!name.trim()) return setError('スペースの名前を入力してください。');
     setLoading(true);
     try {
-      const space = await createSpace(name.trim(), icon, color);
+      const space = await createSpace(name.trim(), icon, color, kind);
       router.dismissTo({ pathname: '/space/[spaceId]', params: { spaceId: space.id } });
     } catch (e) {
       setError(toMessage(e));
@@ -35,11 +36,29 @@ export default function NewSpaceScreen() {
         <AppText variant="title">{name.trim() || 'スペースの名前'}</AppText>
       </View>
 
+      <View style={styles.kind}>
+        <AppText variant="label" color="textSecondary">
+          種類
+        </AppText>
+        <SegmentedControl<SpaceKind>
+          value={kind}
+          onChange={setKind}
+          options={SpaceKindOrder.map((value) => ({
+            value,
+            label: SpaceKinds[value].label,
+            icon: SpaceKinds[value].icon,
+          }))}
+        />
+        <AppText variant="small" color="textTertiary">
+          {SpaceKinds[kind].description}あとから設定で変えられます。
+        </AppText>
+      </View>
+
       <TextField
         label="名前"
         value={name}
         onChangeText={setName}
-        placeholder="例：親友3人、京都旅行メンバー"
+        placeholder={kind === 'pair' ? '例：ゆうきとはると' : '例：親友3人、京都旅行メンバー'}
         maxLength={30}
       />
       <SpaceAppearancePicker icon={icon} color={color} onChangeIcon={setIcon} onChangeColor={setColor} />
@@ -51,5 +70,6 @@ export default function NewSpaceScreen() {
 }
 
 const styles = StyleSheet.create({
+  kind: { gap: Spacing.two },
   preview: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
 });

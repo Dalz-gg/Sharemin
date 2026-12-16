@@ -1,10 +1,33 @@
+import type { IconName } from '@/components/ui';
+
 import { supabase } from './supabase';
+
+/** スペースの種類：2人用（メンバーは 2 人まで）とグループ用 */
+export type SpaceKind = 'pair' | 'group';
+
+export const SpaceKinds: Record<SpaceKind, { label: string; section: string; icon: IconName; description: string }> = {
+  pair: {
+    label: '2人用',
+    section: '2人のスペース',
+    icon: 'chatbubbles-outline',
+    description: 'あなたと相手の 2 人だけのスペースです。3 人目は参加できません。',
+  },
+  group: {
+    label: 'グループ',
+    section: 'グループ',
+    icon: 'people-outline',
+    description: '友達を何人でも招待できるスペースです。',
+  },
+};
+
+export const SpaceKindOrder: SpaceKind[] = ['pair', 'group'];
 
 export type Space = {
   id: string;
   name: string;
   icon: string;
   color: string;
+  kind: SpaceKind;
   created_by: string;
   created_at: string;
 };
@@ -37,7 +60,7 @@ export type Invite = {
 export async function fetchMySpaces(): Promise<Space[]> {
   const { data, error } = await supabase
     .from('spaces')
-    .select('id, name, icon, color, created_by, created_at')
+    .select('id, name, icon, color, kind, created_by, created_at')
     .order('created_at', { ascending: false });
   if (error) throw error;
   return data ?? [];
@@ -46,18 +69,19 @@ export async function fetchMySpaces(): Promise<Space[]> {
 export async function fetchSpace(spaceId: string): Promise<Space | null> {
   const { data, error } = await supabase
     .from('spaces')
-    .select('id, name, icon, color, created_by, created_at')
+    .select('id, name, icon, color, kind, created_by, created_at')
     .eq('id', spaceId)
     .maybeSingle();
   if (error) throw error;
   return data;
 }
 
-export async function createSpace(name: string, icon: string, color: string): Promise<Space> {
+export async function createSpace(name: string, icon: string, color: string, kind: SpaceKind): Promise<Space> {
   const { data, error } = await supabase.rpc('create_space', {
     p_name: name,
     p_icon: icon,
     p_color: color,
+    p_kind: kind,
   });
   if (error) throw error;
   return data as Space;
@@ -65,7 +89,7 @@ export async function createSpace(name: string, icon: string, color: string): Pr
 
 export async function updateSpace(
   spaceId: string,
-  values: Partial<Pick<Space, 'name' | 'icon' | 'color'>>,
+  values: Partial<Pick<Space, 'name' | 'icon' | 'color' | 'kind'>>,
 ): Promise<void> {
   const { error } = await supabase.from('spaces').update(values).eq('id', spaceId);
   if (error) throw error;

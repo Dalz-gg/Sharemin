@@ -9,6 +9,7 @@ iPhone・Android・Web の 3 つに、1 つのコードで対応しています�
 
 - メールアドレスとパスワードで新規登録・ログイン
 - スペース（共有グループ）を作り、招待コードで友達を呼ぶ
+  - 「2人用」（2 人まで）か「グループ」を選べる。スペース一覧も 2 人用とグループで分けて表示
 - **ホーム**：近い予定・記念日（あと◯日）、新しい写真、メンバー、招待
 - **やりたいこと**（スペースのみんなで共有）
   - 横長のカードで一覧。種類（やりたい・買いたい・行きたい・食べたい・読みたい・観たい・聴きたい・やめたい・祝いたい・○○たい）ごとにプルダウンで絞り込み
@@ -93,7 +94,7 @@ npm install
    - Region（地域）は **Northeast Asia (Tokyo)** を選ぶ
    - Database Password は自分だけが分かる場所に保存する（アプリには書きません）
 2. 左のメニューの **SQL Editor** を開き、このリポジトリの `supabase/migrations/` にある SQL を
-   **番号順に**（`0001_foundation.sql` → `0002_lists.sql` → `0003_events.sql` → `0004_documents.sql` → `0005_talk.sql` → `0006_albums.sql` → `0007_lists_v2.sql` → `0008_notes_board.sql`）1 つずつ、中身をすべて貼り付けて **Run** を押す
+   **番号順に**（`0001_foundation.sql` → `0002_lists.sql` → `0003_events.sql` → `0004_documents.sql` → `0005_talk.sql` → `0006_albums.sql` → `0007_lists_v2.sql` → `0008_notes_board.sql` → `0009_space_kind.sql`）1 つずつ、中身をすべて貼り付けて **Run** を押す
    （「Success」と出れば OK。テーブルと権限ルール、リアルタイム配信、写真の保存場所（Storage の `photos`）ができます）
 3. **開発中だけのおすすめ設定**：Authentication → Sign In / Providers → Email の
    **Confirm email** をオフにする。オフにすると、登録してすぐログインできます

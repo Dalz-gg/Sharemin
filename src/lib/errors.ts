@@ -49,6 +49,8 @@ export function toMessage(error: unknown): string {
     ['row-level security policy for table "todo_reactions"', 'この TODO にはリアクションできません。'],
     ['Payload too large', '写真のサイズが大きすぎます。'],
     ['mime type', 'この形式の画像は追加できません。'],
+    ['pair_full', 'このスペースは 2人用で、メンバーがすでに 2 人そろっています。'],
+    ['pair_too_many', '3 人以上いるスペースは 2人用にできません。'],
     ['Network request failed', '通信できませんでした。インターネット接続を確かめてください。'],
     ['Failed to fetch', '通信できませんでした。インターネット接続を確かめてください。'],
   ];
