@@ -49,7 +49,7 @@ import { useSpace } from '@/lib/space-context';
  * 編集できない人（作った人でもオーナーでもない人）には、詳細だけを見せる
  */
 export default function EventFormScreen() {
-  const params = useLocalSearchParams<{ eventId?: string; date?: string; kind?: EventKind }>();
+  const params = useLocalSearchParams<{ eventId?: string; date?: string; time?: string; kind?: EventKind }>();
   const userId = useUserId();
   const { spaceId, members, memberName } = useSpace();
 
@@ -62,9 +62,15 @@ export default function EventFormScreen() {
   const [kind, setKind] = useState<EventKind>(params.kind === 'anniversary' ? 'anniversary' : 'event');
   const [title, setTitle] = useState('');
   const [date, setDate] = useState<string | null>(params.date ?? toDateKey(new Date()));
+  // カレンダーの時間の欄から開いたときは、その時刻から 1 時間の予定にする
+  const fromSlot = params.kind !== 'anniversary' && /^\d{2}:\d{2}$/.test(params.time ?? '');
   const [allDay, setAllDay] = useState(params.kind === 'anniversary');
-  const [startTime, setStartTime] = useState('10:00');
-  const [endTime, setEndTime] = useState<string | null>(null);
+  const [startTime, setStartTime] = useState(fromSlot ? params.time! : '10:00');
+  const [endTime, setEndTime] = useState<string | null>(() => {
+    if (!fromSlot) return null;
+    const hour = Number(params.time!.slice(0, 2));
+    return hour < 23 ? `${String(hour + 1).padStart(2, '0')}:${params.time!.slice(3)}` : null;
+  });
   const [repeat, setRepeat] = useState<EventRepeat>(params.kind === 'anniversary' ? 'yearly' : 'none');
   const [location, setLocation] = useState('');
   const [note, setNote] = useState('');

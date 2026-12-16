@@ -36,6 +36,12 @@
       "expo-sqlite",
       "@react-native-community/datetimepicker",
       [
+        "expo-calendar",
+        {
+          "calendarPermission": "iPhone のカレンダー（iCloud など）の予定を、Sharemin のカレンダーに表示するために使います。"
+        }
+      ],
+      [
         "expo-notifications",
         {
           "enableRemoteNotifications": false

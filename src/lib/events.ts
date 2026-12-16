@@ -224,17 +224,26 @@ export function addDays(date: Date, days: number): Date {
 }
 
 /**
- * 月のカレンダーの表に並べる日（日曜はじまり。前後の月の日も含めて、週の数 × 7 日）
- * month は 0〜11
+ * 月のカレンダーの表に並べる日（前後の月の日も含めて、週の数 × 7 日）
+ * month は 0〜11。weekStart は週の始まり（0：日曜 / 1：月曜）
  */
-export function monthGrid(year: number, month: number): Date[] {
-  const first = new Date(year, month, 1);
-  const start = addDays(first, -first.getDay());
-  const last = new Date(year, month + 1, 0);
-  const end = addDays(last, 6 - last.getDay());
+export function monthGrid(year: number, month: number, weekStart: 0 | 1 = 0): Date[] {
+  const start = startOfWeek(new Date(year, month, 1), weekStart);
+  const end = addDays(startOfWeek(new Date(year, month + 1, 0), weekStart), 6);
   const days: Date[] = [];
   for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
   return days;
+}
+
+/** その日を含む週の、始まりの日（weekStart：0 日曜 / 1 月曜） */
+export function startOfWeek(date: Date, weekStart: 0 | 1 = 0): Date {
+  const diff = (date.getDay() - weekStart + 7) % 7;
+  return addDays(startOfDay(date), -diff);
+}
+
+/** 週の始まりに合わせた曜日の並び（Weekdays の番号＝getDay() の値） */
+export function weekdayOrder(weekStart: 0 | 1 = 0): number[] {
+  return [0, 1, 2, 3, 4, 5, 6].map((i) => (i + weekStart) % 7);
 }
 
 /** 今日から何日後か（今日は 0、昨日は -1） */
