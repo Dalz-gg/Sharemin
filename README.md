@@ -83,7 +83,26 @@ notepad .env.local
 メモ帳が開いたら、2 行の値を自分の Project URL と Publishable key に書き換えて保存します。
 `.env.local` は GitHub には保存されません。
 
-### 5. 起動する
+### 5. Expo アカウントでサインインする（iPhone で試す場合は必須）
+
+iPhone の Expo Go で開くには、パソコンの Expo CLI とスマホの Expo Go が
+**同じ Expo アカウント**でサインインしている必要があります（Android は不要）。
+
+1. アカウントが無ければ https://expo.dev/signup で無料で作る
+2. パソコンでサインインする
+
+   ```powershell
+   npx expo login
+   ```
+
+3. スマホの Expo Go を開き、右上の人のアイコンから同じアカウントでサインインする
+4. 確かめたいときは、パソコンで次を実行するとサインイン中のアカウント名が出ます
+
+   ```powershell
+   npx expo whoami
+   ```
+
+### 6. 起動する
 
 ```powershell
 npx expo start
