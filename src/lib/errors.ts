@@ -17,6 +17,8 @@ export function toMessage(error: unknown): string {
     ['code_used_up', 'この招待コードは使える人数に達しました。新しいコードをもらってください。'],
     ['not_a_member', 'このスペースのメンバーではありません。'],
     ['assignee_not_member', '担当にできるのは、このスペースのメンバーだけです。'],
+    ['event_not_editable', 'この予定を変更・削除できるのは、作った人とスペースのオーナーだけです。'],
+    ['events_check', '終わりの時刻は、始まりより後にしてください。'],
     ['Network request failed', '通信できませんでした。インターネット接続を確かめてください。'],
     ['Failed to fetch', '通信できませんでした。インターネット接続を確かめてください。'],
   ];
