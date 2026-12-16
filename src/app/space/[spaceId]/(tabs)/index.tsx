@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PhotoGrid } from '@/components/photo-grid';
-import { AppText, Button, Card, Chip, Icon, Screen, SectionTitle } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { MemberAvatar } from '@/components/member-avatar';
+import { AppText, Button, Card, Icon, IconBadge, Screen, SectionTitle, type IconName } from '@/components/ui';
+import { Radius, Spacing, SpaceTones } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchRecentPhotos, subscribeToSpaceAlbums, type Photo } from '@/lib/albums';
 import { useUserId } from '@/lib/auth';
@@ -20,11 +21,12 @@ import {
   type Occurrence,
 } from '@/lib/events';
 import { useSpace } from '@/lib/space-context';
+import { SpaceKinds } from '@/lib/spaces';
 
-/** スペースのホーム（近い予定・新しい写真・メンバー・招待） */
+/** スペースのホーム（あいさつ・ショートカット・近い予定・新しい写真） */
 export default function SpaceHomeTab() {
   const userId = useUserId();
-  const { spaceId, space, members, reloadMembers } = useSpace();
+  const { spaceId, space, members, memberName, reloadMembers } = useSpace();
 
   useFocusEffect(
     useCallback(() => {
@@ -33,49 +35,139 @@ export default function SpaceHomeTab() {
   );
 
   const openSettings = () => router.push({ pathname: '/space/[spaceId]/settings', params: { spaceId } });
+  const isPair = space?.kind === 'pair';
+  const alone = members.length <= 1;
 
   return (
     <Screen>
-      <View style={styles.hero}>
-        <AppText variant="small" color="textSecondary">
-          ようこそ
-        </AppText>
-        <AppText variant="display">{space?.name}</AppText>
-      </View>
+      <GreetingCard
+        name={memberName(userId)}
+        kindLabel={space ? SpaceKinds[space.kind ?? 'group'].label : ''}
+        members={members.map((m) => ({ id: m.user_id, name: m.profile?.display_name || '名前なし' }))}
+        onPressMembers={openSettings}
+      />
+
+      {alone && (
+        <Card style={styles.invite}>
+          <IconBadge name="paper-plane-outline" size={40} />
+          <View style={styles.inviteBody}>
+            <AppText variant="heading">{isPair ? '相手を招待しよう' : '友達を招待しよう'}</AppText>
+            <AppText variant="small" color="textSecondary">
+              {isPair
+                ? '招待コードを送ると、2 人のスペースが始められます。'
+                : '招待コードを送ると、このスペースに参加してもらえます。'}
+            </AppText>
+          </View>
+          <Button title="招待" compact onPress={openSettings} />
+        </Card>
+      )}
+
+      <Shortcuts spaceId={spaceId} />
 
       <UpcomingCard spaceId={spaceId} />
 
       <AlbumCard spaceId={spaceId} />
+    </Screen>
+  );
+}
 
-      <Card style={styles.card}>
-        <SectionTitle icon="people-outline" title={`メンバー ${members.length}人`} />
-        <View style={styles.members}>
-          {members.map((member) => (
-            <Chip
-              key={member.user_id}
-              icon={member.role === 'owner' ? 'ribbon-outline' : 'person-outline'}
-              label={`${member.profile?.display_name || '名前なし'}${member.user_id === userId ? '（自分）' : ''}`}
-              selected={member.user_id === userId}
-            />
+/** 日付・あいさつ・メンバーの顔ぶれ */
+function GreetingCard({
+  name,
+  kindLabel,
+  members,
+  onPressMembers,
+}: {
+  name: string;
+  kindLabel: string;
+  members: { id: string; name: string }[];
+  onPressMembers: () => void;
+}) {
+  const theme = useTheme();
+  const now = new Date();
+  const weekday = ['日', '月', '火', '水', '木', '金', '土'][now.getDay()];
+  const hour = now.getHours();
+  const hello = hour < 5 ? 'こんばんは' : hour < 11 ? 'おはよう' : hour < 18 ? 'こんにちは' : 'こんばんは';
+  const shown = members.slice(0, 5);
+
+  return (
+    <View style={[styles.greeting, { backgroundColor: theme.primarySoft }]}>
+      <AppText variant="label" color="primary">
+        {now.getMonth() + 1}月{now.getDate()}日（{weekday}）
+      </AppText>
+      <AppText variant="title">
+        {hello}、{name}さん
+      </AppText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`メンバー ${members.length}人。スペース設定を開く`}
+        onPress={onPressMembers}
+        hitSlop={6}
+        style={({ pressed }) => [styles.memberRow, pressed && { opacity: 0.7 }]}>
+        <View style={styles.avatars}>
+          {shown.map((m, i) => (
+            <View
+              key={m.id}
+              style={[styles.avatarRing, { borderColor: theme.primarySoft, marginLeft: i === 0 ? 0 : -10 }]}>
+              <View style={{ backgroundColor: theme.surface, borderRadius: 999 }}>
+                <MemberAvatar userId={m.id} name={m.name} size={30} />
+              </View>
+            </View>
           ))}
         </View>
-      </Card>
+        <AppText variant="small" color="textSecondary">
+          {kindLabel}・{members.length}人
+        </AppText>
+        <Icon name="chevron-forward" size={14} color="textTertiary" />
+      </Pressable>
+    </View>
+  );
+}
 
-      {members.length <= 1 && (
-        <Card style={styles.card}>
-          <SectionTitle
-            icon="paper-plane-outline"
-            title={space?.kind === 'pair' ? '相手を招待しよう' : '友達を招待しよう'}
-          />
-          <AppText color="textSecondary">
-            {space?.kind === 'pair'
-              ? '招待コードを作って相手に送ると、2 人のスペースが始められます。'
-              : '招待コードを作って友達に送ると、このスペースに参加してもらえます。'}
+/** よく使う操作への近道（4 つ並び） */
+function Shortcuts({ spaceId }: { spaceId: string }) {
+  const items: { icon: IconName; label: string; tint: string; onPress: () => void }[] = [
+    {
+      icon: 'calendar-outline',
+      label: '予定を追加',
+      tint: SpaceTones[0].color,
+      onPress: () => router.push({ pathname: '/space/[spaceId]/event-form', params: { spaceId } }),
+    },
+    {
+      icon: 'list-outline',
+      label: 'リスト',
+      tint: SpaceTones[1].color,
+      onPress: () => router.push({ pathname: '/space/[spaceId]/lists', params: { spaceId } }),
+    },
+    {
+      icon: 'create-outline',
+      label: 'ノート',
+      tint: SpaceTones[2].color,
+      onPress: () => router.push({ pathname: '/space/[spaceId]/notes', params: { spaceId } }),
+    },
+    {
+      icon: 'images-outline',
+      label: 'アルバム',
+      tint: SpaceTones[3].color,
+      onPress: () => router.push({ pathname: '/space/[spaceId]/albums', params: { spaceId } }),
+    },
+  ];
+  return (
+    <View style={styles.shortcuts}>
+      {items.map((item) => (
+        <Pressable
+          key={item.label}
+          accessibilityRole="button"
+          accessibilityLabel={item.label}
+          onPress={item.onPress}
+          style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.6 }]}>
+          <IconBadge name={item.icon} tint={item.tint} size={52} />
+          <AppText variant="small" color="textSecondary" numberOfLines={1}>
+            {item.label}
           </AppText>
-          <Button title="招待コードを作る" onPress={openSettings} />
-        </Card>
-      )}
-    </Screen>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
@@ -208,9 +300,15 @@ function AlbumCard({ spaceId }: { spaceId: string }) {
 }
 
 const styles = StyleSheet.create({
-  hero: { gap: Spacing.half, paddingTop: Spacing.two },
   card: { gap: Spacing.three },
-  members: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  greeting: { borderRadius: Radius.large, padding: Spacing.three + Spacing.one, gap: Spacing.one },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.two },
+  avatars: { flexDirection: 'row' },
+  avatarRing: { borderWidth: 2, borderRadius: 999 },
+  invite: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  inviteBody: { flex: 1, gap: Spacing.half },
+  shortcuts: { flexDirection: 'row', justifyContent: 'space-between' },
+  shortcut: { flex: 1, alignItems: 'center', gap: Spacing.one + 2 },
   more: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   upcoming: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   upcomingBody: { flex: 1 },
