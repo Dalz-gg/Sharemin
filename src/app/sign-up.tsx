@@ -1,0 +1,72 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+
+import { AppText, Button, ErrorText, Screen, TextField } from '@/components/ui';
+import { notify } from '@/lib/confirm';
+import { toMessage } from '@/lib/errors';
+import { supabase } from '@/lib/supabase';
+
+export default function SignUpScreen() {
+  const [displayName, setDisplayName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function signUp() {
+    setError(null);
+    if (!displayName.trim()) return setError('表示名を入力してください。');
+    if (!email.trim()) return setError('メールアドレスを入力してください。');
+    if (password.length < 6) return setError('パスワードは 6 文字以上にしてください。');
+
+    setLoading(true);
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { display_name: displayName.trim() } },
+    });
+    setLoading(false);
+
+    if (error) return setError(toMessage(error));
+
+    // Supabase の「メール確認」が有効なときは、確認が終わるまでログインできない
+    if (!data.session) {
+      notify('確認メールを送りました', 'メールのリンクを開いてから、ログインしてください。');
+      router.back();
+    }
+    // 確認が不要な設定なら、このまま自動でスペース一覧に移ります
+  }
+
+  return (
+    <Screen>
+      <AppText color="textSecondary">
+        表示名は、スペースの友達に見える名前です。あとから変えられます。
+      </AppText>
+      <TextField
+        label="表示名"
+        value={displayName}
+        onChangeText={setDisplayName}
+        placeholder="例：ゆうき"
+        maxLength={30}
+      />
+      <TextField
+        label="メールアドレス"
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        autoComplete="email"
+        keyboardType="email-address"
+        placeholder="you@example.com"
+      />
+      <TextField
+        label="パスワード（6 文字以上）"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="new-password"
+      />
+      <ErrorText message={error} />
+      <Button title="登録する" onPress={signUp} loading={loading} />
+    </Screen>
+  );
+}

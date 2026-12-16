@@ -1,0 +1,141 @@
+# Sharemin（シェアミン）
+
+友達と「やりたいこと・予定・思い出」をまとめて共有するアプリです。
+iPhone・Android・Web の 3 つに、1 つのコードで対応しています（Expo + Supabase）。
+
+設計書：https://claude.ai/artifact/NnkXWECkS12c8iLvMtCGsr
+
+## いまできること（フェーズ1：土台）
+
+- メールアドレスとパスワードで新規登録・ログイン
+- スペース（共有グループ）を作る。名前・アイコン・色を選べる
+- 招待コードを作って友達に送り、コードでスペースに参加する
+- スペースの中の 5 つのタブ（ホーム・リスト・カレンダー・ノート・トーク）。ホーム以外は次のフェーズで作ります
+- スペース設定：メンバー一覧、メンバーを外す、名前の変更、スペースから抜ける・削除
+- プロフィール：表示名の変更、ログアウト
+
+## 準備（Windows）
+
+### 1. パソコンに入れるもの
+
+1. **Node.js**：https://nodejs.org/ から「LTS」版をダウンロードし、初期設定のまま進める
+2. **Git**：https://git-scm.com/download/win からダウンロードし、初期設定のまま進める
+3. **VS Code**（おすすめ）：https://code.visualstudio.com/
+
+スタートメニューから「PowerShell」を開き、次の 2 つを順に実行します。バージョン番号が出れば成功です。
+
+```powershell
+node -v
+```
+
+```powershell
+git --version
+```
+
+### 2. コードを手元に持ってくる
+
+PowerShell で、保存したいフォルダに移動してから実行します（例：ドキュメント）。
+
+```powershell
+cd $HOME\Documents
+```
+
+```powershell
+git clone https://github.com/Dalz-gg/Sharemin.git
+```
+
+```powershell
+cd Sharemin
+```
+
+```powershell
+npm install
+```
+
+### 3. Supabase の準備
+
+1. https://supabase.com/ でアカウントを作り、「New project」でプロジェクトを作る
+   - Region（地域）は **Northeast Asia (Tokyo)** を選ぶ
+   - Database Password は自分だけが分かる場所に保存する（アプリには書きません）
+2. 左のメニューの **SQL Editor** を開き、このリポジトリの
+   `supabase/migrations/0001_foundation.sql` の中身をすべて貼り付けて **Run** を押す
+   （「Success」と出れば OK。テーブルと権限ルールができます）
+3. **開発中だけのおすすめ設定**：Authentication → Sign In / Providers → Email の
+   **Confirm email** をオフにする。オフにすると、登録してすぐログインできます
+   （オンのままだと、登録後に届くメールのリンクを開く必要があります）
+4. Project Settings → **API Keys** を開き、次の 2 つを控える
+   - Project URL（`https://xxxx.supabase.co`）
+   - **Publishable key**（`sb_publishable_` で始まるもの）
+   - `secret` と書かれたキーは絶対にアプリに書かないでください
+
+### 4. 接続情報を書く
+
+`.env.example` をコピーして `.env.local` を作ります。
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+```powershell
+notepad .env.local
+```
+
+メモ帳が開いたら、2 行の値を自分の Project URL と Publishable key に書き換えて保存します。
+`.env.local` は GitHub には保存されません。
+
+### 5. 起動する
+
+```powershell
+npx expo start
+```
+
+- **スマホで試す**：スマホに「Expo Go」アプリを入れ、画面に出た QR コードを読み取る
+  （iPhone はカメラアプリで、Android は Expo Go の中で読み取ります）。
+  パソコンとスマホは同じ Wi‑Fi につないでください。つながらないときは次のコマンドで起動し直します。
+
+  ```powershell
+  npx expo start --tunnel
+  ```
+
+- **パソコンのブラウザで試す**：起動中の画面で `w` キーを押す
+- 止めるときは `Ctrl + C`
+
+## よく使うコマンド
+
+| やりたいこと | コマンド |
+| --- | --- |
+| アプリを起動する | `npx expo start` |
+| 型のチェック | `npm run typecheck` |
+| 書き方のチェック | `npm run lint` |
+| 最新のコードを取り込む | `git pull` |
+
+## フォルダの構成
+
+```
+src/
+  app/                 画面（ファイル 1 つが 1 画面）
+    _layout.tsx        全体の枠。ログイン状態で見せる画面を切り替える
+    sign-in.tsx        ログイン
+    sign-up.tsx        新規登録
+    index.tsx          スペース一覧
+    new-space.tsx      スペースを作る
+    join.tsx           招待コードで参加
+    profile.tsx        プロフィール
+    space/[spaceId]/
+      (tabs)/          スペースの中の 5 つのタブ
+      settings.tsx     スペース設定（招待・メンバー）
+  components/          ボタンや入力欄などの部品
+  constants/theme.ts   色・余白
+  lib/                 Supabase との通信、ログイン状態など
+supabase/migrations/   データベースの設計（SQL）
+```
+
+## 開発ロードマップ
+
+1. **土台** ← いまここ
+2. リスト 3 種（やりたいこと・TODO・欲しいもの）
+3. カレンダー（予定・記念日・通知）
+4. メモ・ノート・日記 ← ここで友達と使い始める（MVP）
+5. トーク（DM）
+6. アルバム
+7. 仕上げと公開
