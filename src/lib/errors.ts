@@ -17,6 +17,10 @@ export function toMessage(error: unknown): string {
     ['code_used_up', 'この招待コードは使える人数に達しました。新しいコードをもらってください。'],
     ['not_a_member', 'このスペースのメンバーではありません。'],
     ['assignee_not_member', '担当にできるのは、このスペースのメンバーだけです。'],
+    ['documents_one_diary_per_day', 'この日の日記はもう書いてあります。日記は 1 日 1 件までです。'],
+    ['documents_note_needs_title', 'ノートのタイトルを入力してください。'],
+    ['documents_memo_needs_body', 'メモの内容を入力してください。'],
+    ['documents_diary_needs_date', '日記の日付を選んでください。'],
     ['Network request failed', '通信できませんでした。インターネット接続を確かめてください。'],
     ['Failed to fetch', '通信できませんでした。インターネット接続を確かめてください。'],
   ];

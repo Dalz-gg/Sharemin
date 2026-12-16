@@ -1,0 +1,397 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { DateField } from '@/components/date-field';
+import { MoodBadge, MoodPicker } from '@/components/mood-mark';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ErrorText,
+  Icon,
+  Loading,
+  Screen,
+  SegmentedControl,
+  TextField,
+} from '@/components/ui';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { useUserId } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
+import {
+  createDocument,
+  deleteDocument,
+  DocumentKinds,
+  fetchDocument,
+  findMyDiary,
+  formatDateTime,
+  formatDiaryDate,
+  isDuplicateDiary,
+  isMoodKey,
+  Moods,
+  todayKey,
+  updateDocument,
+  type Document,
+  type DocumentKind,
+  type MoodKey,
+} from '@/lib/documents';
+import { toMessage } from '@/lib/errors';
+import type { Visibility } from '@/lib/lists';
+import { useSpace } from '@/lib/space-context';
+
+const BODY_MAX = 20000;
+
+function parseKind(value: string | undefined): DocumentKind {
+  return value === 'note' || value === 'diary' ? value : 'memo';
+}
+
+/** メモ・ノート・日記を書く／読む画面（docId が 'new' なら新しく作る） */
+export default function DocumentScreen() {
+  const params = useLocalSearchParams<{ docId: string; kind?: string; date?: string }>();
+  const isNew = params.docId === 'new';
+  const userId = useUserId();
+  const { spaceId, members, memberName } = useSpace();
+
+  const [doc, setDoc] = useState<Document | null>(null);
+  const [loading, setLoading] = useState(!isNew);
+  const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // 入力中の値
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [mood, setMood] = useState<MoodKey | null>(null);
+  const [diaryDate, setDiaryDate] = useState<string>(params.date || todayKey());
+  const [pinned, setPinned] = useState(false);
+  const [visibility, setVisibility] = useState<Visibility>(parseKind(params.kind) === 'diary' ? 'private' : 'space');
+  // 新しい日記：選んだ日付の日記がもうあるとき、その日記
+  const [sameDay, setSameDay] = useState<Document | null>(null);
+
+  useEffect(() => {
+    if (isNew) return;
+    fetchDocument(params.docId)
+      .then((loaded) => {
+        setDoc(loaded);
+        if (!loaded) return;
+        setTitle(loaded.title);
+        setBody(loaded.body);
+        setMood(isMoodKey(loaded.mood) ? loaded.mood : null);
+        if (loaded.diary_date) setDiaryDate(loaded.diary_date);
+        setPinned(loaded.pinned);
+        setVisibility(loaded.visibility);
+      })
+      .catch((e) => setError(toMessage(e)))
+      .finally(() => setLoading(false));
+  }, [isNew, params.docId]);
+
+  const kind: DocumentKind = doc?.kind ?? parseKind(params.kind);
+  const info = DocumentKinds[kind];
+
+  // 日記の日付を変えたら、その日の日記がもうないか調べる（1 人 1 日 1 件まで）
+  const checkDate = kind === 'diary' && !loading ? diaryDate : null;
+  useEffect(() => {
+    if (!checkDate || !userId) return;
+    let active = true;
+    findMyDiary(spaceId, userId, checkDate)
+      .then((found) => {
+        if (active) setSameDay(found && found.id !== doc?.id ? found : null);
+      })
+      .catch(() => {
+        if (active) setSameDay(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [checkDate, spaceId, userId, doc?.id]);
+
+  function openSameDay() {
+    if (sameDay) router.replace({ pathname: '/space/[spaceId]/doc/[docId]', params: { spaceId, docId: sameDay.id } });
+  }
+
+  async function save() {
+    setError(null);
+    if (kind === 'note' && !title.trim()) return setError('ノートのタイトルを入力してください。');
+    if (kind === 'memo' && !body.trim()) return setError('メモの内容を入力してください。');
+    if (kind === 'diary' && sameDay) return setError('この日の日記はもう書いてあります。');
+    setBusy('save');
+    const values = {
+      title: title.trim(),
+      body: body.replace(/\s+$/, ''),
+      visibility,
+      ...(kind === 'diary' ? { mood, diary_date: diaryDate } : {}),
+      ...(kind === 'memo' ? { pinned } : {}),
+    };
+    try {
+      if (doc) await updateDocument(doc.id, values);
+      else await createDocument(spaceId, kind, userId, values);
+      router.back();
+    } catch (e) {
+      setBusy(null);
+      if (kind === 'diary' && isDuplicateDiary(e)) {
+        // ほかの端末で同じ日の日記を書いていたとき：その日記を案内する
+        setSameDay(await findMyDiary(spaceId, userId, diaryDate).catch(() => null));
+      }
+      setError(toMessage(e));
+    }
+  }
+
+  async function remove() {
+    if (!doc) return;
+    const name = kind === 'diary' ? `${formatDiaryDate(doc.diary_date ?? '')}の日記` : `この${info.label}`;
+    if (!(await confirm(`${info.label}を削除`, `${name}を削除しますか？元に戻せません。`, '削除する'))) return;
+    setBusy('delete');
+    try {
+      await deleteDocument(doc.id);
+      router.back();
+    } catch (e) {
+      setError(toMessage(e));
+      setBusy(null);
+    }
+  }
+
+  if (loading) return <Loading />;
+  if (!isNew && !doc) {
+    return (
+      <Screen>
+        <ErrorText message={error} />
+        <EmptyState icon="search-outline" title="見つかりません" message="削除されたか、非公開になった可能性があります。" />
+      </Screen>
+    );
+  }
+
+  const isOwner = members.some((m) => m.user_id === userId && m.role === 'owner');
+  const canEdit = isNew || doc?.created_by === userId;
+  const canDelete = doc !== null && (doc.created_by === userId || (isOwner && doc.visibility === 'space'));
+  const screenTitle = isNew ? `新しい${info.label}` : canEdit ? `${info.label}を編集` : info.label;
+
+  // 書いた本人以外は読むだけ
+  if (!canEdit && doc) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: screenTitle }} />
+        <ReadOnlyView doc={doc} author={memberName(doc.created_by)} />
+        <ErrorText message={error} />
+        {canDelete && (
+          <Button title="削除" variant="danger" icon="trash-outline" onPress={remove} loading={busy === 'delete'} />
+        )}
+        <HistoryCard doc={doc} memberName={memberName} />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: screenTitle }} />
+
+      {kind === 'diary' && (
+        <>
+          <DateField
+            label="日付"
+            value={diaryDate}
+            // 日記には日付が必要なので、消したときは今日に戻す
+            onChange={(value) => setDiaryDate(value ?? todayKey())}
+          />
+          {sameDay && (
+            <Card style={styles.notice}>
+              <View style={styles.noticeRow}>
+                <Icon name="information-circle-outline" size={18} color="primary" />
+                <AppText style={styles.flex}>
+                  {formatDiaryDate(diaryDate)}の日記はもう書いてあります。日記は 1 日 1 件までです。
+                </AppText>
+              </View>
+              <Button title="その日記を開く" icon="open-outline" variant="secondary" compact onPress={openSameDay} />
+            </Card>
+          )}
+          <View style={styles.field}>
+            <AppText variant="label" color="textSecondary">
+              {diaryDate === todayKey() ? '今日の気分' : 'この日の気分'}
+            </AppText>
+            <MoodPicker value={mood} onChange={setMood} />
+          </View>
+        </>
+      )}
+
+      <TextField
+        label={kind === 'note' ? 'タイトル' : 'タイトル（なくても大丈夫）'}
+        value={title}
+        onChangeText={setTitle}
+        placeholder={kind === 'note' ? '例：京都旅行のしおり' : kind === 'diary' ? '例：みんなで鍋をした' : ''}
+        maxLength={60}
+        autoFocus={isNew && kind === 'note'}
+      />
+
+      <BodyField
+        label={kind === 'diary' ? '本文' : kind === 'memo' ? 'メモ' : '本文'}
+        value={body}
+        onChange={setBody}
+        placeholder={kind === 'diary' ? '今日はどんな一日でしたか？' : kind === 'memo' ? 'メモを書く…' : '自由に書けます'}
+        autoFocus={isNew && kind !== 'note'}
+      />
+
+      {kind === 'memo' && <PinToggle pinned={pinned} onChange={setPinned} />}
+
+      <View style={styles.field}>
+        <AppText variant="label" color="textSecondary">
+          公開範囲
+        </AppText>
+        <SegmentedControl<Visibility>
+          value={visibility}
+          onChange={setVisibility}
+          options={[
+            { value: 'space', label: 'メンバー全員', icon: 'people-outline' },
+            { value: 'private', label: '自分だけ', icon: 'lock-closed-outline' },
+          ]}
+        />
+        <AppText variant="small" color="textTertiary">
+          {visibility === 'space'
+            ? 'スペースのメンバー全員が読めます。書き直せるのはあなただけです。'
+            : 'あなただけが読めます。あとから公開もできます。'}
+        </AppText>
+      </View>
+
+      <ErrorText message={error} />
+      <Button
+        title={isNew ? '保存する' : '変更を保存'}
+        icon="checkmark"
+        onPress={save}
+        loading={busy === 'save'}
+        disabled={kind === 'diary' && sameDay !== null}
+      />
+      {canDelete && (
+        <Button title="削除" variant="danger" icon="trash-outline" onPress={remove} loading={busy === 'delete'} />
+      )}
+      {doc && <HistoryCard doc={doc} memberName={memberName} />}
+    </Screen>
+  );
+}
+
+/** 書いた分だけ高くなる本文の入力欄 */
+function BodyField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  autoFocus,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  autoFocus?: boolean;
+}) {
+  const [height, setHeight] = useState(180);
+  return (
+    <TextField
+      label={label}
+      hint={value.length > BODY_MAX * 0.9 ? `${value.length} / ${BODY_MAX} 文字` : undefined}
+      value={value}
+      onChangeText={onChange}
+      placeholder={placeholder}
+      multiline
+      scrollEnabled={false}
+      maxLength={BODY_MAX}
+      autoFocus={autoFocus}
+      onContentSizeChange={(e) => setHeight(Math.max(180, Math.ceil(e.nativeEvent.contentSize.height) + 2))}
+      style={{ height }}
+    />
+  );
+}
+
+function PinToggle({ pinned, onChange }: { pinned: boolean; onChange: (pinned: boolean) => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: pinned }}
+      onPress={() => onChange(!pinned)}
+      style={[
+        styles.pin,
+        {
+          backgroundColor: pinned ? theme.primarySoft : theme.surface,
+          borderColor: pinned ? theme.primary : theme.border,
+        },
+      ]}>
+      <Icon name={pinned ? 'pin' : 'pin-outline'} size={20} color={pinned ? 'primary' : 'textTertiary'} />
+      <View style={styles.flex}>
+        <AppText variant="heading" color={pinned ? 'primary' : 'text'}>
+          ピン留め
+        </AppText>
+        <AppText variant="small" color="textSecondary">
+          メモの一覧で、いちばん上に表示します。
+        </AppText>
+      </View>
+    </Pressable>
+  );
+}
+
+/** ほかの人が書いたものを読む表示 */
+function ReadOnlyView({ doc, author }: { doc: Document; author: string }) {
+  return (
+    <>
+      {doc.kind === 'diary' && (
+        <View style={styles.readHeader}>
+          {doc.mood && <MoodBadge mood={doc.mood} size={48} />}
+          <View style={styles.flex}>
+            <AppText variant="label" color="textSecondary">
+              {formatDiaryDate(doc.diary_date ?? '')}・{author}
+            </AppText>
+            {doc.mood && <AppText variant="heading">{Moods[doc.mood].label}</AppText>}
+          </View>
+        </View>
+      )}
+      {doc.title.trim() !== '' && <AppText variant="title">{doc.title}</AppText>}
+      <Card>
+        <AppText selectable>{doc.body || '（本文なし）'}</AppText>
+      </Card>
+      <View style={styles.noticeRow}>
+        <Icon name="eye-outline" size={14} color="textTertiary" />
+        <AppText variant="small" color="textTertiary">
+          書き直せるのは、書いた {author} さんだけです。
+        </AppText>
+      </View>
+    </>
+  );
+}
+
+/** 作成者・更新の記録 */
+function HistoryCard({ doc, memberName }: { doc: Document; memberName: (id: string) => string }) {
+  const edited = doc.updated_at !== doc.created_at;
+  return (
+    <Card style={styles.history}>
+      <View style={styles.historyLine}>
+        <Icon name="person-outline" size={14} color="textTertiary" />
+        <AppText variant="small" color="textSecondary">
+          作成者：{memberName(doc.created_by)}・{formatDateTime(doc.created_at)}
+        </AppText>
+      </View>
+      {edited && (
+        <View style={styles.historyLine}>
+          <Icon name="time-outline" size={14} color="textTertiary" />
+          <AppText variant="small" color="textSecondary">
+            更新：{formatDateTime(doc.updated_at)}
+          </AppText>
+        </View>
+      )}
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  field: { gap: Spacing.one + 2 },
+  notice: { gap: Spacing.two },
+  noticeRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  pin: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    borderWidth: 1,
+    borderRadius: Radius.medium,
+    padding: Spacing.three,
+  },
+  readHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  history: { gap: Spacing.one },
+  historyLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + 2 },
+});
