@@ -33,8 +33,7 @@ npm install
 ```
 
 そのあと Supabase の **SQL Editor** で、まだ実行していない `supabase/migrations/` の SQL を
-**番号順に** 1 回ずつ実行します（例：`0003_events.sql` → `0004_documents.sql` → `0005_talk.sql`）。
-同じ SQL を 2 回実行するとエラーになりますが、データは壊れません。
+**番号順に** 1 回ずつ実行します。すでに実行したものは実行しないでください（例：`0003_events.sql` → `0004_documents.sql` → `0005_talk.sql`）。
 最後に `npx expo start` で起動し直してください。
 
 ## 準備（Windows）
