@@ -44,7 +44,10 @@ export function MonthView({
 
   const days = monthGrid(year, month, settings.weekStart);
   const rows = days.length / 7;
-  const rowHeight = Math.max(Math.round(58 * scale), Math.floor((height - HEADER_HEIGHT) / rows));
+  // 画面に収まるよう、残りの高さを週の数で等しく分ける（縦にスクロールしない）
+  const rowHeight = Math.max(40, Math.floor((height - HEADER_HEIGHT) / rows));
+  // 7 日ずつの行に分ける（% の幅で折り返すと、iPhone で端数がたまって 1 マスずれることがあるため）
+  const weeks = Array.from({ length: rows }, (_, i) => days.slice(i * 7, i * 7 + 7));
 
   const dateSize = Math.round(13 * scale);
   const dateBox = Math.round(dateSize * 1.75);
@@ -70,8 +73,9 @@ export function MonthView({
         })}
       </View>
 
-      <View style={styles.grid}>
-        {days.map((day) => {
+      {weeks.map((week) => (
+      <View key={toDateKey(week[0])} style={styles.week}>
+        {week.map((day) => {
           const key = toDateKey(day);
           const inMonth = day.getMonth() === month;
           const isToday = key === today;
@@ -151,16 +155,18 @@ export function MonthView({
           );
         })}
       </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', height: HEADER_HEIGHT, alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
-  headerCell: { width: `${100 / 7}%`, alignItems: 'center' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  headerCell: { flex: 1, alignItems: 'center' },
+  week: { flexDirection: 'row' },
   cell: {
-    width: `${100 / 7}%`,
+    flex: 1,
+    minWidth: 0,
     borderBottomWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },

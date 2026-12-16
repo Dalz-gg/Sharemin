@@ -223,8 +223,9 @@ export default function CalendarTab() {
 
         {/* 表示の本体（残りの高さいっぱい） */}
         <View style={styles.flex} onLayout={(e) => setAreaHeight(e.nativeEvent.layout.height)}>
+          {/* 月の表示は縦に動かないよう、表を画面の高さにぴったり合わせる */}
           {view === 'month' && areaHeight > 0 && (
-            <ScrollView contentContainerStyle={styles.monthScroll}>
+            <View style={styles.flex}>
               <MonthView
                 year={year}
                 month={month}
@@ -232,12 +233,12 @@ export default function CalendarTab() {
                 selected={selected}
                 byDay={byDay}
                 settings={settings}
-                height={settings.monthTap === 'list' ? Math.max(areaHeight * 0.66, 360) : areaHeight - 4}
+                height={settings.monthTap === 'list' ? Math.round(areaHeight * 0.62) : areaHeight}
                 onPressDay={pressMonthDay}
                 onLongPressDay={(key) => openForm(key)}
               />
               {settings.monthTap === 'list' && (
-                <View style={styles.dayList}>
+                <ScrollView style={styles.flex} contentContainerStyle={styles.dayList}>
                   <SectionTitle
                     icon="calendar-clear-outline"
                     title={`${formatDay(anchor)}${selected === today ? '・今日' : ''}${
@@ -251,9 +252,9 @@ export default function CalendarTab() {
                     <EntryRow key={entry.key} entry={entry} spaceId={spaceId} scale={scale} />
                   ))}
                   <View style={styles.fabSpace} />
-                </View>
+                </ScrollView>
               )}
-            </ScrollView>
+            </View>
           )}
 
           {view !== 'month' && (
@@ -289,7 +290,6 @@ const styles = StyleSheet.create({
   toolbarRight: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: Spacing.one },
   segment: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
   warning: { paddingHorizontal: Spacing.three },
-  monthScroll: { flexGrow: 1 },
   dayList: { gap: Spacing.two, padding: Spacing.three },
   fabSpace: { height: 64 },
 });
