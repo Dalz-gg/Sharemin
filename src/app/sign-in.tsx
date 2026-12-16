@@ -2,6 +2,7 @@ import { Link } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Logo } from '@/components/logo';
 import { AppText, Button, ErrorText, Screen, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { toMessage } from '@/lib/errors';
@@ -29,10 +30,9 @@ export default function SignInScreen() {
   return (
     <Screen style={styles.container}>
       <View style={styles.hero}>
-        <AppText style={styles.logo}>🫶</AppText>
-        <AppText variant="title">Sharemin</AppText>
+        <Logo size={64} />
         <AppText color="textSecondary" style={styles.tagline}>
-          友達と、やりたいことも予定も思い出もシェアしよう
+          友達と、やりたいことも予定も思い出も。
         </AppText>
       </View>
 
@@ -56,19 +56,29 @@ export default function SignInScreen() {
       <ErrorText message={error} />
       <Button title="ログイン" onPress={signIn} loading={loading} />
 
-      <Link href="/sign-up" asChild>
-        <AppText color="primary" variant="label" style={styles.link}>
-          はじめての方は新規登録
+      <View style={styles.footer}>
+        <AppText color="textSecondary" variant="small">
+          はじめての方は
         </AppText>
-      </Link>
+        <Link href="/sign-up">
+          <AppText color="primary" variant="label">
+            新規登録
+          </AppText>
+        </Link>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   container: { justifyContent: 'center' },
-  hero: { alignItems: 'center', gap: Spacing.one, marginBottom: Spacing.four },
-  logo: { fontSize: 56, lineHeight: 68 },
+  hero: { alignItems: 'center', gap: Spacing.two, marginBottom: Spacing.five },
   tagline: { textAlign: 'center' },
-  link: { textAlign: 'center', padding: Spacing.two },
+  footer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: Spacing.one,
+    padding: Spacing.two,
+  },
 });

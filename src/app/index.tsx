@@ -1,9 +1,17 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, EmptyState, ErrorText, SpaceBadge } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ErrorText,
+  Icon,
+  IconButton,
+  SpaceBadge,
+} from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toMessage } from '@/lib/errors';
@@ -43,51 +51,51 @@ export default function SpaceListScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable
-              accessibilityLabel="プロフィール"
-              onPress={() => router.push('/profile')}
-              hitSlop={12}>
-              <Ionicons name="person-circle-outline" size={28} color={theme.text} />
-            </Pressable>
+            <IconButton name="settings-outline" label="設定" onPress={() => router.push('/profile')} />
           ),
         }}
       />
       <ScrollView
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}>
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.primary} />
+        }>
         <View style={styles.inner}>
-          <AppText variant="heading">スペース</AppText>
+          <AppText variant="display">スペース</AppText>
           <ErrorText message={error} />
 
           {spaces?.length === 0 && (
             <EmptyState
-              emoji="🫶"
+              icon="people-outline"
               title="まだスペースがありません"
               message="スペースを作って友達を招待するか、もらった招待コードで参加しましょう。"
             />
           )}
 
-          {spaces?.map((space) => (
-            <Card
-              key={space.id}
-              onPress={() =>
-                router.push({ pathname: '/space/[spaceId]', params: { spaceId: space.id } })
-              }>
-              <View style={styles.row}>
-                <SpaceBadge icon={space.icon} color={space.color} />
-                <AppText variant="heading" style={styles.flex} numberOfLines={1}>
-                  {space.name}
-                </AppText>
-                <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
-              </View>
-            </Card>
-          ))}
+          <View style={styles.list}>
+            {spaces?.map((space) => (
+              <Card
+                key={space.id}
+                onPress={() =>
+                  router.push({ pathname: '/space/[spaceId]', params: { spaceId: space.id } })
+                }>
+                <View style={styles.row}>
+                  <SpaceBadge icon={space.icon} color={space.color} />
+                  <AppText variant="heading" style={styles.flex} numberOfLines={1}>
+                    {space.name}
+                  </AppText>
+                  <Icon name="chevron-forward" size={18} color="textTertiary" />
+                </View>
+              </Card>
+            ))}
+          </View>
 
           <View style={styles.actions}>
-            <Button title="＋ スペースを作る" onPress={() => router.push('/new-space')} />
+            <Button title="スペースを作る" icon="add" onPress={() => router.push('/new-space')} />
             <Button
               title="招待コードで参加"
+              icon="enter-outline"
               variant="secondary"
               onPress={() => router.push('/join')}
             />
@@ -107,6 +115,7 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.three,
   },
+  list: { gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   flex: { flex: 1 },
   actions: { gap: Spacing.two, marginTop: Spacing.two },

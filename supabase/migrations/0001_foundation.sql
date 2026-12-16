@@ -65,8 +65,8 @@ create trigger on_auth_user_created
 create table public.spaces (
   id         uuid primary key default gen_random_uuid(),
   name       text not null check (char_length(trim(name)) between 1 and 30),
-  icon       text not null default '🏠' check (char_length(icon) <= 8),
-  color      text not null default '#FF7A59' check (color ~ '^#[0-9A-Fa-f]{6}$'),
+  icon       text not null default 'home' check (char_length(icon) <= 8),
+  color      text not null default '#5B7FD6' check (color ~ '^#[0-9A-Fa-f]{6}$'),
   created_by uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -222,8 +222,8 @@ grant select, delete          on public.invites       to authenticated;
 -- スペースを作り、作った人を owner として登録する
 create or replace function public.create_space(
   p_name  text,
-  p_icon  text default '🏠',
-  p_color text default '#FF7A59'
+  p_icon  text default 'home',
+  p_color text default '#5B7FD6'
 )
 returns public.spaces
 language plpgsql
@@ -238,7 +238,7 @@ begin
   end if;
 
   insert into public.spaces (name, icon, color, created_by)
-  values (trim(p_name), coalesce(p_icon, '🏠'), coalesce(p_color, '#FF7A59'), auth.uid())
+  values (trim(p_name), coalesce(p_icon, 'home'), coalesce(p_color, '#5B7FD6'), auth.uid())
   returning * into v_space;
 
   insert into public.space_members (space_id, user_id, role)

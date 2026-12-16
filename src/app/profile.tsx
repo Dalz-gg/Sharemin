@@ -1,13 +1,29 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, ErrorText, Loading, Screen, TextField } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  Card,
+  ErrorText,
+  Loading,
+  Screen,
+  SectionTitle,
+  SegmentedControl,
+  TextField,
+} from '@/components/ui';
+import { Radius, Spacing, ThemeOrder, ThemeSeeds, type ColorMode } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useAuth, useUserId } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { toMessage } from '@/lib/errors';
 import { fetchMyProfile, updateMyProfile } from '@/lib/spaces';
 import { supabase } from '@/lib/supabase';
+import { useAppTheme } from '@/lib/theme-context';
 
-export default function ProfileScreen() {
+/** 設定（プロフィール・テーマ・アカウント） */
+export default function SettingsScreen() {
   const userId = useUserId();
   const { session } = useAuth();
   const [displayName, setDisplayName] = useState<string | null>(null);
@@ -47,11 +63,87 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      <AppText color="textSecondary">ログイン中：{session?.user.email}</AppText>
-      <TextField label="表示名" value={displayName} onChangeText={setDisplayName} maxLength={30} />
       <ErrorText message={error} />
-      <Button title="保存する" onPress={save} loading={saving} />
-      <Button title="ログアウト" variant="danger" onPress={signOut} />
+
+      <Card style={styles.card}>
+        <SectionTitle icon="person-outline" title="プロフィール" />
+        <TextField
+          label="表示名"
+          hint="スペースの友達に見える名前です。"
+          value={displayName}
+          onChangeText={setDisplayName}
+          maxLength={30}
+        />
+        <Button title="保存する" variant="secondary" onPress={save} loading={saving} />
+      </Card>
+
+      <ThemeSettings />
+
+      <Card style={styles.card}>
+        <SectionTitle icon="mail-outline" title="アカウント" />
+        <AppText color="textSecondary">{session?.user.email}</AppText>
+        <Button title="ログアウト" variant="danger" icon="log-out-outline" onPress={signOut} />
+      </Card>
     </Screen>
   );
 }
+
+function ThemeSettings() {
+  const theme = useTheme();
+  const { theme: current, setTheme, mode, setMode, scheme } = useAppTheme();
+
+  return (
+    <Card style={styles.card}>
+      <SectionTitle icon="color-palette-outline" title="テーマ" />
+      <AppText variant="label" color="textSecondary">
+        テーマカラー
+      </AppText>
+      <View style={styles.swatches}>
+        {ThemeOrder.map((name) => {
+          const seed = ThemeSeeds[name];
+          const color = scheme === 'dark' ? seed.dark : seed.light;
+          const selected = name === current;
+          return (
+            <Pressable
+              key={name}
+              accessibilityRole="button"
+              accessibilityLabel={`テーマ ${seed.label}`}
+              accessibilityState={{ selected }}
+              onPress={() => setTheme(name)}
+              style={styles.swatch}>
+              <View style={[styles.ring, { borderColor: selected ? color : 'transparent' }]}>
+                <View style={[styles.dot, { backgroundColor: color }]}>
+                  {selected && <Ionicons name="checkmark" size={20} color={theme.onPrimary} />}
+                </View>
+              </View>
+              <AppText variant="small" color={selected ? 'text' : 'textSecondary'}>
+                {seed.label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <AppText variant="label" color="textSecondary">
+        明るさ
+      </AppText>
+      <SegmentedControl<ColorMode>
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'system', label: '自動', icon: 'phone-portrait-outline' },
+          { value: 'light', label: 'ライト', icon: 'sunny-outline' },
+          { value: 'dark', label: 'ダーク', icon: 'moon-outline' },
+        ]}
+      />
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { gap: Spacing.three },
+  swatches: { flexDirection: 'row', justifyContent: 'space-between' },
+  swatch: { alignItems: 'center', gap: Spacing.one },
+  ring: { padding: 3, borderRadius: Radius.pill, borderWidth: 2 },
+  dot: { width: 40, height: 40, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+});

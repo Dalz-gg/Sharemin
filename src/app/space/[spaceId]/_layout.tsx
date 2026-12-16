@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 
 import { Button, EmptyState, ErrorText, Loading, Screen } from '@/components/ui';
+import { useStackScreenOptions } from '@/hooks/use-screen-options';
 import { SpaceProvider, useSpace } from '@/lib/space-context';
 
 export default function SpaceLayout() {
@@ -14,6 +15,7 @@ export default function SpaceLayout() {
 
 function SpaceStack() {
   const { space, isLoading, error } = useSpace();
+  const screenOptions = useStackScreenOptions();
 
   if (isLoading) return <Loading />;
 
@@ -23,7 +25,7 @@ function SpaceStack() {
       <Screen>
         <ErrorText message={error} />
         <EmptyState
-          emoji="🔍"
+          icon="search-outline"
           title="スペースが見つかりません"
           message="削除されたか、メンバーから外れた可能性があります。"
           action={<Button title="スペース一覧へ" onPress={() => router.dismissTo('/')} />}
@@ -33,9 +35,12 @@ function SpaceStack() {
   }
 
   return (
-    <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+    <Stack screenOptions={screenOptions}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="settings" options={{ title: 'スペース設定' }} />
+      <Stack.Screen name="list/[listId]" options={{ title: '' }} />
+      <Stack.Screen name="list-form" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="item/[itemId]" options={{ title: '詳細' }} />
     </Stack>
   );
 }
