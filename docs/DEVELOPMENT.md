@@ -1,0 +1,73 @@
+# 開発メモ（Claude の作業セッション向け）
+
+Sharemin（シェアミン）は、友達とリスト・予定・メモ・トーク・写真を共有するアプリです。
+開発は Claude の作業セッションを **5 つの担当** に分けて進めます。どのセッションも、まずこのファイルと
+README.md・AGENTS.md を読んでから作業してください。
+
+- 持ち主（ユーザー）はプログラミング初心者で、Windows を使い、日本語で話します。**返事・画面の文字・コードのコメントはすべて日本語**にしてください。
+- 設計書（Claude Docs）：https://claude.ai/artifact/NnkXWECkS12c8iLvMtCGsr
+
+## 技術構成
+
+- Expo SDK 58 + Expo Router（`src/app`、typed routes、React Compiler）、React Native 0.88、React 19、TypeScript
+- Supabase（supabase-js v2）：Auth、Postgres + RLS、Realtime（postgres_changes）、Storage（写真）
+- Expo の API は覚えている内容を信じず、`https://docs.expo.dev/<ページ>.md` を読んでから使う（AGENTS.md 参照）
+- パッケージの追加は `npx expo install <名前>`（api.expo.dev につながらない環境では `EXPO_OFFLINE=1` を前に付ける）
+
+## 担当の分け方
+
+| 担当 | 主なファイル |
+| --- | --- |
+| **ホーム・その他** | `(tabs)/index.tsx`、`(tabs)/_layout.tsx`、ログイン・新規登録、スペース一覧・作成・参加、設定（`profile.tsx`）、スペース設定、**アルバム**（`albums.tsx`・`album/`・`album-form.tsx`・`photo/`・`lib/albums.ts`・`photo-grid.tsx`）、**共通部品**（`components/ui.tsx`・`constants/theme.ts`・`lib/space-context.tsx` など）、README、公開準備 |
+| **リスト** | `(tabs)/lists.tsx`、`list/`、`item/`、`list-form.tsx`、`lib/lists.ts`、`date-field` |
+| **カレンダー** | `(tabs)/calendar.tsx`、`event-form.tsx`、`lib/events.ts`、`lib/reminders*.ts`、`time-field`、`event-row.tsx` |
+| **ノート** | `(tabs)/notes.tsx`、`doc/`、`lib/documents.ts`、`components/documents/`、`mood-mark.tsx` |
+| **トーク** | `(tabs)/talk.tsx`、`chat/`、`talk-new.tsx`、`lib/talk.ts`、`member-avatar.tsx` |
+
+- 自分の担当のファイルを中心に変えます。
+- 他の担当のファイルを変える必要があるときは、ユーザーに伝えてから**最小限**にします。
+- 共通部品（`ui.tsx`・`theme.ts`）は、新しい部品を**足す**のは自由です。今ある部品の見た目や引数を変えるのは「ホーム・その他」の担当です。
+- みんなで少しずつ書き足すファイル：`src/app/space/[spaceId]/_layout.tsx`（画面の登録）、`src/lib/errors.ts`（エラーの日本語訳）、`package.json`、`app.json`
+  - 行を足すだけにして、他の行は消さないでください。
+
+## デザインのルール（ユーザーの強い希望）
+
+- **カラフルな絵文字は使わない**（画面にもデータの初期値にも）。アイコンは Ionicons の outline を `Icon` / `IconBadge`（`ui.tsx`）で使う。
+- 色は `useTheme()` のパレットから取り、直接書かない。5 色のテーマ（青が初期値）と、ライト・ダークの両方で見やすくする。
+- 文字は `AppText` の variant を使う（フォントは Zen Maru Gothic）。余白・角丸は `Spacing`・`Radius` を使う。
+- 画面の部品は `ui.tsx` の Screen・Button・TextField・Card・SectionTitle・Chip・SegmentedControl・EmptyState などを使い、見た目をそろえる。
+
+## データベース（Supabase）
+
+- SQL は `supabase/migrations/` に **番号順**。
+  - いまあるもの：0001 土台、0002 リスト、0003 予定、0004 メモ・ノート・日記、0005 トーク、0006 アルバム。
+  - **一度ユーザーが実行した SQL は書き換えない**。変更は新しい番号のファイルで行う（例：`0007_lists_order.sql`）。
+- 新しい番号を決めるのは、**コミットの直前に `git pull` してから**。
+  - 他のセッションと番号がぶつかったら、後から来た方が番号を上げる。
+- どのテーブルにも RLS を付ける。
+  - 「スペースのメンバーだけ」が基本。
+  - 判定には `is_space_member` / `is_space_owner` などの security definer 関数を使う。
+  - 関数の実行権は authenticated だけに付ける。
+- ポリシー名は 63 バイト以内にする（日本語は 1 文字 3 バイト）。
+- 新しいテーブルは `supabase_realtime` に追加する（0002 の最後の `do $$ … $$` と同じ書き方）。
+- ユーザーが実行する SQL ができたら、どのファイルを SQL Editor で実行するかを必ず伝える。
+
+## 確かめ方（終わったと言う前に）
+
+1. `npx tsc --noEmit` と `npx expo lint` が通ること。
+   - 型エラーが「ルートが無い」というものなら、生成ファイルが古いだけ。`npx expo start` を一度起動して止めると直る。
+2. Web 版で画面を確かめる。
+   - 書き出し：`EXPO_PUBLIC_SUPABASE_URL=https://test.supabase.co EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test npx expo export -p web --clear --output-dir <作業用フォルダ>/web`
+   - Playwright で開き、`page.route('https://test.supabase.co/**')` で Supabase の返事を偽物にして操作する。
+   - スクリーンショットを撮って目で見る。明るいテーマとダークテーマの両方で確認する。
+   - test.supabase.co は偽物の宛先なので、つながらない警告は無視してよい。そのホストを許可するよう頼まないこと。
+3. SQL を変えたら、できればローカルの Postgres で権限ルールを試す（メンバー以外は見えない、他人のものは変えられない など）。
+4. 実機・本物の Supabase で試していないことは、正直にユーザーに伝える。
+
+## 保存（git）
+
+- このプロジェクトでは `main` に直接コミットして push してよい（ユーザーの了承済み）。
+- 5 つのセッションが同時に push するので、push の前に必ず `git pull --rebase origin main` をする。
+  - ぶつかったら直してから push する。
+- コミットメッセージは日本語。
+- README の「いまできること」やロードマップを変えるときは、他の担当の行を消さない。
