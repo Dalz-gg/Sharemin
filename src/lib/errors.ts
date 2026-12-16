@@ -17,6 +17,11 @@ export function toMessage(error: unknown): string {
     ['code_used_up', 'この招待コードは使える人数に達しました。新しいコードをもらってください。'],
     ['not_a_member', 'このスペースのメンバーではありません。'],
     ['assignee_not_member', '担当にできるのは、このスペースのメンバーだけです。'],
+    ['dm_self', '自分とはトークできません。'],
+    ['dm_not_member', 'トークできるのは、このスペースのメンバーだけです。'],
+    ['conversation_not_found', 'トークが見つかりません。メンバーから外れた可能性があります。'],
+    ['message_deleted', 'このメッセージはすでに取り消されています。'],
+    ['row-level security policy for table "messages"', 'このトークにはメッセージを送れません。'],
     ['Network request failed', '通信できませんでした。インターネット接続を確かめてください。'],
     ['Failed to fetch', '通信できませんでした。インターネット接続を確かめてください。'],
   ];
