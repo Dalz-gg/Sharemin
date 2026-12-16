@@ -38,9 +38,9 @@ function SpaceStack() {
     <Stack screenOptions={screenOptions}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="settings" options={{ title: 'スペース設定' }} />
-      <Stack.Screen name="list/[listId]" options={{ title: '' }} />
-      <Stack.Screen name="list-form" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="item/[itemId]" options={{ title: '詳細' }} />
+      <Stack.Screen name="wish/[wishId]" options={{ title: '' }} />
+      <Stack.Screen name="wish-form" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="todo/[todoId]" options={{ title: 'TODO' }} />
       <Stack.Screen name="event-form" options={{ presentation: 'modal' }} />
       <Stack.Screen name="chat/[conversationId]" options={{ title: '' }} />
       <Stack.Screen name="talk-new" options={{ presentation: 'modal', title: '新しいトーク' }} />

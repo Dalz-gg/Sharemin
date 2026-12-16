@@ -19,7 +19,7 @@ README.md・AGENTS.md を読んでから作業してください。
 | 担当 | 主なファイル |
 | --- | --- |
 | **ホーム・その他** | `(tabs)/index.tsx`、`(tabs)/_layout.tsx`、ログイン・新規登録、スペース一覧・作成・参加、設定（`profile.tsx`）、スペース設定、**アルバム**（`albums.tsx`・`album/`・`album-form.tsx`・`photo/`・`lib/albums.ts`・`photo-grid.tsx`）、**共通部品**（`components/ui.tsx`・`constants/theme.ts`・`lib/space-context.tsx` など）、README、公開準備 |
-| **リスト** | `(tabs)/lists.tsx`、`list/`、`item/`、`list-form.tsx`、`lib/lists.ts`、`date-field` |
+| **リスト** | `(tabs)/lists.tsx`、`wish/`、`wish-form.tsx`、`todo/`、`components/lists/`、`lib/lists.ts`・`lib/wishes.ts`・`lib/todos.ts`・`lib/list-reminders*.ts`、`date-field` |
 | **カレンダー** | `(tabs)/calendar.tsx`、`event-form.tsx`、`lib/events.ts`、`lib/reminders*.ts`、`time-field`、`event-row.tsx` |
 | **ノート** | `(tabs)/notes.tsx`、`doc/`、`lib/documents.ts`、`components/documents/`、`mood-mark.tsx` |
 | **トーク** | `(tabs)/talk.tsx`、`chat/`、`talk-new.tsx`、`lib/talk.ts`、`member-avatar.tsx` |
@@ -40,7 +40,7 @@ README.md・AGENTS.md を読んでから作業してください。
 ## データベース（Supabase）
 
 - SQL は `supabase/migrations/` に **番号順**。
-  - いまあるもの：0001 土台、0002 リスト、0003 予定、0004 メモ・ノート・日記、0005 トーク、0006 アルバム。
+  - いまあるもの：0001 土台、0002 リスト、0003 予定、0004 メモ・ノート・日記、0005 トーク、0006 アルバム、0007 リストの作り直し（やりたいこと・TODO）。
   - **一度ユーザーが実行した SQL は書き換えない**。変更は新しい番号のファイルで行う（例：`0007_lists_order.sql`）。
 - 新しい番号を決めるのは、**コミットの直前に `git pull` してから**。
   - 他のセッションと番号がぶつかったら、後から来た方が番号を上げる。

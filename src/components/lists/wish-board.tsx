@@ -1,0 +1,163 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Button, EmptyState, ErrorText, Loading, SegmentedControl } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { toMessage } from '@/lib/errors';
+import { syncListReminders } from '@/lib/list-reminders';
+import { readPreference, writePreference } from '@/lib/preferences';
+import { useSpace } from '@/lib/space-context';
+import {
+  fetchWishes,
+  subscribeToWishes,
+  useCoverUrls,
+  WishCategories,
+  WishCategoryOrder,
+  type Wish,
+  type WishCategory,
+} from '@/lib/wishes';
+
+import { Dropdown } from './dropdown';
+import { WishCard } from './wish-card';
+
+type Filter = 'all' | WishCategory;
+type Status = 'open' | 'done';
+
+function initialFilter(): Filter {
+  const saved = readPreference('wishFilter');
+  return saved && (saved === 'all' || saved in WishCategories) ? (saved as Filter) : 'all';
+}
+
+/** これからのもの：期限が近い順 → いつか・期限なし（新しい順） */
+function sortOpen(a: Wish, b: Wish) {
+  if (a.due_date && b.due_date) return `${a.due_date}${a.due_time ?? ''}`.localeCompare(`${b.due_date}${b.due_time ?? ''}`);
+  if (a.due_date) return -1;
+  if (b.due_date) return 1;
+  return b.created_at.localeCompare(a.created_at);
+}
+
+/** やりたいことの一覧（スペースのみんなで共有） */
+export function WishBoard() {
+  const { spaceId } = useSpace();
+  const [wishes, setWishes] = useState<Wish[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>(initialFilter);
+  const [status, setStatus] = useState<Status>('open');
+
+  const load = useCallback(async () => {
+    try {
+      setError(null);
+      setWishes(await fetchWishes(spaceId));
+    } catch (e) {
+      setError(toMessage(e));
+    }
+  }, [spaceId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      syncListReminders();
+    }, [load]),
+  );
+
+  // 友達が追加・変更したら、すぐ読み直す
+  useEffect(() => subscribeToWishes(spaceId, load), [spaceId, load]);
+
+  const inCategory = (wishes ?? []).filter((w) => filter === 'all' || w.category === filter);
+  const open = inCategory.filter((w) => !w.done).sort(sortOpen);
+  const done = inCategory
+    .filter((w) => w.done)
+    .sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? ''));
+  const shown = status === 'open' ? open : done;
+  const urls = useCoverUrls(shown.map((w) => w.cover_path));
+
+  function changeFilter(next: Filter) {
+    setFilter(next);
+    writePreference('wishFilter', next);
+  }
+
+  const openForm = () =>
+    router.push({
+      pathname: '/space/[spaceId]/wish-form',
+      params: { spaceId, category: filter === 'all' ? undefined : filter },
+    });
+
+  const openCount = (category: Filter) =>
+    (wishes ?? []).filter((w) => !w.done && (category === 'all' || w.category === category)).length;
+
+  if (!wishes && !error) return <Loading />;
+
+  const label = filter === 'all' ? 'やりたいこと' : WishCategories[filter].label;
+
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.toolbar}>
+        <View style={styles.flex}>
+          <Dropdown<Filter>
+            title="種類で絞り込む"
+            value={filter}
+            onChange={changeFilter}
+            options={[
+              { value: 'all', label: 'すべての種類', icon: 'apps-outline', count: openCount('all') },
+              ...WishCategoryOrder.map((category) => ({
+                value: category,
+                label: WishCategories[category].label,
+                icon: WishCategories[category].icon,
+                count: openCount(category),
+              })),
+            ]}
+          />
+        </View>
+        <Button title="追加" icon="add" compact onPress={openForm} />
+      </View>
+
+      <SegmentedControl<Status>
+        value={status}
+        onChange={setStatus}
+        options={[
+          { value: 'open', label: `これから ${open.length}`, icon: 'sparkles-outline' },
+          { value: 'done', label: `完了済み ${done.length}`, icon: 'checkmark-done-outline' },
+        ]}
+      />
+      <ErrorText message={error} />
+
+      {shown.length === 0 ? (
+        status === 'open' ? (
+          <EmptyState
+            icon={filter === 'all' ? 'sparkles-outline' : WishCategories[filter].icon}
+            title={`${label}を書き出そう`}
+            message="行きたい場所、食べたいもの、観たい映画…。みんなで共有して、いつか一緒に叶えましょう。"
+            action={<Button title="やりたいことを追加" icon="add" onPress={openForm} />}
+          />
+        ) : (
+          <EmptyState
+            icon="checkmark-done-outline"
+            title="まだ完了したものはありません"
+            message="叶えたやりたいことは、ここに思い出として残ります。"
+          />
+        )
+      ) : (
+        <View style={styles.cards}>
+          {shown.map((wish) => (
+            <WishCard
+              key={wish.id}
+              wish={wish}
+              coverUrl={wish.cover_path ? urls[wish.cover_path] : undefined}
+              onPress={() =>
+                router.push({ pathname: '/space/[spaceId]/wish/[wishId]', params: { spaceId, wishId: wish.id } })
+              }
+            />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: Spacing.three, flexGrow: 1 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  flex: { flex: 1, flexDirection: 'row' },
+  cards: { gap: Spacing.three - 4 },
+});
