@@ -111,15 +111,30 @@ export default function CalendarSettingsScreen() {
         />
         <ToggleRow
           icon="checkbox-outline"
-          title="リストの期限を表示"
-          hint="TODO などで期限を入れた項目が、その日に出ます"
+          title="TODO の期限を表示"
+          hint="期限を入れた TODO が、その日に出ます"
           value={settings.showTodos}
           onChange={(showTodos) => updateCalendarSettings({ showTodos })}
         />
         {settings.showTodos && (
           <ToggleRow
+            icon="person-outline"
+            title="自分の TODO だけ表示"
+            hint="オフにすると、メンバーの TODO（自分だけのものを除く）も出ます"
+            value={settings.onlyMyTodos}
+            onChange={(onlyMyTodos) => updateCalendarSettings({ onlyMyTodos })}
+          />
+        )}
+        <ToggleRow
+          icon="sparkles-outline"
+          title="やりたいことの期限を表示"
+          value={settings.showWishes}
+          onChange={(showWishes) => updateCalendarSettings({ showWishes })}
+        />
+        {(settings.showTodos || settings.showWishes) && (
+          <ToggleRow
             icon="checkmark-done-outline"
-            title="完了した項目も表示"
+            title="完了したものも表示"
             value={settings.showDoneTodos}
             onChange={(showDoneTodos) => updateCalendarSettings({ showDoneTodos })}
           />
@@ -140,9 +155,14 @@ export default function CalendarSettingsScreen() {
           onChange={(anniversaryColor) => updateCalendarSettings({ anniversaryColor })}
         />
         <ColorField
-          label="リストの期限"
+          label="TODO"
           value={settings.todoColor}
           onChange={(todoColor) => updateCalendarSettings({ todoColor })}
+        />
+        <ColorField
+          label="やりたいこと"
+          value={settings.wishColor}
+          onChange={(wishColor) => updateCalendarSettings({ wishColor })}
         />
         <AppText variant="small" color="textTertiary">
           端末のカレンダーの予定は、端末で決めた色で表示します。

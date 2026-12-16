@@ -50,6 +50,7 @@ export const EntryIcons: Record<CalendarEntry['kind'], IconName> = {
   event: 'calendar-outline',
   anniversary: 'heart-outline',
   todo: 'checkbox-outline',
+  wish: 'sparkles-outline',
   device: 'phone-portrait-outline',
 };
 
@@ -60,8 +61,10 @@ export function openEntry(entry: CalendarEntry, spaceId: string) {
       pathname: '/space/[spaceId]/event-form',
       params: { spaceId, eventId: entry.occurrence.event.id },
     });
-  } else if (entry.todo) {
-    router.push({ pathname: '/space/[spaceId]/item/[itemId]', params: { spaceId, itemId: entry.todo.id } });
+  } else if (entry.kind === 'todo' && entry.itemId) {
+    router.push({ pathname: '/space/[spaceId]/todo/[todoId]', params: { spaceId, todoId: entry.itemId } });
+  } else if (entry.kind === 'wish' && entry.itemId) {
+    router.push({ pathname: '/space/[spaceId]/wish/[wishId]', params: { spaceId, wishId: entry.itemId } });
   } else if (entry.device) {
     const d = entry.device;
     const when = `${formatDay(d.start)} ${d.allDay ? '終日' : formatTimeRange({ start: d.start, end: d.end, event: { all_day: false } as never })}`;
@@ -77,7 +80,7 @@ export function Tint({ color, opacity = 0.18 }: { color: string; opacity?: numbe
 /** 月の表のマスに入れる、予定の小さな札 */
 export function EntryChip({ entry, scale }: { entry: CalendarEntry; scale: number }) {
   const theme = useTheme();
-  const solid = entry.allDay && entry.kind !== 'todo';
+  const solid = entry.allDay && entry.kind !== 'todo' && entry.kind !== 'wish';
   const fontSize = Math.round(10 * scale);
   return (
     <View style={[styles.chip, { height: Math.round(fontSize * 1.5) }]}>

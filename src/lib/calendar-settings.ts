@@ -24,9 +24,13 @@ export type CalendarSettings = {
   colorWeekends: boolean;
   /** 日本の祝日を赤くして、名前を出す */
   showHolidays: boolean;
-  /** リストの TODO の期限を出す */
+  /** TODO の期限を出す */
   showTodos: boolean;
-  /** 完了した TODO も出す */
+  /** 自分の TODO だけ出す（オフならメンバーみんなの、見られる TODO） */
+  onlyMyTodos: boolean;
+  /** やりたいことの期限を出す */
+  showWishes: boolean;
+  /** 完了した TODO・やりたいことも出す */
   showDoneTodos: boolean;
   /** 記念日を出す */
   showAnniversaries: boolean;
@@ -40,6 +44,7 @@ export type CalendarSettings = {
   eventColor: CalendarColorKey;
   anniversaryColor: CalendarColorKey;
   todoColor: CalendarColorKey;
+  wishColor: CalendarColorKey;
   /** 週・日の表示で、最初に見せる時刻 */
   dayStartHour: number;
   hourHeight: HourHeight;
@@ -51,6 +56,8 @@ export const DefaultCalendarSettings: CalendarSettings = {
   colorWeekends: true,
   showHolidays: true,
   showTodos: true,
+  onlyMyTodos: false,
+  showWishes: true,
   showDoneTodos: false,
   showAnniversaries: true,
   showDeviceEvents: false,
@@ -60,6 +67,7 @@ export const DefaultCalendarSettings: CalendarSettings = {
   eventColor: 'theme',
   anniversaryColor: 'rose',
   todoColor: 'teal',
+  wishColor: 'sand',
   dayStartHour: 8,
   hourHeight: 'normal',
 };

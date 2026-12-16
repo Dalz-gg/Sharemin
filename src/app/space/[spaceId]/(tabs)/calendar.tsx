@@ -8,6 +8,7 @@ import { TimeGrid } from '@/components/calendar/time-grid';
 import { AppText, Button, ErrorText, IconButton, SectionTitle, SegmentedControl } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useUserId } from '@/lib/auth';
 import { type CalendarEntry, fetchCalendarEntries, groupByDay } from '@/lib/calendar-entries';
 import {
   type CalendarView,
@@ -28,9 +29,10 @@ import {
   Weekdays,
 } from '@/lib/events';
 import { holidayNameByKey } from '@/lib/holidays';
-import { subscribeToSpaceLists } from '@/lib/lists';
 import { syncReminders } from '@/lib/reminders';
 import { useSpace } from '@/lib/space-context';
+import { subscribeToTodos } from '@/lib/todos';
+import { subscribeToWishes } from '@/lib/wishes';
 
 const ViewOptions: { value: CalendarView; label: string }[] = [
   { value: 'month', label: '月' },
@@ -43,6 +45,7 @@ export default function CalendarTab() {
   const theme = useTheme();
   const settings = useCalendarSettings();
   const { spaceId } = useSpace();
+  const userId = useUserId();
   const today = toDateKey(new Date());
   const view = settings.view;
   const scale = TextScale[settings.textSize];
@@ -84,13 +87,14 @@ export default function CalendarTab() {
         fromDateKey(toKey),
         settings,
         theme.primary,
+        userId,
       );
       setEntries(result.entries);
       setWarning(result.warning);
     } catch (e) {
       setError(toMessage(e));
     }
-  }, [spaceId, fromKey, toKey, settings, theme.primary]);
+  }, [spaceId, fromKey, toKey, settings, theme.primary, userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -106,12 +110,14 @@ export default function CalendarTab() {
       load();
       syncReminders();
     });
-    const stopLists = settings.showTodos ? subscribeToSpaceLists(spaceId, load) : () => {};
+    const stopTodos = settings.showTodos ? subscribeToTodos(spaceId, load) : () => {};
+    const stopWishes = settings.showWishes ? subscribeToWishes(spaceId, load) : () => {};
     return () => {
       stopEvents();
-      stopLists();
+      stopTodos();
+      stopWishes();
     };
-  }, [spaceId, load, settings.showTodos]);
+  }, [spaceId, load, settings.showTodos, settings.showWishes]);
 
   const byDay = useMemo(() => groupByDay(entries ?? []), [entries]);
 

@@ -16,15 +16,18 @@ import {
 } from './events';
 import { supabase } from './supabase';
 
-export type CalendarEntryKind = 'event' | 'anniversary' | 'todo' | 'device';
+export type CalendarEntryKind = 'event' | 'anniversary' | 'todo' | 'wish' | 'device';
 
-/** リストの項目のうち、期限があるもの */
-export type TodoDue = {
+/** TODO・やりたいことのうち、期限があるもの */
+export type DueItem = {
   id: string;
-  list_id: string;
   title: string;
   due_date: string;
+  /** 'HH:MM:SS'（時刻なしは null） */
+  due_time: string | null;
   done: boolean;
+  /** TODO の持ち主（やりたいことは null） */
+  owner_id: string | null;
 };
 
 export type CalendarEntry = {
@@ -39,21 +42,37 @@ export type CalendarEntry = {
   detail: string;
   done: boolean;
   occurrence?: Occurrence;
-  todo?: TodoDue;
+  /** TODO・やりたいことの id */
+  itemId?: string;
   device?: DeviceEvent;
 };
 
-/** 期限が from 〜 to（to は含まない）に入る、リストの項目 */
-export async function fetchTodoDues(spaceId: string, from: Date, to: Date): Promise<TodoDue[]> {
+/** 期限が from 〜 to（to は含まない）に入る TODO・やりたいこと */
+async function fetchDueItems(
+  table: 'todos' | 'wishes',
+  spaceId: string,
+  from: Date,
+  to: Date,
+): Promise<DueItem[]> {
+  const columns = table === 'todos' ? 'id, title, due_date, due_time, done, owner_id' : 'id, title, due_date, due_time, done';
   const { data, error } = await supabase
-    .from('list_items')
-    .select('id, list_id, title, due_date, done')
+    .from(table)
+    .select(columns)
     .eq('space_id', spaceId)
     .gte('due_date', toDateKey(from))
-    .lt('due_date', toDateKey(to))
-    .order('due_date', { ascending: true });
+    .lt('due_date', toDateKey(to));
   if (error) throw error;
-  return (data ?? []) as TodoDue[];
+  return ((data ?? []) as unknown as DueItem[]).map((item) => ({ ...item, owner_id: item.owner_id ?? null }));
+}
+
+/** 期限の日付と時刻 → Date */
+function dueStart(item: DueItem): Date {
+  const date = fromDateKey(item.due_date);
+  if (item.due_time) {
+    const [h, m] = item.due_time.split(':').map(Number);
+    date.setHours(h, m);
+  }
+  return date;
 }
 
 /**
@@ -66,10 +85,12 @@ export async function fetchCalendarEntries(
   to: Date,
   settings: CalendarSettings,
   themeColor: string,
+  userId: string,
 ): Promise<{ entries: CalendarEntry[]; warning: string | null }> {
-  const [occurrences, todos, device] = await Promise.all([
+  const [occurrences, todos, wishes, device] = await Promise.all([
     fetchOccurrences(spaceId, from, to),
-    settings.showTodos ? fetchTodoDues(spaceId, from, to) : Promise.resolve([]),
+    settings.showTodos ? fetchDueItems('todos', spaceId, from, to) : Promise.resolve([]),
+    settings.showWishes ? fetchDueItems('wishes', spaceId, from, to) : Promise.resolve([]),
     settings.showDeviceEvents
       ? fetchDeviceEvents(settings.deviceCalendarIds, from, to).then(
           (events) => ({ events, warning: null as string | null }),
@@ -81,6 +102,7 @@ export async function fetchCalendarEntries(
   const eventColor = resolveCalendarColor(settings.eventColor, themeColor);
   const anniversaryColor = resolveCalendarColor(settings.anniversaryColor, themeColor);
   const todoColor = resolveCalendarColor(settings.todoColor, themeColor);
+  const wishColor = resolveCalendarColor(settings.wishColor, themeColor);
   const entries: CalendarEntry[] = [];
 
   for (const o of occurrences) {
@@ -99,19 +121,28 @@ export async function fetchCalendarEntries(
     });
   }
 
-  for (const todo of todos) {
-    if (todo.done && !settings.showDoneTodos) continue;
+  const dueEntries = [
+    ...todos
+      .filter((t) => !settings.onlyMyTodos || t.owner_id === userId)
+      .map((item) => ({ item, kind: 'todo' as const, color: todoColor, label: 'TODO' })),
+    ...wishes.map((item) => ({ item, kind: 'wish' as const, color: wishColor, label: 'やりたいこと' })),
+  ];
+  for (const { item, kind, color, label } of dueEntries) {
+    if (item.done && !settings.showDoneTodos) continue;
+    const start = dueStart(item);
     entries.push({
-      key: `t:${todo.id}`,
-      kind: 'todo',
-      title: todo.title,
-      start: fromDateKey(todo.due_date),
+      key: `${kind}:${item.id}`,
+      kind,
+      title: item.title,
+      start,
       end: null,
-      allDay: true,
-      color: todoColor,
-      detail: todo.done ? 'TODO・完了' : 'TODO の期限',
-      done: todo.done,
-      todo,
+      allDay: !item.due_time,
+      color,
+      detail: [item.due_time ? `${item.due_time.slice(0, 5)}まで` : null, item.done ? `${label}・完了` : `${label}の期限`]
+        .filter(Boolean)
+        .join('・'),
+      done: item.done,
+      itemId: item.id,
     });
   }
 
