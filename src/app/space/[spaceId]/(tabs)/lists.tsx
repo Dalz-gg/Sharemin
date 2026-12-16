@@ -58,6 +58,7 @@ export default function ListsTab() {
   useEffect(() => subscribeToSpaceLists(spaceId, load), [spaceId, load]);
 
   function changeKind(next: ListKind) {
+    if (next === kind) return;
     setLists(null);
     setKind(next);
     writePreference('listKind', next);
