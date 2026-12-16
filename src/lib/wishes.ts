@@ -104,7 +104,6 @@ export type WishValues = Pick<
   | 'place_name'
   | 'place_address'
   | 'price'
-  | 'cover_path'
   | 'due_date'
   | 'due_time'
   | 'someday'
@@ -128,10 +127,89 @@ export async function updateWish(wishId: string, values: Partial<WishValues & { 
 }
 
 export async function deleteWish(wish: Wish) {
+  const photos = await fetchWishPhotos(wish.id).catch(() => [] as WishPhoto[]);
   const { data, error } = await supabase.from('wishes').delete().eq('id', wish.id).select('id');
   if (error) throw error;
   if (!data?.length) throw new Error('wish_not_deletable');
-  if (wish.cover_path) await removeCover(wish.cover_path);
+  const paths = new Set(photos.map((p) => p.path));
+  if (wish.cover_path) paths.add(wish.cover_path);
+  for (const path of paths) await removeCover(path);
+}
+
+// ---------------------------------------------------------------------
+// 写真（何枚でも。1 枚目が表紙になる。表紙はデータベースが自動でそろえる）
+// ---------------------------------------------------------------------
+/** 1 つのやりたいことに付けられる写真の枚数 */
+export const MAX_WISH_PHOTOS = 10;
+
+export type WishPhoto = { id: string; wish_id: string; path: string; position: number; created_at: string };
+
+export async function fetchWishPhotos(wishId: string): Promise<WishPhoto[]> {
+  const { data, error } = await supabase
+    .from('wish_photos')
+    .select('id, wish_id, path, position, created_at')
+    .eq('wish_id', wishId)
+    .order('position')
+    .order('created_at');
+  if (error) throw error;
+  return (data ?? []) as WishPhoto[];
+}
+
+/** 編集中の写真（保存済みのもの・新しく選んだもの） */
+export type PhotoDraft =
+  | { key: string; kind: 'saved'; id: string; path: string }
+  | { key: string; kind: 'new'; uri: string };
+
+/**
+ * 写真を、画面で並べた順に保存する
+ * 新しい写真を上げ → 追加 → 並び順を直し → 外した写真を消す
+ */
+export async function saveWishPhotos(
+  spaceId: string,
+  wishId: string,
+  drafts: PhotoDraft[],
+  removed: { id: string; path: string }[],
+  onProgress?: (done: number, total: number) => void,
+) {
+  const fresh = drafts.filter((d) => d.kind === 'new');
+  let uploaded = 0;
+  onProgress?.(0, fresh.length);
+
+  const rows: { wish_id: string; path: string; position: number }[] = [];
+  const updates: { id: string; position: number }[] = [];
+  for (const [index, draft] of drafts.entries()) {
+    if (draft.kind === 'new') {
+      const path = await uploadCover(spaceId, draft.uri);
+      rows.push({ wish_id: wishId, path, position: index });
+      uploaded += 1;
+      onProgress?.(uploaded, fresh.length);
+    } else {
+      updates.push({ id: draft.id, position: index });
+    }
+  }
+
+  if (rows.length) {
+    const { error } = await supabase.from('wish_photos').insert(rows);
+    if (error) {
+      for (const row of rows) await removeCover(row.path);
+      throw error;
+    }
+  }
+  for (const update of updates) {
+    const { error } = await supabase.from('wish_photos').update({ position: update.position }).eq('id', update.id);
+    if (error) throw error;
+  }
+  if (removed.length) {
+    const { error } = await supabase
+      .from('wish_photos')
+      .delete()
+      .in(
+        'id',
+        removed.map((r) => r.id),
+      );
+    if (error) throw error;
+    for (const r of removed) await removeCover(r.path);
+  }
 }
 
 export function subscribeToWishes(spaceId: string, onChange: () => void): () => void {
@@ -140,6 +218,11 @@ export function subscribeToWishes(spaceId: string, onChange: () => void): () => 
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'wishes', filter: `space_id=eq.${spaceId}` },
+      onChange,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'wish_photos', filter: `space_id=eq.${spaceId}` },
       onChange,
     )
     .subscribe();
@@ -237,9 +320,12 @@ export function mapQuery(wish: Pick<Wish, 'place_name' | 'place_address'>): stri
   return [wish.place_name.trim(), wish.place_address.trim()].filter(Boolean).join(' ');
 }
 
-/** 埋め込み用の Google マップの URL（API キーは不要） */
+/**
+ * 埋め込み用の Google マップの URL（API キーは不要）
+ * maps.google.com だと www.google.com へ転送されるので、はじめから www.google.com を使う
+ */
 export function mapEmbedUrl(query: string): string {
-  return `https://maps.google.com/maps?q=${encodeURIComponent(query)}&hl=ja&z=15&output=embed`;
+  return `https://www.google.com/maps?q=${encodeURIComponent(query)}&hl=ja&z=15&output=embed`;
 }
 
 /** Google マップのアプリ・サイトで開く URL */

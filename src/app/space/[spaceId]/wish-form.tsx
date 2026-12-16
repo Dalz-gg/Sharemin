@@ -1,12 +1,13 @@
+import * as Crypto from 'expo-crypto';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { DueEditor, type Due } from '@/components/lists/due-editor';
 import { WishCover } from '@/components/lists/wish-card';
-import { AppText, Button, Chip, ErrorText, Icon, Loading, Screen, TextField } from '@/components/ui';
+import { AppText, Button, Chip, ErrorText, Icon, IconButton, Loading, Screen, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
@@ -20,10 +21,12 @@ import {
   createWish,
   deleteWish,
   fetchWish,
-  removeCover,
+  fetchWishPhotos,
+  MAX_WISH_PHOTOS,
+  saveWishPhotos,
   updateWish,
-  uploadCover,
   useCoverUrls,
+  type PhotoDraft,
   WishCategories,
   WishCategoryOrder,
   type Wish,
@@ -41,6 +44,7 @@ export default function WishFormScreen() {
   const [wish, setWish] = useState<Wish | null>(null);
   const [loading, setLoading] = useState(isEdit);
   const [busy, setBusy] = useState<'save' | 'delete' | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [category, setCategory] = useState<WishCategory>(
@@ -54,17 +58,20 @@ export default function WishFormScreen() {
   const [placeAddress, setPlaceAddress] = useState('');
   const [price, setPrice] = useState('');
   const [due, setDue] = useState<Due>({ date: null, time: null, someday: false, remindBefore: null });
-  /** 保存されている表紙（外したら null） */
-  const [coverPath, setCoverPath] = useState<string | null>(null);
-  /** 新しく選んだ画像（まだ上げていない） */
-  const [pickedUri, setPickedUri] = useState<string | null>(null);
-  const urls = useCoverUrls([coverPath]);
+  /** 写真（並んだ順。1 枚目が表紙） */
+  const [photos, setPhotos] = useState<PhotoDraft[]>([]);
+  /** 外した保存済みの写真（保存するときに消す） */
+  const [removed, setRemoved] = useState<{ id: string; path: string }[]>([]);
+  const urls = useCoverUrls(photos.map((p) => (p.kind === 'saved' ? p.path : null)));
 
   useEffect(() => {
     if (!params.wishId) return;
-    fetchWish(params.wishId)
-      .then((loaded) => {
+    const wishId = params.wishId;
+    Promise.all([fetchWish(wishId), fetchWishPhotos(wishId)])
+      .then(([loaded, savedPhotos]) => {
         if (!loaded) return;
+        const drafts: PhotoDraft[] = savedPhotos.map((p) => ({ key: p.id, kind: 'saved', id: p.id, path: p.path }));
+        setPhotos(drafts);
         setWish(loaded);
         setCategory(loaded.category);
         setCustomLabel(loaded.custom_label);
@@ -80,21 +87,37 @@ export default function WishFormScreen() {
           someday: loaded.someday,
           remindBefore: loaded.remind_before,
         });
-        setCoverPath(loaded.cover_path);
       })
       .catch((e) => setError(toMessage(e)))
       .finally(() => setLoading(false));
   }, [params.wishId]);
 
-  async function pickCover() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
-    if (result.canceled || !result.assets[0]) return;
-    setPickedUri(result.assets[0].uri);
+  async function pickPhotos() {
+    const room = MAX_WISH_PHOTOS - photos.length;
+    if (room <= 0) return notify('写真がいっぱいです', `写真は ${MAX_WISH_PHOTOS} 枚まで付けられます。`);
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: room,
+      orderedSelection: true,
+      quality: 1,
+    });
+    if (result.canceled) return;
+    const picked: PhotoDraft[] = result.assets
+      .slice(0, room)
+      .map((asset) => ({ key: Crypto.randomUUID(), kind: 'new', uri: asset.uri }));
+    setPhotos((current) => [...current, ...picked]);
   }
 
-  function clearCover() {
-    setPickedUri(null);
-    setCoverPath(null);
+  function removePhoto(index: number) {
+    const target = photos[index];
+    if (target.kind === 'saved') setRemoved((current) => [...current, { id: target.id, path: target.path }]);
+    setPhotos((current) => current.filter((_, i) => i !== index));
+  }
+
+  /** 選んだ写真を 1 枚目（表紙）にする */
+  function makeCover(index: number) {
+    setPhotos((current) => [current[index], ...current.filter((_, i) => i !== index)]);
   }
 
   async function save() {
@@ -117,9 +140,6 @@ export default function WishFormScreen() {
         if (!granted) notify('通知が許可されていません', '設定アプリで、このアプリの通知を許可してください。');
       }
 
-      let nextCover = coverPath;
-      if (pickedUri) nextCover = await uploadCover(spaceId, pickedUri);
-
       const values = {
         category,
         custom_label: category === 'custom' ? customLabel.trim() : '',
@@ -129,31 +149,26 @@ export default function WishFormScreen() {
         place_name: placeName.trim(),
         place_address: placeAddress.trim(),
         price: priceNumber,
-        cover_path: nextCover,
         due_date: due.date,
         due_time: due.date ? due.time : null,
         someday: due.someday,
         remind_before: due.date ? due.remindBefore : null,
       };
 
+      const onProgress = (done: number, total: number) =>
+        setProgress(total > 0 ? `写真を保存中… ${done} / ${total}` : null);
       if (wish) {
-        try {
-          await updateWish(wish.id, values);
-        } catch (e) {
-          if (pickedUri && nextCover) await removeCover(nextCover);
-          throw e;
-        }
-        // 前の表紙は消す
-        if (wish.cover_path && wish.cover_path !== nextCover) await removeCover(wish.cover_path);
+        await updateWish(wish.id, values);
+        await saveWishPhotos(spaceId, wish.id, photos, removed, onProgress);
         syncListReminders();
         router.back();
       } else {
-        let created: Wish;
+        const created: Wish = await createWish(spaceId, values);
         try {
-          created = await createWish(spaceId, values);
+          await saveWishPhotos(spaceId, created.id, photos, [], onProgress);
         } catch (e) {
-          if (nextCover) await removeCover(nextCover);
-          throw e;
+          // やりたいことは保存できたので、詳細を開いてからエラーを知らせる
+          notify('写真の一部を保存できませんでした', toMessage(e));
         }
         syncListReminders();
         router.replace({ pathname: '/space/[spaceId]/wish/[wishId]', params: { spaceId, wishId: created.id } });
@@ -161,6 +176,7 @@ export default function WishFormScreen() {
     } catch (e) {
       setError(toMessage(e));
       setBusy(null);
+      setProgress(null);
     }
   }
 
@@ -183,41 +199,95 @@ export default function WishFormScreen() {
   const isOwner = members.some((m) => m.user_id === userId && m.role === 'owner');
   const canDelete = wish !== null && (wish.created_by === userId || isOwner);
   const showPrice = category === 'buy' || price.trim() !== '';
-  const previewUrl = pickedUri ?? (coverPath ? urls[coverPath] : undefined);
+  const photoUri = (p: PhotoDraft) => (p.kind === 'new' ? p.uri : urls[p.path]);
 
   return (
     <Screen>
       <Stack.Screen options={{ title: isEdit ? 'やりたいことを編集' : 'やりたいことを追加' }} />
 
-      {/* 表紙 */}
+      {/* 写真（1 枚目が表紙） */}
       <View style={styles.field}>
-        <AppText variant="label" color="textSecondary">
-          表紙の画像
-        </AppText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="表紙の画像を選ぶ"
-          onPress={pickCover}
-          style={[styles.cover, { borderColor: theme.border }]}>
-          {pickedUri ? (
-            <Image source={{ uri: pickedUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        <View style={styles.labelRow}>
+          <AppText variant="label" color="textSecondary">
+            写真
+          </AppText>
+          <AppText variant="small" color="textTertiary">
+            {photos.length} / {MAX_WISH_PHOTOS}枚・1 枚目が表紙になります
+          </AppText>
+        </View>
+        <View style={[styles.cover, { borderColor: theme.border }]}>
+          {photos[0] && photoUri(photos[0]) ? (
+            <Image
+              source={{ uri: photoUri(photos[0]) }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              accessibilityIgnoresInvertColors
+            />
           ) : (
-            <WishCover wish={{ category, cover_path: coverPath }} url={previewUrl} iconSize={44} />
+            <WishCover wish={{ category, cover_path: null }} url={undefined} iconSize={44} />
           )}
-          <View style={[styles.coverBadge, { backgroundColor: theme.surface }]}>
-            <Icon name="image-outline" size={14} color="primary" />
-            <AppText variant="small" color="primary">
-              {previewUrl ? '画像を変える' : '画像を選ぶ'}
-            </AppText>
-          </View>
-        </Pressable>
-        {previewUrl && (
-          <Pressable accessibilityRole="button" onPress={clearCover} style={styles.clear}>
-            <Icon name="close-circle-outline" size={14} color="textSecondary" />
-            <AppText variant="small" color="textSecondary">
-              画像を外す
-            </AppText>
-          </Pressable>
+          {photos.length > 0 && (
+            <View style={[styles.coverBadge, { backgroundColor: theme.surface }]}>
+              <Icon name="star" size={12} color="primary" />
+              <AppText variant="small" color="primary">
+                表紙
+              </AppText>
+            </View>
+          )}
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
+          {photos.map((photo, index) => (
+            <View key={photo.key} style={styles.thumbWrap}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={index === 0 ? '表紙の写真' : `${index + 1}枚目の写真を表紙にする`}
+                onPress={() => index > 0 && makeCover(index)}
+                style={[
+                  styles.thumb,
+                  {
+                    borderColor: index === 0 ? theme.primary : theme.border,
+                    backgroundColor: theme.surfaceMuted,
+                  },
+                ]}>
+                {photoUri(photo) && (
+                  <Image source={{ uri: photoUri(photo) }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                )}
+                {index === 0 && (
+                  <View style={[styles.thumbTag, { backgroundColor: theme.primary }]}>
+                    <AppText variant="small" color="onPrimary">
+                      表紙
+                    </AppText>
+                  </View>
+                )}
+              </Pressable>
+              <View style={[styles.thumbRemove, { backgroundColor: theme.surface }]}>
+                <IconButton
+                  name="close"
+                  label={`${index + 1}枚目の写真を外す`}
+                  size={14}
+                  color="textSecondary"
+                  onPress={() => removePhoto(index)}
+                />
+              </View>
+            </View>
+          ))}
+          {photos.length < MAX_WISH_PHOTOS && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="写真を追加"
+              onPress={pickPhotos}
+              style={[styles.thumb, styles.addThumb, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+              <Icon name="images-outline" size={22} color="primary" />
+              <AppText variant="small" color="primary">
+                追加
+              </AppText>
+            </Pressable>
+          )}
+        </ScrollView>
+        {photos.length > 1 && (
+          <AppText variant="small" color="textTertiary">
+            写真を押すと、その写真が表紙（1 枚目）になります。
+          </AppText>
         )}
       </View>
 
@@ -311,6 +381,11 @@ export default function WishFormScreen() {
       />
 
       <ErrorText message={error} />
+      {progress && (
+        <AppText variant="small" color="textSecondary" style={styles.center}>
+          {progress}
+        </AppText>
+      )}
       <Button title={isEdit ? '保存する' : '追加する'} onPress={save} loading={busy === 'save'} />
       {canDelete && (
         <Button title="削除" variant="danger" icon="trash-outline" onPress={remove} loading={busy === 'delete'} />
@@ -331,14 +406,21 @@ const styles = StyleSheet.create({
   },
   coverBadge: {
     position: 'absolute',
-    right: Spacing.two,
-    bottom: Spacing.two,
+    left: Spacing.two,
+    top: Spacing.two,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: Spacing.two + 2,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: Radius.pill,
   },
-  clear: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  labelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
+  thumbs: { gap: Spacing.two, paddingTop: Spacing.two, paddingRight: Spacing.two },
+  thumbWrap: { width: 76, height: 76 },
+  thumb: { width: 76, height: 76, borderRadius: Radius.medium, borderWidth: 2, overflow: 'hidden' },
+  thumbTag: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
+  thumbRemove: { position: 'absolute', top: -8, right: -8, borderRadius: Radius.pill },
+  addThumb: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  center: { textAlign: 'center' },
 });

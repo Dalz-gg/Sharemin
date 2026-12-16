@@ -1,6 +1,7 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { MapEmbed } from '@/components/lists/map-embed';
 import { WishCover } from '@/components/lists/wish-card';
@@ -20,6 +21,7 @@ import {
   type IconName,
 } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { toMessage } from '@/lib/errors';
 import { syncListReminders } from '@/lib/list-reminders';
 import { formatDateTime, formatDue, formatPrice, isOverdue, isWebUrl, reminderLabel } from '@/lib/lists';
@@ -27,6 +29,7 @@ import { useSpace } from '@/lib/space-context';
 import {
   categoryLabel,
   fetchWish,
+  fetchWishPhotos,
   mapOpenUrl,
   mapQuery,
   subscribeToWishes,
@@ -34,21 +37,28 @@ import {
   useCoverUrls,
   WishCategories,
   type Wish,
+  type WishPhoto,
 } from '@/lib/wishes';
 
 /** やりたいことの詳細 */
 export default function WishScreen() {
   const { wishId } = useLocalSearchParams<{ wishId: string }>();
   const { spaceId, memberName } = useSpace();
+  const theme = useTheme();
   const [wish, setWish] = useState<Wish | null>(null);
+  const [photos, setPhotos] = useState<WishPhoto[]>([]);
+  /** 大きく見せている写真（null なら 1 枚目） */
+  const [selected, setSelected] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const urls = useCoverUrls([wish?.cover_path]);
+  const urls = useCoverUrls([wish?.cover_path, ...photos.map((p) => p.path)]);
 
   const load = useCallback(async () => {
     try {
-      setWish(await fetchWish(wishId));
+      const [loaded, loadedPhotos] = await Promise.all([fetchWish(wishId), fetchWishPhotos(wishId)]);
+      setWish(loaded);
+      setPhotos(loadedPhotos);
     } catch (e) {
       setError(toMessage(e));
     } finally {
@@ -87,7 +97,8 @@ export default function WishScreen() {
   const category = WishCategories[wish.category];
   const query = mapQuery(wish);
   const overdue = !wish.done && isOverdue(wish.due_date, wish.due_time);
-  const coverUrl = wish.cover_path ? urls[wish.cover_path] : undefined;
+  const heroPath = (selected && photos.some((p) => p.path === selected) ? selected : null) ?? photos[0]?.path ?? wish.cover_path;
+  const heroUrl = heroPath ? urls[heroPath] : undefined;
 
   const facts: { icon: IconName; label: string; value: string; warn?: boolean }[] = [];
   if (wish.someday) facts.push({ icon: 'infinite-outline', label: '期限', value: 'いつか' });
@@ -112,10 +123,45 @@ export default function WishScreen() {
         }}
       />
 
-      {/* 表紙 */}
+      {/* 写真（1 枚目が表紙。下の小さい写真を押すと大きく見られる） */}
       <View style={styles.hero}>
-        <WishCover wish={wish} url={coverUrl} iconSize={56} />
+        <WishCover wish={{ category: wish.category, cover_path: heroPath }} url={heroUrl} iconSize={56} />
+        {photos.length > 1 && (
+          <View style={[styles.count, { backgroundColor: theme.surface }]}>
+            <Icon name="images-outline" size={12} color="primary" />
+            <AppText variant="small" color="primary">
+              {Math.max(1, photos.findIndex((p) => p.path === heroPath) + 1)} / {photos.length}
+            </AppText>
+          </View>
+        )}
       </View>
+      {photos.length > 1 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
+          {photos.map((photo, index) => {
+            const active = photo.path === heroPath;
+            return (
+              <Pressable
+                key={photo.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${index + 1}枚目の写真`}
+                accessibilityState={{ selected: active }}
+                onPress={() => setSelected(photo.path)}
+                style={[
+                  styles.thumb,
+                  { borderColor: active ? theme.primary : 'transparent', backgroundColor: theme.surfaceMuted },
+                ]}>
+                {urls[photo.path] && (
+                  <Image
+                    source={{ uri: urls[photo.path], cacheKey: photo.path }}
+                    style={StyleSheet.absoluteFill}
+                    contentFit="cover"
+                  />
+                )}
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
 
       <View style={styles.headline}>
         <View style={styles.chips}>
@@ -210,6 +256,19 @@ export default function WishScreen() {
 
 const styles = StyleSheet.create({
   hero: { width: '100%', aspectRatio: 16 / 9, borderRadius: Radius.large, overflow: 'hidden' },
+  count: {
+    position: 'absolute',
+    right: Spacing.two,
+    bottom: Spacing.two,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.two + 2,
+    paddingVertical: 3,
+    borderRadius: Radius.pill,
+  },
+  thumbs: { gap: Spacing.two },
+  thumb: { width: 64, height: 64, borderRadius: Radius.medium, borderWidth: 2, overflow: 'hidden' },
   headline: { gap: Spacing.two },
   chips: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
   facts: { gap: Spacing.three - 4 },

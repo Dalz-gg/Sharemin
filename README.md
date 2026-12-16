@@ -13,7 +13,7 @@ iPhone・Android・Web の 3 つに、1 つのコードで対応しています�
 - **ホーム**：近い予定・記念日（あと◯日）、新しい写真、メンバー、招待
 - **やりたいこと**（スペースのみんなで共有）
   - 横長のカードで一覧。種類（やりたい・買いたい・行きたい・食べたい・読みたい・観たい・聴きたい・やめたい・祝いたい・○○たい）ごとにプルダウンで絞り込み
-  - 表紙の画像、場所（Google マップを埋め込み）、期限（日時か「いつか」）、リンク、通知
+  - 写真を何枚でも（10 枚まで。1 枚目が表紙）、場所（Google マップを埋め込み）、期限（日時か「いつか」）、リンク、通知
   - 「完了にする」で「完了済み」に思い出として残る
 - **TODO**（メンバーそれぞれ。お互いの TODO が見られる）
   - 右にスライドして完了。優先度（高・中・低）、並び替え、期限とリマインダー、「自分だけ」
@@ -94,7 +94,7 @@ npm install
    - Region（地域）は **Northeast Asia (Tokyo)** を選ぶ
    - Database Password は自分だけが分かる場所に保存する（アプリには書きません）
 2. 左のメニューの **SQL Editor** を開き、このリポジトリの `supabase/migrations/` にある SQL を
-   **番号順に**（`0001_foundation.sql` → `0002_lists.sql` → `0003_events.sql` → `0004_documents.sql` → `0005_talk.sql` → `0006_albums.sql` → `0007_lists_v2.sql` → `0008_notes_board.sql` → `0009_space_kind.sql`）1 つずつ、中身をすべて貼り付けて **Run** を押す
+   **番号順に**（`0001_foundation.sql` → `0002_lists.sql` → `0003_events.sql` → `0004_documents.sql` → `0005_talk.sql` → `0006_albums.sql` → `0007_lists_v2.sql` → `0008_notes_board.sql` → `0009_space_kind.sql` → `0010_wish_photos.sql`）1 つずつ、中身をすべて貼り付けて **Run** を押す
    （「Success」と出れば OK。テーブルと権限ルール、リアルタイム配信、写真の保存場所（Storage の `photos`）ができます）
 3. **開発中だけのおすすめ設定**：Authentication → Sign In / Providers → Email の
    **Confirm email** をオフにする。オフにすると、登録してすぐログインできます
