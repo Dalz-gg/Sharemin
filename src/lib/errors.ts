@@ -29,6 +29,7 @@ export function toMessage(error: unknown): string {
     ['documents_memo_needs_body', 'メモの内容を入力してください。'],
     ['documents_diary_needs_date', '日記の日付を選んでください。'],
     ['document_not_editable', '変更できませんでした。書いた人だけが変更できます（共有の付箋はメンバー全員が変更できます）。'],
+    ['media_permission_denied', '写真に保存できません。設定アプリで、このアプリが写真を追加できるように許可してください。'],
     ['documents_content_size', 'ノートのデザインが大きすぎます。ページや飾りを減らしてください。'],
     ['function public.space_moods', 'データベースの更新が必要です。0008_notes_board.sql を SQL Editor で実行してください。'],
     ["table 'public.board_strokes'", 'データベースの更新が必要です。0008_notes_board.sql を SQL Editor で実行してください。'],

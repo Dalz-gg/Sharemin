@@ -12,7 +12,7 @@ import { AlbumPhotoPicker } from '@/components/documents/album-photo-picker';
 import { NotePageView } from '@/components/documents/note-page';
 import { ShapeSticker } from '@/components/documents/note-shapes';
 import { AppText, Button, Chip, ErrorText, Icon, SegmentedControl, TextField, type IconName } from '@/components/ui';
-import { Radius, Spacing, Typography } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing, Typography } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePhotoUrls, type Photo } from '@/lib/albums';
 import { useUserId } from '@/lib/auth';
@@ -86,7 +86,19 @@ function firstPages(doc: Document | null): NotePage[] {
   return [textPage(doc.body)];
 }
 
-export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete: boolean }) {
+export function NoteEditor({
+  doc,
+  canDelete,
+  onSaved,
+  onCancel,
+}: {
+  doc: Document | null;
+  canDelete: boolean;
+  /** 保存できたとき（読む画面に戻る） */
+  onSaved: (saved: Document | null) => void;
+  /** 保存せずに読む画面へ戻る */
+  onCancel?: () => void;
+}) {
   const theme = useTheme();
   const userId = useUserId();
   const { spaceId } = useSpace();
@@ -105,6 +117,9 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [picker, setPicker] = useState<PickTarget | null>(null);
   const [width, setWidth] = useState(0);
+  // シールを動かしている間は、画面をスクロールさせない
+  const [dragging, setDragging] = useState(false);
+  const [dirty, setDirty] = useState(false);
 
   const pageIndex = Math.min(index, pages.length - 1);
   const page = pages[pageIndex];
@@ -116,6 +131,7 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
 
   // --- ページを書き換える小さな関数 ---
   function updatePage(update: (current: NotePage) => NotePage) {
+    setDirty(true);
     setPages((current) => current.map((p, i) => (i === pageIndex ? update(p) : p)));
   }
 
@@ -210,6 +226,7 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
       template: page.template,
       items: page.items.filter((i) => i.t).map((i) => ({ ...i, id: newId() })),
     };
+    setDirty(true);
     setPages((current) => [...current.slice(0, pageIndex + 1), next, ...current.slice(pageIndex + 1)]);
     clearSelection();
     setIndex(pageIndex + 1);
@@ -218,6 +235,7 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
   function duplicatePage() {
     if (pages.length >= MAX_PAGES) return setError(`ページは ${MAX_PAGES} ページまでです。`);
     const copy: NotePage = { ...page, id: newId(), items: page.items.map((i) => ({ ...i, id: newId() })) };
+    setDirty(true);
     setPages((current) => [...current.slice(0, pageIndex + 1), copy, ...current.slice(pageIndex + 1)]);
     clearSelection();
     setIndex(pageIndex + 1);
@@ -226,6 +244,7 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
   function movePage(delta: number) {
     const to = pageIndex + delta;
     if (to < 0 || to >= pages.length) return;
+    setDirty(true);
     setPages((current) => {
       const next = [...current];
       [next[pageIndex], next[to]] = [next[to], next[pageIndex]];
@@ -237,6 +256,7 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
   async function removePage() {
     if (pages.length <= 1) return setError('ノートには 1 ページ以上が必要です。');
     if (!(await confirm('ページを削除', `${pageIndex + 1} ページ目を削除しますか？`, '削除する'))) return;
+    setDirty(true);
     setPages((current) => current.filter((_, i) => i !== pageIndex));
     clearSelection();
     setIndex(Math.max(0, pageIndex - 1));
@@ -254,15 +274,23 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
       .slice(0, 20000);
     const values = { title: title.trim(), body, visibility, content: toNoteContent(pages) as unknown as Record<string, unknown> };
     try {
+      let created: Document | null = null;
       if (doc) await updateDocument(doc.id, values);
-      else await createDocument(spaceId, 'note', userId, values);
+      else created = await createDocument(spaceId, 'note', userId, values);
       // 使わなくなった写真ファイルを片付ける（ノート用に上げたものだけ）
       if (doc) {
         const before = new Set(readNoteContent(doc.content).flatMap((p) => [...pagePhotoPaths(p), ...pagePhotoPaths(p, true)]));
         const now = new Set(allPaths);
         await removeNotePhotos([...before].filter((p) => !now.has(p))).catch(() => undefined);
       }
-      router.back();
+      setBusy(null);
+      setDirty(false);
+      if (created) {
+        // 新しいノートは、できあがったノートを読む画面に切り替える
+        router.replace({ pathname: '/space/[spaceId]/doc/[docId]', params: { spaceId, docId: created.id } });
+      } else {
+        onSaved(doc ? { ...doc, ...values, updated_at: new Date().toISOString() } : null);
+      }
     } catch (e) {
       setBusy(null);
       setError(toMessage(e));
@@ -283,13 +311,21 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
     }
   }
 
+  async function cancel() {
+    if (dirty && !(await confirm('編集をやめる', '保存していない変更は消えます。よろしいですか？', 'やめる'))) return;
+    onCancel?.();
+  }
+
   const pageWidth = width;
 
   return (
-    <>
+    <View style={[styles.root, { backgroundColor: theme.background }]}>
       <Stack.Screen
         options={{
           title: doc ? 'ノートを編集' : '新しいノート',
+          // 編集中は、右へのスワイプで前の画面に戻らないようにする（シールを動かすときの誤操作を防ぐ）
+          gestureEnabled: false,
+          fullScreenGestureEnabled: false,
           headerRight: () => (
             <Pressable accessibilityRole="button" onPress={save} disabled={busy !== null} hitSlop={8} style={styles.headerSave}>
               <AppText variant="label" color="primary">
@@ -300,7 +336,12 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
         }}
       />
 
-      <TextField label="タイトル" value={title} onChangeText={setTitle} placeholder="例：夏の京都旅行" maxLength={60} />
+      <ScrollView
+        scrollEnabled={!dragging}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.scrollContent}>
+      <View style={styles.inner}>
+      <TextField label="タイトル" value={title} onChangeText={(v) => { setTitle(v); setDirty(true); }} placeholder="例：夏の京都旅行" maxLength={60} />
 
       {/* ページの一覧 */}
       <View style={styles.pagesRow}>
@@ -364,6 +405,7 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
                 setTextSelected(false);
                 setSelectedCell((current) => (current === cell ? null : cell));
               },
+              onDragState: setDragging,
               onPressText: () => {
                 setSelectedItem(null);
                 setSelectedCell(null);
@@ -463,7 +505,7 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
         </AppText>
         <SegmentedControl<Visibility>
           value={visibility}
-          onChange={setVisibility}
+          onChange={(v) => { setVisibility(v); setDirty(true); }}
           options={[
             { value: 'space', label: 'メンバー全員', icon: 'people-outline' },
             { value: 'private', label: '自分だけ', icon: 'lock-closed-outline' },
@@ -472,9 +514,12 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
       </View>
 
       <Button title={doc ? '変更を保存' : '保存する'} icon="checkmark" onPress={save} loading={busy === 'save'} />
+      {doc && onCancel && <Button title="保存せずに戻る" variant="ghost" icon="arrow-undo-outline" onPress={cancel} />}
       {canDelete && doc && (
         <Button title="ノートを削除" variant="danger" icon="trash-outline" onPress={remove} loading={busy === 'delete'} />
       )}
+      </View>
+      </ScrollView>
 
       <AlbumPhotoPicker
         visible={picker !== null}
@@ -482,7 +527,7 @@ export function NoteEditor({ doc, canDelete }: { doc: Document | null; canDelete
         onClose={() => setPicker(null)}
         onPick={pickFromAlbum}
       />
-    </>
+    </View>
   );
 }
 
@@ -1014,6 +1059,16 @@ function TextPanel({ ink, onInk, onAdd }: { ink: InkKey; onInk: (ink: InkKey) =>
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  root: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
+  inner: {
+    flexGrow: 1,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    padding: Spacing.three,
+    gap: Spacing.three,
+  },
   center: { textAlign: 'center' },
   field: { gap: Spacing.one + 2 },
   headerSave: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },

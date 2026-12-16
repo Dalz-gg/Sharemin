@@ -68,6 +68,8 @@ export default function DocumentScreen() {
   const [diaryDate, setDiaryDate] = useState<string>(params.date || todayKey());
   const [pinned, setPinned] = useState(false);
   const [shareMood, setShareMood] = useState(true);
+  // ノート：読む画面か、編集画面か
+  const [noteEditing, setNoteEditing] = useState(false);
   const [visibility, setVisibility] = useState<Visibility>(parseKind(params.kind) === 'diary' ? 'private' : 'space');
   // 新しい日記：選んだ日付の日記がもうあるとき、その日記
   const [sameDay, setSameDay] = useState<Document | null>(null);
@@ -174,21 +176,34 @@ export default function DocumentScreen() {
 
   // 思い出アルバムノート
   if (kind === 'note') {
-    if (canEdit) {
+    // 新しいノート、または「編集」を押したときは編集画面
+    if (canEdit && (isNew || noteEditing)) {
       return (
-        <Screen>
-          <NoteEditor doc={doc} canDelete={canDelete} />
-        </Screen>
+        <NoteEditor
+          key={doc?.updated_at ?? 'new'}
+          doc={doc}
+          canDelete={canDelete}
+          onSaved={(saved) => {
+            if (saved) setDoc(saved);
+            setNoteEditing(false);
+          }}
+          onCancel={() => setNoteEditing(false)}
+        />
       );
     }
+    // 開いたときは、まず読む画面
     return (
       <Screen>
-        <Stack.Screen options={{ title: 'ノート' }} />
         {doc && (
-          <NoteReader doc={doc} author={memberName(doc.created_by)} note={`書き直せるのは、作った ${memberName(doc.created_by)} さんだけです。`} />
+          <NoteReader
+            doc={doc}
+            author={memberName(doc.created_by)}
+            onEdit={canEdit ? () => setNoteEditing(true) : undefined}
+            note={canEdit ? undefined : `書き直せるのは、作った ${memberName(doc.created_by)} さんだけです。`}
+          />
         )}
         <ErrorText message={error} />
-        {canDelete && (
+        {canDelete && !canEdit && (
           <Button title="削除" variant="danger" icon="trash-outline" onPress={remove} loading={busy === 'delete'} />
         )}
         {doc && <HistoryCard doc={doc} memberName={memberName} />}

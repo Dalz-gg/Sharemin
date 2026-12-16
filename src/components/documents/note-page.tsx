@@ -5,7 +5,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { memo, useId, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Polygon, Rect, Stop } from 'react-native-svg';
 
 import { FontFamily, mix } from '@/constants/theme';
@@ -504,7 +504,12 @@ function DecoBody({ item, W, paper }: { item: DecoItem; W: number; paper: string
 type DragHandlers = {
   onSelect: (id: string) => void;
   onMove: (id: string, x: number, y: number) => void;
+  /** 指を置いた・離した（置いている間は画面をスクロールさせない） */
+  onDragState: (dragging: boolean) => void;
 };
+
+/** Web で、指で動かすときにブラウザがスクロールしないようにする */
+const noBrowserGesture = (Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none' } : {}) as ViewStyle;
 
 /** 飾り 1 つ。編集中はドラッグで動かせる */
 function DecoView({
@@ -528,11 +533,13 @@ function DecoView({
   const drag = useDrag({
     enabled: Boolean(handlers),
     onStart: () => {
+      handlers?.onDragState(true);
       handlers?.onSelect(item.id);
       setOffset({ dx: 0, dy: 0 });
     },
     onMove: (dx, dy) => setOffset({ dx, dy }),
     onEnd: (dx, dy, cancelled) => {
+      handlers?.onDragState(false);
       setOffset(null);
       if (!cancelled && Math.abs(dx) + Math.abs(dy) > 3) {
         const clamp = (v: number) => Math.min(1.05, Math.max(-0.05, v));
@@ -551,7 +558,12 @@ function DecoView({
       style={[styles.decoBox, { left, top, width: box, height: box, transform: [{ rotate: `${item.r}deg` }] }]}>
       <View
         {...drag}
+        // 指を置いた瞬間に、画面のスクロールを止める（動かし始めてからでは間に合わないため）
+        onTouchStart={handlers ? () => handlers.onDragState(true) : undefined}
+        onTouchEnd={handlers ? () => handlers.onDragState(false) : undefined}
+        onTouchCancel={handlers ? () => handlers.onDragState(false) : undefined}
         style={[
+          handlers && noBrowserGesture,
           { maxWidth: W * 0.9 },
           selected && [styles.selectedDeco, { borderColor: selectColor }],
         ]}>
@@ -573,6 +585,7 @@ export type PageEditorProps = {
   onMoveItem: (id: string, x: number, y: number) => void;
   onPressCell: (index: number) => void;
   onPressText: () => void;
+  onDragState: (dragging: boolean) => void;
 };
 
 export function NotePageView({
@@ -602,7 +615,7 @@ export function NotePageView({
   const fontSize = Math.max(1.5, textStyle.size * W);
   const selectColor = editor?.selectColor ?? '#3B6FE0';
   const handlers: DragHandlers | undefined = editor
-    ? { onSelect: editor.onSelectItem, onMove: editor.onMoveItem }
+    ? { onSelect: editor.onSelectItem, onMove: editor.onMoveItem, onDragState: editor.onDragState }
     : undefined;
 
   const body = (

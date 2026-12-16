@@ -4,9 +4,10 @@
  *   ・ペンで手書きできる。消しゴムでなぞると線が消える
  *   ・メンバー全員に公開の付箋は、だれでも書き直せる
  */
-import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
   TextInput,
   View,
   type GestureResponderEvent,
+  type ViewStyle,
 } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -66,6 +68,9 @@ type Editing = { id: string | null; text: string; sticky: Sticky; pinned: boolea
 
 const MAX_POINTS = 1600;
 
+/** Web で、指で動かす・書くときにブラウザがスクロールしないようにする */
+const noBrowserGesture = (Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none' } : {}) as ViewStyle;
+
 export function MemoSection({ docs, setDocs, onError, reload }: Props) {
   const theme = useTheme();
   const { scheme } = useAppTheme();
@@ -84,6 +89,18 @@ export function MemoSection({ docs, setDocs, onError, reload }: Props) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [scrollY, setScrollY] = useState(0);
   const channel = useRef<BoardChannel | null>(null);
+
+  // ボードを開いている間は、右へのスワイプで前の画面に戻らないようにする
+  // （付箋を動かしたり、ペンで書いたりするときの誤操作を防ぐ）
+  const navigation = useNavigation();
+  useFocusEffect(
+    useCallback(() => {
+      const parents: { setOptions: (options: object) => void }[] = [];
+      for (let nav = navigation.getParent(); nav; nav = nav.getParent()) parents.push(nav);
+      parents.forEach((nav) => nav.setOptions({ gestureEnabled: false }));
+      return () => parents.forEach((nav) => nav.setOptions({ gestureEnabled: true }));
+    }, [navigation]),
+  );
 
   // --- 手書きの線とリアルタイム ---
   function loadStrokes() {
@@ -385,7 +402,7 @@ export function MemoSection({ docs, setDocs, onError, reload }: Props) {
                 )}
               </Svg>
 
-              {mode !== 'move' && <View style={StyleSheet.absoluteFill} {...penHandlers} />}
+              {mode !== 'move' && <View style={[StyleSheet.absoluteFill, noBrowserGesture]} {...penHandlers} />}
             </>
           )}
         </View>
@@ -455,10 +472,15 @@ function StickyNote({
   return (
     <View
       {...drag}
+      // 指を置いた瞬間にボードのスクロールを止める
+      onTouchStart={movable ? () => onDragState(true) : undefined}
+      onTouchEnd={movable ? () => onDragState(false) : undefined}
+      onTouchCancel={movable ? () => onDragState(false) : undefined}
       accessibilityRole="button"
       accessibilityLabel={`付箋：${doc.body.slice(0, 30)}`}
       style={[
         styles.sticky,
+        movable && noBrowserGesture,
         {
           left: sticky.x * W + (offset?.dx ?? 0),
           top: sticky.y * W + (offset?.dy ?? 0),
