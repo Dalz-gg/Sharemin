@@ -34,11 +34,11 @@ export const DocumentKindOrder: DocumentKind[] = ['memo', 'note', 'diary'];
 export type MoodKey = 'great' | 'good' | 'okay' | 'tired' | 'sad';
 
 export const Moods: Record<MoodKey, { label: string; color: string }> = {
-  great: { label: 'さいこう', color: '#C4913F' },
-  good: { label: 'いい感じ', color: '#5E9E78' },
-  okay: { label: 'ふつう', color: '#6F8CBF' },
-  tired: { label: 'つかれた', color: '#9283BE' },
-  sad: { label: 'かなしい', color: '#7D8896' },
+  great: { label: 'とてもいい', color: '#E8A33D' },
+  good: { label: 'いい', color: '#8FA35A' },
+  okay: { label: 'ふつう', color: '#B3A992' },
+  tired: { label: 'しんどい', color: '#E07A5F' },
+  sad: { label: 'つらい', color: '#6B7A8C' },
 };
 
 export const MoodOrder: MoodKey[] = ['great', 'good', 'okay', 'tired', 'sad'];

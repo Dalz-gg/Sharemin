@@ -61,7 +61,7 @@ export default function NotesTab() {
 
   return (
     // メモ（ホワイトボード）は、ボードの中で手書きやドラッグをするので、画面全体はスクロールさせない
-    <Screen scroll={kind !== 'memo'}>
+    <Screen scroll={kind === 'note'}>
       <SegmentedControl<DocumentKind>
         value={kind}
         onChange={changeKind}
@@ -79,7 +79,7 @@ export default function NotesTab() {
         ) : kind === 'note' ? (
           <NoteSection docs={docs} />
         ) : (
-          <DiarySection docs={docs} />
+          <DiarySection docs={docs} reload={load} />
         ))}
     </Screen>
   );

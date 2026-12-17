@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
+import { DiaryEditor } from '@/components/documents/diary-editor';
 import { NoteEditor } from '@/components/documents/note-editor';
 import { NoteReader } from '@/components/documents/note-reader';
 import { MoodBadge, MoodPicker } from '@/components/mood-mark';
@@ -175,6 +176,11 @@ export default function DocumentScreen() {
   const screenTitle = isNew ? `新しい${info.label}` : canEdit ? `${info.label}を編集` : info.label;
 
   // 思い出アルバムノート
+  // 日記を書いた本人は、日記を書く画面で書き直す
+  if (kind === 'diary' && isAuthor) {
+    return <DiaryEditor doc={doc} date={doc?.diary_date ?? params.date ?? todayKey()} />;
+  }
+
   if (kind === 'note') {
     // 新しいノート、または「編集」を押したときは編集画面
     if (canEdit && (isNew || noteEditing)) {

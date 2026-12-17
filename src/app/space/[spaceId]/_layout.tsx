@@ -46,6 +46,7 @@ function SpaceStack() {
       <Stack.Screen name="chat/[conversationId]" options={{ title: '' }} />
       <Stack.Screen name="talk-new" options={{ presentation: 'modal', title: '新しいトーク' }} />
       <Stack.Screen name="doc/[docId]" options={{ title: '' }} />
+      <Stack.Screen name="diary-form" options={{ presentation: 'modal', title: '' }} />
       <Stack.Screen name="albums" options={{ title: 'アルバム' }} />
       <Stack.Screen name="album/[albumId]" options={{ title: '' }} />
       <Stack.Screen name="album-form" options={{ presentation: 'modal' }} />
