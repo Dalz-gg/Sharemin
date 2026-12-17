@@ -3,6 +3,8 @@
  *   ・マスを押すと、日記の詳しい表示（コメントもここ）
  *   ・自分の空いたマス・右下の「＋」で日記を書く
  *   ・左下の虫めがねで日記をさがす。上のしおりでブックマークした日記
+ *   ・右上のボタンで「月のカレンダー」（1 人ずつ）に切り替えられる
+ *   ・相手の気分にリアクションが付くと、マスに小さな印が出る
  */
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
@@ -15,11 +17,28 @@ import { AppText, EmptyState, ErrorText, Icon, type IconName } from '@/component
 import { MaxContentWidth, Radius, Spacing, Typography } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
-import { fetchDiaryBookmarks, setDiaryBookmark } from '@/lib/diary';
-import { fetchSpaceMoods, isMoodKey, todayKey, toDateKey, type Document, type MoodKey } from '@/lib/documents';
+import {
+  fetchDiaryBookmarks,
+  fetchDiaryReactions,
+  setDiaryBookmark,
+  subscribeToDiaryReactions,
+  type DiaryReaction,
+} from '@/lib/diary';
+import {
+  fetchSpaceMoods,
+  isMoodKey,
+  Moods,
+  MoodOrder,
+  todayKey,
+  toDateKey,
+  type Document,
+  type MoodKey,
+} from '@/lib/documents';
+import { readPreference, writePreference } from '@/lib/preferences';
 import { toMessage } from '@/lib/errors';
 import { useSpace } from '@/lib/space-context';
 
+import { ReactionBadge } from './diary-reactions';
 import { DiarySheet, type DiaryEntry } from './diary-sheet';
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
@@ -38,13 +57,22 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
   const { spaceId, members, memberName } = useSpace();
   const today = todayKey();
   const now = new Date();
-  const [month, setMonth] = useState({ y: now.getFullYear(), m: now.getMonth() });
-  const [moods, setMoods] = useState<Record<string, MoodKey>>({});
+  const [month, setMonth] = useState({
+    y: now.getFullYear(),
+    m: now.getMonth(),
+  });
+  const [moods, setMoods] = useState<Record<string, { mood: MoodKey; id?: string }>>({});
+  const [reactions, setReactions] = useState<Record<string, DiaryReaction[]>>({});
+  const [reactionKey, setReactionKey] = useState(0);
+  const [view, setView] = useState<'table' | 'calendar'>(() =>
+    readPreference('diaryView') === 'calendar' ? 'calendar' : 'table',
+  );
+  const [calMember, setCalMember] = useState<string>(userId);
   const [error, setError] = useState<string | null>(null);
   const [height, setHeight] = useState(0);
   const [entry, setEntry] = useState<DiaryEntry | null>(null);
   const [bookmarks, setBookmarks] = useState<Set<string>>(new Set());
-  const [panel, setPanel] = useState<'month' | 'search' | 'bookmarks' | null>(null);
+  const [panel, setPanel] = useState<'month' | 'search' | 'bookmarks' | 'member' | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -58,7 +86,7 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
       .then((list) => {
         if (!active) return;
         setError(null);
-        setMoods(Object.fromEntries(list.map((m) => [`${m.user_id}:${m.diary_date}`, m.mood])));
+        setMoods(Object.fromEntries(list.map((m) => [`${m.user_id}:${m.diary_date}`, { mood: m.mood, id: m.id }])));
       })
       .catch((e) => active && setError(toMessage(e)));
     return () => {
@@ -80,18 +108,63 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
   // 見えている日記（公開されたもの・自分のもの）を「人:日付」で引けるように
   const docByKey = useMemo(() => new Map(docs.map((d) => [`${d.created_by}:${d.diary_date}`, d])), [docs]);
 
+  // この月の気分へのリアクション（マスの小さな印に使う）
+  const monthIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const v of Object.values(moods)) if (v.id) ids.add(v.id);
+    for (const d of docs) if (d.diary_date && d.diary_date >= from && d.diary_date <= to) ids.add(d.id);
+    return [...ids].sort().join(',');
+  }, [moods, docs, from, to]);
+
+  useEffect(() => {
+    if (!monthIds) return;
+    let active = true;
+    fetchDiaryReactions(monthIds.split(','), false)
+      .then((list) => {
+        if (!active) return;
+        const map: Record<string, DiaryReaction[]> = {};
+        for (const r of list) (map[r.document_id] ??= []).push(r);
+        setReactions(map);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [monthIds, reactionKey]);
+
+  // ほかの人がリアクションしたら、印を更新する
+  useEffect(() => subscribeToDiaryReactions(() => setReactionKey((k) => k + 1)), []);
+
+  function docIdFor(uid: string, date: string): string | null {
+    return docByKey.get(`${uid}:${date}`)?.id ?? moods[`${uid}:${date}`]?.id ?? null;
+  }
+
+  function reactionsFor(uid: string, date: string): DiaryReaction[] {
+    const id = docIdFor(uid, date);
+    return id ? (reactions[id] ?? []) : [];
+  }
+
+  function changeView(next: 'table' | 'calendar') {
+    setView(next);
+    writePreference('diaryView', next);
+  }
+
   const people = [...members].sort((a, b) => (a.user_id === userId ? -1 : b.user_id === userId ? 1 : 0));
   const rowHeight = Math.max(112, height > 0 ? (height - HEAD) / Math.max(1, people.length) : 140);
   const todayIndex = days.indexOf(today);
 
   function scrollToToday(animated = false) {
     const index = days.indexOf(todayKey());
-    if (index >= 0) scroller.current?.scrollTo({ x: Math.max(0, (index - 2) * COL), animated });
+    if (index >= 0)
+      scroller.current?.scrollTo({
+        x: Math.max(0, (index - 2) * COL),
+        animated,
+      });
   }
 
   function moodFor(uid: string, date: string): MoodKey | null {
     const fromRpc = moods[`${uid}:${date}`];
-    if (fromRpc) return fromRpc;
+    if (fromRpc) return fromRpc.mood;
     const doc = docByKey.get(`${uid}:${date}`);
     return doc && isMoodKey(doc.mood) ? doc.mood : null;
   }
@@ -100,9 +173,12 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
     const doc = docByKey.get(`${uid}:${date}`) ?? null;
     const mood = moodFor(uid, date);
     if (doc || mood) {
-      setEntry({ userId: uid, date, mood, doc });
+      setEntry({ userId: uid, date, mood, doc, docId: docIdFor(uid, date) });
     } else if (uid === userId && date <= today) {
-      router.push({ pathname: '/space/[spaceId]/diary-form', params: { spaceId, date } });
+      router.push({
+        pathname: '/space/[spaceId]/diary-form',
+        params: { spaceId, date },
+      });
     }
   }
 
@@ -143,108 +219,166 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
           <AppText variant="title">{`${month.m + 1}月 ${month.y}年`}</AppText>
           <Icon name="chevron-down" size={16} color="textTertiary" />
         </Pressable>
+        {view === 'calendar' && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${memberName(calMember)}の気分を表示中。人を選ぶ`}
+            onPress={() => setPanel('member')}
+            style={[styles.memberChip, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+            <MemberAvatar userId={calMember} name={memberName(calMember)} size={30} />
+            <Icon name="chevron-down" size={14} color="textTertiary" />
+          </Pressable>
+        )}
         <TopIcon icon="bookmark-outline" label="ブックマークした日記" onPress={() => setPanel('bookmarks')} />
         <TopIcon
-          icon="calendar-clear-outline"
-          label="今日へ"
-          onPress={() => {
-            setMonth({ y: now.getFullYear(), m: now.getMonth() });
-            setTimeout(() => scrollToToday(true), 50);
-          }}
+          icon={view === 'table' ? 'calendar-clear-outline' : 'reorder-three-outline'}
+          label={view === 'table' ? 'カレンダーで見る' : 'みんなの表で見る'}
+          onPress={() => changeView(view === 'table' ? 'calendar' : 'table')}
         />
         <TopIcon
           icon="refresh-outline"
           label="読み直す"
           onPress={() => {
             setRefreshKey((k) => k + 1);
+            setReactionKey((k) => k + 1);
             reload?.();
           }}
         />
       </View>
       <ErrorText message={error} />
 
-      {/* 表 */}
-      <View style={[styles.grid, { borderColor: theme.border }]} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
-        {/* 表の中身を絶対配置にして、表の高さが中身に引っぱられないようにする（行の高さを画面に合わせるため） */}
-        <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={styles.gridScroll} showsVerticalScrollIndicator={false}>
-          <View style={styles.row}>
-            {/* 左：メンバー */}
-            <View style={{ width: NAME_COL }}>
-              <View style={[styles.cornerCell, { height: HEAD, borderColor: theme.border }]} />
-              {people.map((m) => (
-                <View key={m.user_id} style={[styles.nameCell, { height: rowHeight, borderColor: theme.border }]}>
-                  <MemberAvatar userId={m.user_id} name={memberName(m.user_id)} size={52} />
-                  <AppText variant="small" color="textSecondary" numberOfLines={1} style={styles.name}>
-                    {memberName(m.user_id)}
-                  </AppText>
-                </View>
-              ))}
-            </View>
-
-            {/* 右：日付（横にスクロール） */}
-            <ScrollView
-              ref={scroller}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              onContentSizeChange={() => scrollToToday(false)}
-              style={styles.flex}>
-              <View>
-                <View style={[styles.row, { height: HEAD, borderBottomWidth: 1, borderColor: theme.border }]}>
-                  {days.map((date, i) => {
-                    const isToday = date === today;
-                    const weekday = new Date(month.y, month.m, i + 1).getDay();
-                    return (
-                      <View
-                        key={date}
-                        style={[styles.dayHead, { width: COL }, isToday && { backgroundColor: theme.primarySoft }]}>
-                        <AppText variant="title" color={isToday ? 'primary' : 'text'}>
-                          {i + 1}
-                        </AppText>
-                        <AppText variant="small" color={isToday ? 'primary' : weekday === 0 ? 'danger' : 'textSecondary'}>
-                          {WEEKDAYS[weekday]}
-                        </AppText>
-                      </View>
-                    );
-                  })}
-                </View>
+      {/* 表（またはカレンダー）。中身は絶対配置にして、高さが中身に引っぱられないようにする */}
+      <View
+        style={[styles.grid, { borderColor: theme.border }]}
+        onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+        {view === 'calendar' ? (
+          <MoodCalendar
+            year={month.y}
+            month={month.m}
+            userId={calMember}
+            moodFor={moodFor}
+            reactionsFor={reactionsFor}
+            canWrite={calMember === userId}
+            onPressDay={(date) => openCell(calMember, date)}
+          />
+        ) : (
+          <ScrollView
+            style={StyleSheet.absoluteFill}
+            contentContainerStyle={styles.gridScroll}
+            showsVerticalScrollIndicator={false}>
+            <View style={styles.row}>
+              {/* 左：メンバー */}
+              <View style={{ width: NAME_COL }}>
+                <View style={[styles.cornerCell, { height: HEAD, borderColor: theme.border }]} />
                 {people.map((m) => (
-                  <View key={m.user_id} style={[styles.row, { height: rowHeight, borderBottomWidth: 1, borderColor: theme.border }]}>
-                    {days.map((date) => {
-                      const mood = moodFor(m.user_id, date);
-                      const isToday = date === today;
-                      const future = date > today;
-                      const mine = m.user_id === userId;
-                      return (
-                        <Pressable
-                          key={date}
-                          accessibilityRole="button"
-                          accessibilityLabel={`${memberName(m.user_id)}・${Number(date.slice(8))}日${mood ? '' : '・記録なし'}`}
-                          disabled={!mood && (!mine || future)}
-                          onPress={() => openCell(m.user_id, date)}
-                          style={({ pressed }) => [
-                            styles.cell,
-                            { width: COL, borderColor: theme.border, opacity: pressed ? 0.6 : 1 },
-                            isToday && { backgroundColor: theme.primarySoft },
-                          ]}>
-                          {mood ? (
-                            <MoodMark mood={mood} size={48} />
-                          ) : (
-                            <View style={[styles.dot, { backgroundColor: isToday ? theme.primary : theme.border, opacity: isToday ? 0.45 : 1 }]} />
-                          )}
-                        </Pressable>
-                      );
-                    })}
+                  <View key={m.user_id} style={[styles.nameCell, { height: rowHeight, borderColor: theme.border }]}>
+                    <MemberAvatar userId={m.user_id} name={memberName(m.user_id)} size={52} />
+                    <AppText variant="small" color="textSecondary" numberOfLines={1} style={styles.name}>
+                      {memberName(m.user_id)}
+                    </AppText>
                   </View>
                 ))}
               </View>
-            </ScrollView>
-          </View>
-          {todayIndex < 0 && (
-            <AppText variant="small" color="textTertiary" style={styles.hint}>
-              カレンダーのボタンで今日に戻れます。
-            </AppText>
-          )}
-        </ScrollView>
+
+              {/* 右：日付（横にスクロール） */}
+              <ScrollView
+                ref={scroller}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                onContentSizeChange={() => scrollToToday(false)}
+                style={styles.flex}>
+                <View>
+                  <View
+                    style={[
+                      styles.row,
+                      {
+                        height: HEAD,
+                        borderBottomWidth: 1,
+                        borderColor: theme.border,
+                      },
+                    ]}>
+                    {days.map((date, i) => {
+                      const isToday = date === today;
+                      const weekday = new Date(month.y, month.m, i + 1).getDay();
+                      return (
+                        <View
+                          key={date}
+                          style={[styles.dayHead, { width: COL }, isToday && { backgroundColor: theme.primarySoft }]}>
+                          <AppText variant="title" color={isToday ? 'primary' : 'text'}>
+                            {i + 1}
+                          </AppText>
+                          <AppText
+                            variant="small"
+                            color={isToday ? 'primary' : weekday === 0 ? 'danger' : 'textSecondary'}>
+                            {WEEKDAYS[weekday]}
+                          </AppText>
+                        </View>
+                      );
+                    })}
+                  </View>
+                  {people.map((m) => (
+                    <View
+                      key={m.user_id}
+                      style={[
+                        styles.row,
+                        {
+                          height: rowHeight,
+                          borderBottomWidth: 1,
+                          borderColor: theme.border,
+                        },
+                      ]}>
+                      {days.map((date) => {
+                        const mood = moodFor(m.user_id, date);
+                        const isToday = date === today;
+                        const future = date > today;
+                        const mine = m.user_id === userId;
+                        return (
+                          <Pressable
+                            key={date}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${memberName(m.user_id)}・${Number(date.slice(8))}日${mood ? '' : '・記録なし'}`}
+                            disabled={!mood && (!mine || future)}
+                            onPress={() => openCell(m.user_id, date)}
+                            style={({ pressed }) => [
+                              styles.cell,
+                              {
+                                width: COL,
+                                borderColor: theme.border,
+                                opacity: pressed ? 0.6 : 1,
+                              },
+                              isToday && { backgroundColor: theme.primarySoft },
+                            ]}>
+                            {mood ? (
+                              <View>
+                                <MoodMark mood={mood} size={48} />
+                                <ReactionBadge reactions={reactionsFor(m.user_id, date)} />
+                              </View>
+                            ) : (
+                              <View
+                                style={[
+                                  styles.dot,
+                                  {
+                                    backgroundColor: isToday ? theme.primary : theme.border,
+                                    opacity: isToday ? 0.45 : 1,
+                                  },
+                                ]}
+                              />
+                            )}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
+            {todayIndex < 0 && (
+              <AppText variant="small" color="textTertiary" style={styles.hint}>
+                「12月 2026年」のところで、見る月を選べます。
+              </AppText>
+            )}
+          </ScrollView>
+        )}
 
         {/* 左下：さがす　右下：書く */}
         <Pressable
@@ -268,6 +402,7 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
         bookmarked={entry?.doc ? bookmarks.has(entry.doc.id) : false}
         onToggleBookmark={toggleBookmark}
         onClose={() => setEntry(null)}
+        onReacted={() => setReactionKey((k) => k + 1)}
         onDeleted={() => {
           setRefreshKey((k) => k + 1);
           reload?.();
@@ -276,15 +411,59 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
 
       <ListPanel
         visible={panel !== null}
-        title={panel === 'month' ? '月をえらぶ' : panel === 'search' ? '日記をさがす' : 'ブックマークした日記'}
+        title={
+          panel === 'month'
+            ? '月をえらぶ'
+            : panel === 'search'
+              ? '日記をさがす'
+              : panel === 'member'
+                ? 'だれの気分を見る？'
+                : 'ブックマークした日記'
+        }
         onClose={() => setPanel(null)}>
         {panel === 'month' && <MonthList current={month} onPick={jumpTo} />}
+        {panel === 'member' && (
+          <ScrollView contentContainerStyle={styles.listContent}>
+            {people.map((m) => {
+              const selected = m.user_id === calMember;
+              return (
+                <Pressable
+                  key={m.user_id}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setCalMember(m.user_id);
+                    setPanel(null);
+                  }}
+                  style={[
+                    styles.listRow,
+                    styles.diaryRow,
+                    {
+                      backgroundColor: selected ? theme.primarySoft : theme.surface,
+                      borderColor: theme.border,
+                    },
+                  ]}>
+                  <MemberAvatar userId={m.user_id} name={memberName(m.user_id)} size={36} />
+                  <AppText variant="heading" color={selected ? 'primary' : 'text'} style={styles.flex}>
+                    {m.user_id === userId ? `${memberName(m.user_id)}（自分）` : memberName(m.user_id)}
+                  </AppText>
+                  {selected && <Icon name="checkmark" size={20} color="primary" />}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
         {panel === 'search' && (
           <SearchList
             docs={docs}
             onOpen={(d) => {
               setPanel(null);
-              setEntry({ userId: d.created_by, date: d.diary_date ?? '', mood: isMoodKey(d.mood) ? d.mood : null, doc: d });
+              setEntry({
+                userId: d.created_by,
+                date: d.diary_date ?? '',
+                mood: isMoodKey(d.mood) ? d.mood : null,
+                doc: d,
+                docId: d.id,
+              });
             }}
           />
         )}
@@ -294,7 +473,13 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
             empty="ブックマークした日記はまだありません。日記を開いて、しおりのボタンを押すと追加できます。"
             onOpen={(d) => {
               setPanel(null);
-              setEntry({ userId: d.created_by, date: d.diary_date ?? '', mood: isMoodKey(d.mood) ? d.mood : null, doc: d });
+              setEntry({
+                userId: d.created_by,
+                date: d.diary_date ?? '',
+                mood: isMoodKey(d.mood) ? d.mood : null,
+                doc: d,
+                docId: d.id,
+              });
             }}
           />
         )}
@@ -303,22 +488,176 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
   );
 }
 
+/** 1 人の 1 か月の気分をカレンダーで見る */
+function MoodCalendar({
+  year,
+  month,
+  userId,
+  moodFor,
+  reactionsFor,
+  canWrite,
+  onPressDay,
+}: {
+  year: number;
+  month: number;
+  userId: string;
+  moodFor: (uid: string, date: string) => MoodKey | null;
+  reactionsFor: (uid: string, date: string) => DiaryReaction[];
+  canWrite: boolean;
+  onPressDay: (date: string) => void;
+}) {
+  const theme = useTheme();
+  const [width, setWidth] = useState(0);
+  const today = todayKey();
+  const days = monthDays(year, month);
+  const lead = new Date(year, month, 1).getDay();
+  const cells: (string | null)[] = [...Array(lead).fill(null), ...days];
+  while (cells.length % 7) cells.push(null);
+  const cellW = width / 7;
+  const circle = Math.min(46, cellW - 12);
+
+  // この月のまとめ
+  const recorded = days.map((d) => moodFor(userId, d)).filter((m): m is MoodKey => m !== null);
+  const counts = MoodOrder.map((mood) => ({
+    mood,
+    n: recorded.filter((m) => m === mood).length,
+  })).filter((c) => c.n > 0);
+  const top = [...counts].sort((a, b) => b.n - a.n)[0];
+  // 連続：今日（まだなら昨日）から、さかのぼって続けて記録した日数
+  let streak = 0;
+  const cursor = new Date();
+  if (!moodFor(userId, toDateKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  while (moodFor(userId, toDateKey(cursor)) && streak < 400) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return (
+    <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={styles.calScroll}>
+      <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        <View style={[styles.row, styles.calHead, { borderColor: theme.border }]}>
+          {WEEKDAYS.map((w, i) => (
+            <AppText
+              key={w}
+              variant="label"
+              style={[styles.calWeekday, i === 0 && { color: theme.danger }, i === 6 && { color: theme.primary }]}
+              color={i === 0 || i === 6 ? undefined : 'textSecondary'}>
+              {w}
+            </AppText>
+          ))}
+        </View>
+        {width > 0 && (
+          <View style={styles.calGrid}>
+            {cells.map((date, i) => {
+              if (!date) return <View key={`e${i}`} style={{ width: cellW, height: circle + 32 }} />;
+              const mood = moodFor(userId, date);
+              const isToday = date === today;
+              const future = date > today;
+              return (
+                <Pressable
+                  key={date}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${Number(date.slice(8))}日${mood ? `・${Moods[mood].label}` : '・記録なし'}`}
+                  disabled={!mood && (!canWrite || future)}
+                  onPress={() => onPressDay(date)}
+                  style={({ pressed }) => [
+                    styles.calCell,
+                    {
+                      width: cellW,
+                      height: circle + 32,
+                      opacity: pressed ? 0.6 : 1,
+                    },
+                  ]}>
+                  <AppText variant="label" color={isToday ? 'primary' : 'text'}>
+                    {Number(date.slice(8))}
+                  </AppText>
+                  {mood ? (
+                    <View>
+                      <MoodMark mood={mood} size={circle} />
+                      <ReactionBadge reactions={reactionsFor(userId, date)} size={18} />
+                    </View>
+                  ) : (
+                    <View
+                      style={{
+                        width: circle,
+                        height: circle,
+                        borderRadius: circle / 2,
+                        borderWidth: isToday ? 2.5 : 1.5,
+                        borderColor: isToday ? theme.primary : theme.border,
+                        opacity: future ? 0.6 : 1,
+                      }}
+                    />
+                  )}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
+        <View style={[styles.summary, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          {top ? (
+            <MoodMark mood={top.mood} size={34} />
+          ) : (
+            <Icon name="calendar-outline" size={28} color="textTertiary" />
+          )}
+          <AppText color="textSecondary" style={styles.flex}>
+            {`${month + 1}月の記録 `}
+            <AppText variant="heading">{`${recorded.length}日`}</AppText>
+            {top
+              ? counts.length === 1
+                ? ` ― ぜんぶ「${Moods[top.mood].label}」`
+                : ` ― いちばん多いのは「${Moods[top.mood].label}」`
+              : ' ― まだ記録がありません'}
+          </AppText>
+          {streak > 0 && (
+            <AppText variant="label" style={{ color: Moods.great.color }}>
+              {`連続 ${streak}日`}
+            </AppText>
+          )}
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
 function TopIcon({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={({ pressed }) => [styles.topIcon, pressed && { opacity: 0.5 }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [styles.topIcon, pressed && { opacity: 0.5 }]}>
       <Icon name={icon} size={24} />
     </Pressable>
   );
 }
 
-function ListPanel({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
+function ListPanel({
+  visible,
+  title,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable accessibilityLabel="閉じる" style={styles.backdrop} onPress={onClose} />
       <View style={styles.panelWrap} pointerEvents="box-none">
-        <View style={[styles.panel, { backgroundColor: theme.background, paddingBottom: insets.bottom + Spacing.three }]}>
+        <View
+          style={[
+            styles.panel,
+            {
+              backgroundColor: theme.background,
+              paddingBottom: insets.bottom + Spacing.three,
+            },
+          ]}>
           <View style={styles.panelHead}>
             <AppText variant="title" style={styles.flex}>
               {title}
@@ -347,8 +686,16 @@ function MonthList({ current, onPick }: { current: { y: number; m: number }; onP
             key={`${d.getFullYear()}-${d.getMonth()}`}
             accessibilityRole="button"
             onPress={() => onPick(d.getFullYear(), d.getMonth())}
-            style={[styles.listRow, { backgroundColor: selected ? theme.primarySoft : theme.surface, borderColor: theme.border }]}>
-            <AppText variant="heading" color={selected ? 'primary' : 'text'}>{`${d.getFullYear()}年 ${d.getMonth() + 1}月`}</AppText>
+            style={[
+              styles.listRow,
+              {
+                backgroundColor: selected ? theme.primarySoft : theme.surface,
+                borderColor: theme.border,
+              },
+            ]}>
+            <AppText
+              variant="heading"
+              color={selected ? 'primary' : 'text'}>{`${d.getFullYear()}年 ${d.getMonth() + 1}月`}</AppText>
           </Pressable>
         );
       })}
@@ -396,7 +743,15 @@ function DiaryList({ docs, empty, onOpen }: { docs: Document[]; empty: string; o
           key={d.id}
           accessibilityRole="button"
           onPress={() => onOpen(d)}
-          style={({ pressed }) => [styles.listRow, styles.diaryRow, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.7 : 1 }]}>
+          style={({ pressed }) => [
+            styles.listRow,
+            styles.diaryRow,
+            {
+              backgroundColor: theme.surface,
+              borderColor: theme.border,
+              opacity: pressed ? 0.7 : 1,
+            },
+          ]}>
           {isMoodKey(d.mood) && <MoodMark mood={d.mood} size={36} />}
           <View style={styles.flex}>
             <AppText variant="label" color="textSecondary">
@@ -413,15 +768,69 @@ function DiaryList({ docs, empty, onOpen }: { docs: Document[]; empty: string; o
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row' },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginBottom: Spacing.two },
-  monthButton: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    marginBottom: Spacing.two,
+  },
+  monthButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    flex: 1,
+  },
   topIcon: { padding: Spacing.two },
+  memberChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingLeft: 3,
+    paddingRight: Spacing.two,
+    paddingVertical: 3,
+  },
+  calScroll: { paddingHorizontal: Spacing.two, paddingBottom: 110 },
+  calHead: { borderBottomWidth: 1, paddingVertical: Spacing.two },
+  calWeekday: { flex: 1, textAlign: 'center' },
+  calGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingTop: Spacing.two },
+  calCell: {
+    alignItems: 'center',
+    gap: Spacing.one + 2,
+    paddingTop: Spacing.two,
+  },
+  summary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    borderWidth: 1,
+    borderRadius: Radius.large + 8,
+    padding: Spacing.three + 2,
+    marginTop: Spacing.three,
+    marginHorizontal: Spacing.two,
+  },
   grid: { flex: 1, borderTopWidth: 1, marginHorizontal: -Spacing.three },
   gridScroll: { flexGrow: 1, paddingBottom: 96 },
   cornerCell: { borderBottomWidth: 1 },
-  nameCell: { alignItems: 'center', justifyContent: 'center', gap: Spacing.one + 2, borderBottomWidth: 1, borderRightWidth: 1, paddingHorizontal: Spacing.one },
+  nameCell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one + 2,
+    borderBottomWidth: 1,
+    borderRightWidth: 1,
+    paddingHorizontal: Spacing.one,
+  },
   name: { maxWidth: NAME_COL - 8, textAlign: 'center' },
-  dayHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 2, paddingTop: Spacing.four - 4, borderTopLeftRadius: Radius.medium, borderTopRightRadius: Radius.medium },
+  dayHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: 2,
+    paddingTop: Spacing.four - 4,
+    borderTopLeftRadius: Radius.medium,
+    borderTopRightRadius: Radius.medium,
+  },
   cell: { alignItems: 'center', justifyContent: 'center', borderRightWidth: 1 },
   dot: { width: 14, height: 14, borderRadius: 7 },
   hint: { textAlign: 'center', marginTop: Spacing.three },
@@ -438,7 +847,14 @@ const styles = StyleSheet.create({
   },
   fabLeft: { left: Spacing.three },
   fabRight: { right: Spacing.three },
-  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' },
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
   panelWrap: { flex: 1, justifyContent: 'flex-end' },
   panel: {
     height: '75%',
@@ -452,8 +868,23 @@ const styles = StyleSheet.create({
   },
   panelHead: { flexDirection: 'row', alignItems: 'center' },
   listContent: { gap: Spacing.two, paddingBottom: Spacing.four },
-  listRow: { borderWidth: 1, borderRadius: Radius.medium, padding: Spacing.three },
+  listRow: {
+    borderWidth: 1,
+    borderRadius: Radius.medium,
+    padding: Spacing.three,
+  },
   diaryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderWidth: 1, borderRadius: Radius.pill, paddingHorizontal: Spacing.three },
-  searchInput: { paddingVertical: Spacing.two + 2, outlineStyle: 'solid', outlineWidth: 0 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.three,
+  },
+  searchInput: {
+    paddingVertical: Spacing.two + 2,
+    outlineStyle: 'solid',
+    outlineWidth: 0,
+  },
 });

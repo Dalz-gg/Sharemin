@@ -1,6 +1,8 @@
 /**
  * 日記のコメント・ブックマーク・写真（0011_diary_social.sql）
  */
+import type { IconName } from '@/components/ui';
+
 import type { Document } from './documents';
 import type { PhotoRef } from './note-design';
 import { supabase } from './supabase';
@@ -71,4 +73,73 @@ export function diaryPhotos(doc: Pick<Document, 'content'> | null): PhotoRef[] {
   return list
     .filter((p): p is PhotoRef => Boolean(p) && typeof (p as PhotoRef).path === 'string')
     .slice(0, MAX_DIARY_PHOTOS);
+}
+
+// ---------------------------------------------------------------------
+// リアクション（気分とコメントに、1 人 1 つ。0013_diary_reactions.sql）
+// トークのリアクションと同じアイコンにそろえています
+// ---------------------------------------------------------------------
+export type DiaryReactionKind = 'heart' | 'thumbs-up' | 'happy' | 'sad' | 'star' | 'check';
+
+export const DiaryReactions: { kind: DiaryReactionKind; icon: IconName; label: string; color: string }[] = [
+  { kind: 'heart', icon: 'heart', label: 'すき', color: '#E0607E' },
+  { kind: 'thumbs-up', icon: 'thumbs-up', label: 'いいね', color: '#4F86D6' },
+  { kind: 'happy', icon: 'happy', label: 'うれしい', color: '#E8A33D' },
+  { kind: 'sad', icon: 'sad', label: 'かなしい', color: '#6B7A8C' },
+  { kind: 'star', icon: 'star', label: 'すごい', color: '#D9B23A' },
+  { kind: 'check', icon: 'checkmark-circle', label: 'りょうかい', color: '#5E9E78' },
+];
+
+export function diaryReactionInfo(kind: DiaryReactionKind) {
+  return DiaryReactions.find((r) => r.kind === kind) ?? DiaryReactions[0];
+}
+
+export type DiaryReaction = {
+  id: string;
+  document_id: string;
+  comment_id: string | null;
+  user_id: string;
+  reaction: DiaryReactionKind;
+};
+
+const REACTION_COLUMNS = 'id, document_id, comment_id, user_id, reaction';
+
+/** 日記（いくつか）へのリアクション。withComments が false なら気分へのものだけ */
+export async function fetchDiaryReactions(documentIds: string[], withComments = true): Promise<DiaryReaction[]> {
+  const result: DiaryReaction[] = [];
+  for (let i = 0; i < documentIds.length; i += 100) {
+    let query = supabase.from('diary_reactions').select(REACTION_COLUMNS).in('document_id', documentIds.slice(i, i + 100));
+    if (!withComments) query = query.is('comment_id', null);
+    const { data, error } = await query.order('created_at');
+    if (error) throw error;
+    result.push(...((data ?? []) as DiaryReaction[]));
+  }
+  return result;
+}
+
+/** リアクションを付ける・付け替える・外す（reaction が null なら外す） */
+export async function setDiaryReaction(
+  target: { documentId: string; commentId: string | null },
+  userId: string,
+  reaction: DiaryReactionKind | null,
+): Promise<void> {
+  let remove = supabase.from('diary_reactions').delete().eq('user_id', userId);
+  remove = target.commentId ? remove.eq('comment_id', target.commentId) : remove.eq('document_id', target.documentId).is('comment_id', null);
+  const { error } = await remove;
+  if (error) throw error;
+  if (!reaction) return;
+  const { error: insertError } = await supabase
+    .from('diary_reactions')
+    .insert({ document_id: target.documentId, comment_id: target.commentId, reaction });
+  if (insertError) throw insertError;
+}
+
+export function subscribeToDiaryReactions(onChange: () => void): () => void {
+  const channel = supabase
+    .channel(`diary_reactions:${Math.random().toString(36).slice(2)}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'diary_reactions' }, onChange)
+    .subscribe();
+  return () => {
+    supabase.removeChannel(channel);
+  };
 }

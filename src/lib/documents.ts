@@ -179,7 +179,7 @@ export function subscribeToSpaceDocuments(spaceId: string, onChange: () => void)
 // ---------------------------------------------------------------------
 // みんなの気分（日記の気分だけ。本文が「自分だけ」でも、気分を見せる設定なら届く）
 // ---------------------------------------------------------------------
-export type SpaceMood = { user_id: string; diary_date: string; mood: MoodKey };
+export type SpaceMood = { id?: string; user_id: string; diary_date: string; mood: MoodKey };
 
 export async function fetchSpaceMoods(spaceId: string, from: string, to: string): Promise<SpaceMood[]> {
   const { data, error } = await supabase.rpc('space_moods', { p_space_id: spaceId, p_from: from, p_to: to });
