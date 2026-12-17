@@ -2,6 +2,7 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
+import { FadeInView } from '@/components/motion';
 import {
   AppText,
   Button,
@@ -74,7 +75,7 @@ export default function SpaceListScreen() {
           )}
 
           {/* 2人用とグループ用で分けて並べる */}
-          {SpaceKindOrder.map((kind) => {
+          {SpaceKindOrder.map((kind, sectionIndex) => {
             const group = (spaces ?? []).filter((space) => (space.kind ?? 'group') === kind);
             if (!group.length) return null;
             return (
@@ -89,20 +90,21 @@ export default function SpaceListScreen() {
                   </AppText>
                 </View>
                 <View style={styles.list}>
-                  {group.map((space) => (
-                    <Card
-                      key={space.id}
-                      onPress={() =>
-                        router.push({ pathname: '/space/[spaceId]', params: { spaceId: space.id } })
-                      }>
-                      <View style={styles.row}>
-                        <SpaceBadge icon={space.icon} color={space.color} />
-                        <AppText variant="heading" style={styles.flex} numberOfLines={1}>
-                          {space.name}
-                        </AppText>
-                        <Icon name="chevron-forward" size={18} color="textTertiary" />
-                      </View>
-                    </Card>
+                  {group.map((space, i) => (
+                    <FadeInView key={space.id} index={sectionIndex * 3 + i}>
+                      <Card
+                        onPress={() =>
+                          router.push({ pathname: '/space/[spaceId]', params: { spaceId: space.id } })
+                        }>
+                        <View style={styles.row}>
+                          <SpaceBadge icon={space.icon} color={space.color} />
+                          <AppText variant="heading" style={styles.flex} numberOfLines={1}>
+                            {space.name}
+                          </AppText>
+                          <Icon name="chevron-forward" size={18} color="textTertiary" />
+                        </View>
+                      </Card>
+                    </FadeInView>
                   ))}
                 </View>
               </View>

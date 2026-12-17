@@ -9,7 +9,7 @@ import { useEffect, useMemo } from 'react';
 import { SetupNotice } from '@/components/setup-notice';
 import { Loading } from '@/components/ui';
 import { FontFamily } from '@/constants/theme';
-import { useStackScreenOptions } from '@/hooks/use-screen-options';
+import { modalScreenOptions, useStackScreenOptions } from '@/hooks/use-screen-options';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { AppThemeProvider, useAppTheme } from '@/lib/theme-context';
@@ -86,8 +86,8 @@ function RootNavigator() {
       {/* ログインしているときだけ開ける画面 */}
       <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="index" options={{ title: 'Sharemin' }} />
-        <Stack.Screen name="new-space" options={{ title: 'スペースを作る', presentation: 'modal' }} />
-        <Stack.Screen name="join" options={{ title: '招待コードで参加', presentation: 'modal' }} />
+        <Stack.Screen name="new-space" options={{ title: 'スペースを作る', ...modalScreenOptions }} />
+        <Stack.Screen name="join" options={{ title: '招待コードで参加', ...modalScreenOptions }} />
         <Stack.Screen name="profile" options={{ title: '設定' }} />
         <Stack.Screen name="space/[spaceId]" options={{ headerShown: false }} />
       </Stack.Protected>

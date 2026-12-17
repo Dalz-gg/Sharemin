@@ -3,7 +3,7 @@
  * 色は useTheme()、文字は Typography、余白は Spacing だけを使い、統一感を保ちます。
  */
 import { Ionicons } from '@expo/vector-icons';
-import { useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -17,7 +17,9 @@ import {
   type TextProps,
   type ViewStyle,
 } from 'react-native';
+import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
+import { Durations, enterFade, enterUp, PopIn, PressableScale, Spring } from '@/components/motion';
 import {
   FontFamily,
   MaxContentWidth,
@@ -94,7 +96,12 @@ export function Screen({
   footer,
 }: PropsWithChildren<{ scroll?: boolean; style?: StyleProp<ViewStyle>; footer?: ReactNode }>) {
   const theme = useTheme();
-  const inner = <View style={[styles.screenInner, style]}>{children}</View>;
+  // 画面を開いたとき、中身をふわっと出す
+  const inner = (
+    <Animated.View entering={enterFade()} style={[styles.screenInner, style]}>
+      {children}
+    </Animated.View>
+  );
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
       {scroll ? (
@@ -133,18 +140,16 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
   }[variant];
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       onPress={onPress}
       disabled={isDisabled}
-      style={({ pressed }) => [
+      dimTo={0.85}
+      style={[
         styles.button,
         compact && styles.buttonCompact,
-        {
-          backgroundColor: look.bg,
-          borderColor: look.border,
-          opacity: isDisabled ? 0.5 : pressed ? 0.75 : 1,
-        },
+        { backgroundColor: look.bg, borderColor: look.border },
+        isDisabled && styles.disabled,
       ]}>
       {loading ? (
         <ActivityIndicator color={look.fg} />
@@ -154,7 +159,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
           <Text style={[Typography.heading, { color: look.fg }, compact && Typography.label]}>{title}</Text>
         </>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -173,14 +178,16 @@ export function IconButton({
   size?: number;
 }) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={10}
-      style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.6 }]}>
+      scaleTo={0.85}
+      dimTo={0.6}
+      style={styles.iconButton}>
       <Icon name={name} size={size} color={color} />
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -197,13 +204,19 @@ export function TextField({
   ...rest
 }: TextInputProps & { label: string; hint?: string }) {
   const theme = useTheme();
-  const [focused, setFocused] = useState(false);
+  // 書いている間は、枠の色をなめらかにアクセントカラーへ
+  const focus = useSharedValue(0);
+  const border = theme.border;
+  const primary = theme.primary;
+  const borderStyle = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(focus.get(), [0, 1], [border, primary]),
+  }));
   return (
     <View style={styles.field}>
       <AppText variant="label" color="textSecondary">
         {label}
       </AppText>
-      <TextInput
+      <AnimatedTextInput
         placeholderTextColor={theme.textTertiary}
         multiline={multiline}
         style={[
@@ -213,16 +226,16 @@ export function TextField({
           {
             color: theme.text,
             backgroundColor: theme.surface,
-            borderColor: focused ? theme.primary : theme.border,
           },
+          borderStyle,
           style,
         ]}
         onFocus={(e) => {
-          setFocused(true);
+          focus.set(withTiming(1, { duration: Durations.fast }));
           onFocus?.(e);
         }}
         onBlur={(e) => {
-          setFocused(false);
+          focus.set(withTiming(0, { duration: Durations.fast }));
           onBlur?.(e);
         }}
         {...rest}
@@ -248,12 +261,9 @@ export function Card({
   const cardStyle = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, style];
   if (!onPress) return <View style={cardStyle}>{children}</View>;
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [cardStyle, pressed && { backgroundColor: theme.surfaceMuted }]}>
+    <PressableScale accessibilityRole="button" onPress={onPress} scaleTo={0.98} dimTo={0.9} style={cardStyle}>
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -303,9 +313,9 @@ export function Chip({
   );
   if (!onPress) return content;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress}>
+    <PressableScale accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} scaleTo={0.94}>
       {content}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -319,8 +329,33 @@ export function SegmentedControl<T extends string>({
   onChange: (value: T) => void;
 }) {
   const theme = useTheme();
+  // 選んでいる項目の白い板を、横にすべらせて動かす
+  const [width, setWidth] = useState(0);
+  const count = Math.max(options.length, 1);
+  const index = Math.max(
+    options.findIndex((o) => o.value === value),
+    0,
+  );
+  const itemWidth = width > 0 ? (width - SEGMENT_PAD * 2 - SEGMENT_GAP * (count - 1)) / count : 0;
+  const position = useSharedValue(index);
+  useEffect(() => {
+    position.set(withSpring(index, Spring));
+  }, [index, position]);
+  const thumb = useAnimatedStyle(() => ({
+    width: itemWidth,
+    transform: [{ translateX: position.get() * (itemWidth + SEGMENT_GAP) }],
+  }));
+
   return (
-    <View style={[styles.segment, { backgroundColor: theme.surfaceMuted }]}>
+    <View
+      style={[styles.segment, { backgroundColor: theme.surfaceMuted }]}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {itemWidth > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.segmentThumb, styles.segmentSelected, { backgroundColor: theme.surface }, thumb]}
+        />
+      )}
       {options.map((option) => {
         const selected = option.value === value;
         const fg = selected ? theme.primary : theme.textSecondary;
@@ -330,7 +365,11 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.segmentItem, selected && [styles.segmentSelected, { backgroundColor: theme.surface }]]}>
+            style={[
+              styles.segmentItem,
+              // 幅がわかるまでは、これまでどおり項目そのものに色をつける
+              selected && itemWidth === 0 && [styles.segmentSelected, { backgroundColor: theme.surface }],
+            ]}>
             {option.icon && <Ionicons name={option.icon} size={16} color={fg} />}
             <Text style={[Typography.label, { color: fg }]} numberOfLines={1}>
               {option.label}
@@ -349,12 +388,15 @@ export function ErrorText({ message }: { message: string | null }) {
   const theme = useTheme();
   if (!message) return null;
   return (
-    <View style={[styles.error, { backgroundColor: theme.dangerSoft }]} accessibilityRole="alert">
+    <Animated.View
+      entering={enterUp()}
+      style={[styles.error, { backgroundColor: theme.dangerSoft }]}
+      accessibilityRole="alert">
       <Ionicons name="alert-circle-outline" size={16} color={theme.danger} />
       <AppText variant="small" color="danger" style={styles.flex}>
         {message}
       </AppText>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -362,7 +404,10 @@ export function Loading() {
   const theme = useTheme();
   return (
     <View style={[styles.center, { backgroundColor: theme.background }]}>
-      <ActivityIndicator color={theme.primary} />
+      {/* すぐ読み終わるときにちらつかないよう、少し待ってから出す */}
+      <Animated.View entering={enterFade(150)}>
+        <ActivityIndicator color={theme.primary} />
+      </Animated.View>
     </View>
   );
 }
@@ -379,8 +424,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <View style={styles.empty}>
-      <IconBadge name={icon} size={64} />
+    <Animated.View entering={enterUp()} style={styles.empty}>
+      <PopIn delay={80}>
+        <IconBadge name={icon} size={64} />
+      </PopIn>
       <AppText variant="title" style={styles.textCenter}>
         {title}
       </AppText>
@@ -388,12 +435,18 @@ export function EmptyState({
         {message}
       </AppText>
       {action && <View style={styles.emptyAction}>{action}</View>}
-    </View>
+    </Animated.View>
   );
 }
 
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
+
+const SEGMENT_PAD = 3;
+const SEGMENT_GAP = 3;
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  disabled: { opacity: 0.5 },
   scrollContent: { flexGrow: 1 },
   screenInner: {
     flexGrow: 1,
@@ -444,7 +497,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     maxWidth: 220,
   },
-  segment: { flexDirection: 'row', borderRadius: Radius.medium, padding: 3, gap: 3 },
+  segment: { flexDirection: 'row', borderRadius: Radius.medium, padding: SEGMENT_PAD, gap: SEGMENT_GAP },
+  segmentThumb: {
+    position: 'absolute',
+    top: SEGMENT_PAD,
+    bottom: SEGMENT_PAD,
+    left: SEGMENT_PAD,
+    borderRadius: Radius.small + 2,
+  },
   segmentItem: {
     flex: 1,
     flexDirection: 'row',

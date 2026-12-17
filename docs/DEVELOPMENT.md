@@ -33,6 +33,7 @@ README.md・AGENTS.md を読んでから作業してください。
 ## デザインのルール（ユーザーの強い希望）
 
 - **カラフルな絵文字は使わない**（画面にもデータの初期値にも）。アイコンは Ionicons の outline を `Icon` / `IconBadge`（`ui.tsx`）で使う。
+- **動きは `src/components/motion.tsx` の部品でそろえる**。押せる物は `PressableScale`（押すと少しへこむ）、一覧の項目は `FadeInView index={何番目か}`（順に下からふわっと出る）、アイコンやバッジは `PopIn`。`Button`・`Card`・`Chip`・`IconButton`・`SegmentedControl`・`Screen` などの `ui.tsx` の部品には、最初から動きが入っている。Web で位置がずれる不具合があるため、Reanimated の動きに `withInitialValues` は使わない。
 - 色は `useTheme()` のパレットから取り、直接書かない。5 色のテーマ（青が初期値）と、ライト・ダークの両方で見やすくする。
 - 文字は `AppText` の variant を使う（フォントは Zen Maru Gothic）。余白・角丸は `Spacing`・`Radius` を使う。
 - 画面の部品は `ui.tsx` の Screen・Button・TextField・Card・SectionTitle・Chip・SegmentedControl・EmptyState などを使い、見た目をそろえる。

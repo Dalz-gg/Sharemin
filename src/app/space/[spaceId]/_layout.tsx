@@ -1,7 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 
 import { Button, EmptyState, ErrorText, Loading, Screen } from '@/components/ui';
-import { useStackScreenOptions } from '@/hooks/use-screen-options';
+import { modalScreenOptions, useStackScreenOptions } from '@/hooks/use-screen-options';
 import { SpaceProvider, useSpace } from '@/lib/space-context';
 
 export default function SpaceLayout() {
@@ -39,18 +39,18 @@ function SpaceStack() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="settings" options={{ title: 'スペース設定' }} />
       <Stack.Screen name="wish/[wishId]" options={{ title: '' }} />
-      <Stack.Screen name="wish-form" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="event-form" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="wish-form" options={modalScreenOptions} />
+      <Stack.Screen name="event-form" options={modalScreenOptions} />
       <Stack.Screen name="calendar-settings" options={{ title: 'カレンダーの設定' }} />
       <Stack.Screen name="calendar-search" options={{ title: '' }} />
       <Stack.Screen name="chat/[conversationId]" options={{ title: '' }} />
-      <Stack.Screen name="talk-new" options={{ presentation: 'modal', title: '新しいトーク' }} />
+      <Stack.Screen name="talk-new" options={{ ...modalScreenOptions, title: '新しいトーク' }} />
       <Stack.Screen name="doc/[docId]" options={{ title: '' }} />
-      <Stack.Screen name="diary-form" options={{ presentation: 'modal', title: '' }} />
+      <Stack.Screen name="diary-form" options={{ ...modalScreenOptions, title: '' }} />
       <Stack.Screen name="memo/[memoId]" options={{ headerShown: false }} />
       <Stack.Screen name="albums" options={{ title: 'アルバム' }} />
       <Stack.Screen name="album/[albumId]" options={{ title: '' }} />
-      <Stack.Screen name="album-form" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="album-form" options={modalScreenOptions} />
       <Stack.Screen name="photo/[photoId]" options={{ title: '' }} />
     </Stack>
   );

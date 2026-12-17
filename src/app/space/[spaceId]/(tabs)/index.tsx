@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { PhotoGrid } from '@/components/photo-grid';
 import { MemberAvatar } from '@/components/member-avatar';
 import { AppText, Button, Card, Icon, IconBadge, Screen, SectionTitle, type IconName } from '@/components/ui';
@@ -40,33 +41,44 @@ export default function SpaceHomeTab() {
 
   return (
     <Screen>
-      <GreetingCard
-        name={memberName(userId)}
-        kindLabel={space ? SpaceKinds[space.kind ?? 'group'].label : ''}
-        members={members.map((m) => ({ id: m.user_id, name: m.profile?.display_name || '名前なし' }))}
-        onPressMembers={openSettings}
-      />
+      {/* 上から順に、少しずつずれてふわっと出てくる */}
+      <FadeInView index={0}>
+        <GreetingCard
+          name={memberName(userId)}
+          kindLabel={space ? SpaceKinds[space.kind ?? 'group'].label : ''}
+          members={members.map((m) => ({ id: m.user_id, name: m.profile?.display_name || '名前なし' }))}
+          onPressMembers={openSettings}
+        />
+      </FadeInView>
 
       {alone && (
-        <Card style={styles.invite}>
-          <IconBadge name="paper-plane-outline" size={40} />
-          <View style={styles.inviteBody}>
-            <AppText variant="heading">{isPair ? '相手を招待しよう' : '友達を招待しよう'}</AppText>
-            <AppText variant="small" color="textSecondary">
-              {isPair
-                ? '招待コードを送ると、2 人のスペースが始められます。'
-                : '招待コードを送ると、このスペースに参加してもらえます。'}
-            </AppText>
-          </View>
-          <Button title="招待" compact onPress={openSettings} />
-        </Card>
+        <FadeInView index={1}>
+          <Card style={styles.invite}>
+            <IconBadge name="paper-plane-outline" size={40} />
+            <View style={styles.inviteBody}>
+              <AppText variant="heading">{isPair ? '相手を招待しよう' : '友達を招待しよう'}</AppText>
+              <AppText variant="small" color="textSecondary">
+                {isPair
+                  ? '招待コードを送ると、2 人のスペースが始められます。'
+                  : '招待コードを送ると、このスペースに参加してもらえます。'}
+              </AppText>
+            </View>
+            <Button title="招待" compact onPress={openSettings} />
+          </Card>
+        </FadeInView>
       )}
 
-      <Shortcuts spaceId={spaceId} />
+      <FadeInView index={2}>
+        <Shortcuts spaceId={spaceId} />
+      </FadeInView>
 
-      <UpcomingCard spaceId={spaceId} />
+      <FadeInView index={3}>
+        <UpcomingCard spaceId={spaceId} />
+      </FadeInView>
 
-      <AlbumCard spaceId={spaceId} />
+      <FadeInView index={4}>
+        <AlbumCard spaceId={spaceId} />
+      </FadeInView>
     </Screen>
   );
 }
@@ -106,13 +118,14 @@ function GreetingCard({
         style={({ pressed }) => [styles.memberRow, pressed && { opacity: 0.7 }]}>
         <View style={styles.avatars}>
           {shown.map((m, i) => (
-            <View
+            <PopIn
               key={m.id}
+              delay={150 + i * 60}
               style={[styles.avatarRing, { borderColor: theme.primarySoft, marginLeft: i === 0 ? 0 : -10 }]}>
               <View style={{ backgroundColor: theme.surface, borderRadius: 999 }}>
                 <MemberAvatar userId={m.id} name={m.name} size={30} />
               </View>
-            </View>
+            </PopIn>
           ))}
         </View>
         <AppText variant="small" color="textSecondary">
@@ -155,17 +168,18 @@ function Shortcuts({ spaceId }: { spaceId: string }) {
   return (
     <View style={styles.shortcuts}>
       {items.map((item) => (
-        <Pressable
+        <PressableScale
           key={item.label}
           accessibilityRole="button"
           accessibilityLabel={item.label}
           onPress={item.onPress}
-          style={({ pressed }) => [styles.shortcut, pressed && { opacity: 0.6 }]}>
+          scaleTo={0.9}
+          style={styles.shortcut}>
           <IconBadge name={item.icon} tint={item.tint} size={52} />
           <AppText variant="small" color="textSecondary" numberOfLines={1}>
             {item.label}
           </AppText>
-        </Pressable>
+        </PressableScale>
       ))}
     </View>
   );
