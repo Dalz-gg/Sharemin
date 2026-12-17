@@ -6,8 +6,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 
 import { Spring } from '@/components/motion';
 import { AppText, IconButton, SpaceBadge, type IconName } from '@/components/ui';
-import { FontFamily, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Spacing } from '@/constants/theme';
+import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { useSpace } from '@/lib/space-context';
 import { useTalkUnreadCount } from '@/lib/talk';
 
@@ -18,8 +18,9 @@ function tabIcon(name: IconName) {
   return TabIcon;
 }
 
-/** 選んだタブのアイコンが、ぽんっと少し大きくなる */
+/** 選んだタブのアイコンが、ぽんっと少し大きくなる。上に朱の線 */
 function BouncyIcon({ name, color, size, focused }: { name: IconName; color: string; size: number; focused: boolean }) {
+  const theme = useTheme();
   const scale = useSharedValue(1);
   useEffect(() => {
     if (!focused) return;
@@ -27,15 +28,19 @@ function BouncyIcon({ name, color, size, focused }: { name: IconName; color: str
   }, [focused, scale]);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
-    <Animated.View style={animated}>
-      <Ionicons name={name} color={color} size={size} />
-    </Animated.View>
+    <View style={styles.iconWrap}>
+      {focused && <View style={[styles.indicator, { backgroundColor: theme.primary }]} />}
+      <Animated.View style={animated}>
+        <Ionicons name={focused ? (name.replace('-outline', '') as IconName) : name} color={color} size={size} />
+      </Animated.View>
+    </View>
   );
 }
 
 /** スペースの中の 5 つのタブ */
 export default function SpaceTabsLayout() {
   const theme = useTheme();
+  const fonts = useFontNames();
   const { space, spaceId } = useSpace();
   // トークの未読の数（タブに赤い数字で出す）
   const talkUnread = useTalkUnreadCount(spaceId);
@@ -45,10 +50,10 @@ export default function SpaceTabsLayout() {
       screenOptions={{
         // タブを切り替えたとき、画面がふわっと入れ替わる
         animation: 'fade',
-        tabBarActiveTintColor: theme.primary,
+        tabBarActiveTintColor: theme.text,
         tabBarInactiveTintColor: theme.textTertiary,
-        tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border },
-        tabBarLabelStyle: { fontFamily: FontFamily.bold, fontSize: 10, lineHeight: 14 },
+        tabBarStyle: { backgroundColor: theme.background, borderTopColor: theme.line, borderTopWidth: 1 },
+        tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 14 },
         headerStyle: { backgroundColor: theme.background },
         headerShadowVisible: false,
         sceneStyle: { backgroundColor: theme.background },
@@ -56,7 +61,7 @@ export default function SpaceTabsLayout() {
         headerTitle: () => (
           <View style={styles.title}>
             {space && <SpaceBadge icon={space.icon} color={space.color} size={30} />}
-            <AppText variant="heading" numberOfLines={1}>
+            <AppText variant="title" style={styles.titleText} numberOfLines={1}>
               {space?.name}
             </AppText>
           </View>
@@ -84,7 +89,7 @@ export default function SpaceTabsLayout() {
           title: 'トーク',
           tabBarIcon: tabIcon('chatbubbles-outline'),
           tabBarBadge: talkUnread > 0 ? (talkUnread > 99 ? '99+' : talkUnread) : undefined,
-          tabBarBadgeStyle: { backgroundColor: theme.danger, color: theme.surface, fontFamily: FontFamily.bold },
+          tabBarBadgeStyle: { backgroundColor: theme.danger, color: theme.surface, fontFamily: fonts.bold, borderRadius: 0 },
         }}
       />
     </Tabs>
@@ -93,5 +98,8 @@ export default function SpaceTabsLayout() {
 
 const styles = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, maxWidth: 260 },
+  titleText: { fontSize: 17, lineHeight: 24 },
+  iconWrap: { alignItems: 'center', justifyContent: 'center' },
+  indicator: { position: 'absolute', top: -7, width: 22, height: 3 },
   headerSide: { paddingHorizontal: Spacing.one },
 });

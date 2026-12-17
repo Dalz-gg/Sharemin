@@ -1,6 +1,3 @@
-import { ZenMaruGothic_400Regular } from '@expo-google-fonts/zen-maru-gothic/400Regular';
-import { ZenMaruGothic_700Bold } from '@expo-google-fonts/zen-maru-gothic/700Bold';
-import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -8,7 +5,6 @@ import { useEffect, useMemo } from 'react';
 
 import { SetupNotice } from '@/components/setup-notice';
 import { Loading } from '@/components/ui';
-import { FontFamily } from '@/constants/theme';
 import { modalScreenOptions, useStackScreenOptions } from '@/hooks/use-screen-options';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -25,14 +21,13 @@ export default function RootLayout() {
 }
 
 function ThemedRoot() {
-  const { palette, scheme } = useAppTheme();
-  const [fontsLoaded, fontError] = useFonts({ ZenMaruGothic_400Regular, ZenMaruGothic_700Bold });
+  const { palette, scheme, fonts, fontsReady } = useAppTheme();
 
   // 画面の枠（ヘッダーやタブ）にもテーマの色とフォントを使う
   const navigationTheme = useMemo(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
-    const regular = { fontFamily: FontFamily.regular, fontWeight: '400' as const };
-    const bold = { fontFamily: FontFamily.bold, fontWeight: '700' as const };
+    const regular = { fontFamily: fonts.regular, fontWeight: '400' as const };
+    const bold = { fontFamily: fonts.bold, fontWeight: '700' as const };
     return {
       ...base,
       colors: {
@@ -45,10 +40,10 @@ function ThemedRoot() {
       },
       fonts: { regular, medium: bold, bold, heavy: bold },
     };
-  }, [palette, scheme]);
+  }, [palette, scheme, fonts]);
 
-  // フォントの読み込みに失敗しても、端末の標準フォントで続ける
-  if (!fontsLoaded && !fontError) return null;
+  // 書体を読み込むまで待つ（失敗しても、端末の標準の書体で続ける）
+  if (!fontsReady) return null;
 
   return (
     <ThemeProvider value={navigationTheme}>

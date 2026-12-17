@@ -1,6 +1,8 @@
 /**
- * アプリ全体で使う見た目の部品
- * 色は useTheme()、文字は Typography、余白は Spacing だけを使い、統一感を保ちます。
+ * アプリ全体で使う見た目の部品（デザインの方針「紙と墨」）
+ * ・角は丸めない。カードは墨の細い枠と、ずらした影
+ * ・見出しは見出し用の書体、日付や番号は meta（等幅の英数字）
+ * 色は useTheme()、文字は useTypography()、余白は Spacing だけを使い、統一感を保ちます。
  */
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
@@ -15,22 +17,22 @@ import {
   type StyleProp,
   type TextInputProps,
   type TextProps,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
 import { Durations, enterFade, enterUp, PopIn, PressableScale, Spring } from '@/components/motion';
 import {
-  FontFamily,
+  hardShadow,
   MaxContentWidth,
-  Radius,
   Spacing,
   spaceIconName,
-  Typography,
   type Palette,
   type TypographyVariant,
 } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useTheme, useTypography } from '@/hooks/use-theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 type PaletteColor = keyof Palette;
@@ -42,7 +44,14 @@ type AppTextProps = TextProps & { variant?: TypographyVariant; color?: PaletteCo
 
 export function AppText({ variant = 'body', color = 'text', style, ...rest }: AppTextProps) {
   const theme = useTheme();
-  return <Text style={[Typography[variant], { color: theme[color] }, style]} {...rest} />;
+  const type = useTypography();
+  return <Text style={[type[variant], { color: theme[color] }, style]} {...rest} />;
+}
+
+/** 蛍光ペンを引いた文字（AppText の中で使う） */
+export function Highlight({ children }: PropsWithChildren) {
+  const theme = useTheme();
+  return <Text style={{ backgroundColor: theme.marker }}>{children}</Text>;
 }
 
 // ---------------------------------------------------------------------
@@ -53,7 +62,7 @@ export function Icon({ name, size = 20, color = 'text' }: { name: IconName; size
   return <Ionicons name={name} size={size} color={theme[color]} />;
 }
 
-/** うすい色の丸の中にアイコンを置く */
+/** うすい色の四角の中にアイコンを置く */
 export function IconBadge({
   name,
   size = 44,
@@ -71,12 +80,13 @@ export function IconBadge({
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.32,
-        backgroundColor: tint ? `${tint}22` : theme.primarySoft,
+        backgroundColor: tint ? `${tint}1F` : theme.primarySoft,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: tint ? `${tint}66` : theme.border,
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <Ionicons name={name} size={size * 0.5} color={color} />
+      <Ionicons name={name} size={size * 0.48} color={color} />
     </View>
   );
 }
@@ -84,6 +94,79 @@ export function IconBadge({
 /** スペースのアイコン */
 export function SpaceBadge({ icon, color, size = 44 }: { icon: string; color: string; size?: number }) {
   return <IconBadge name={spaceIconName(icon)} tint={color} size={size} />;
+}
+
+// ---------------------------------------------------------------------
+// 紙・飾り
+// ---------------------------------------------------------------------
+/** 方眼の点を打った紙（画面の後ろに敷く） */
+export function PaperBackground() {
+  const theme = useTheme();
+  return (
+    <Svg style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
+      <Defs>
+        <Pattern id="paper-dots" width={20} height={20} patternUnits="userSpaceOnUse">
+          <Circle cx={10} cy={10} r={1} fill={theme.grid} />
+        </Pattern>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#paper-dots)" />
+    </Svg>
+  );
+}
+
+/** マスキングテープ（カードの上のふちに貼る飾り） */
+export function Tape({ style, width = 72 }: { style?: StyleProp<ViewStyle>; width?: number }) {
+  const theme = useTheme();
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        { position: 'absolute', top: -9, left: 18, width, height: 18, backgroundColor: theme.marker, opacity: 0.85 },
+        { transform: [{ rotate: '-2deg' }] },
+        style,
+      ]}
+    />
+  );
+}
+
+/** ハンコ（「今日」「済」など。四角い枠の朱色の文字） */
+export function Stamp({
+  label,
+  size = 40,
+  color,
+  tilt = -5,
+}: {
+  label: string;
+  size?: number;
+  /** 指定しないときはテーマのアクセントカラー */
+  color?: string;
+  tilt?: number;
+}) {
+  const theme = useTheme();
+  const type = useTypography();
+  const c = color ?? theme.primary;
+  const fontSize = label.length <= 1 ? size * 0.4 : size * 0.32;
+  return (
+    <View
+      accessibilityLabel={label}
+      style={{
+        width: size,
+        height: size,
+        borderWidth: 1.5,
+        borderColor: c,
+        alignItems: 'center',
+        justifyContent: 'center',
+        transform: [{ rotate: `${tilt}deg` }],
+      }}>
+      <Text style={{ fontFamily: type.title.fontFamily, fontSize, lineHeight: fontSize * 1.2, color: c }}>{label}</Text>
+    </View>
+  );
+}
+
+/** 墨の線（区切り） */
+export function Rule({ thick, style }: { thick?: boolean; style?: StyleProp<ViewStyle> }) {
+  const theme = useTheme();
+  return <View style={[{ height: thick ? 2 : StyleSheet.hairlineWidth, backgroundColor: thick ? theme.line : theme.border }, style]} />;
 }
 
 // ---------------------------------------------------------------------
@@ -104,6 +187,7 @@ export function Screen({
   );
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <PaperBackground />
       {scroll ? (
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           {inner}
@@ -131,12 +215,13 @@ type ButtonProps = {
 
 export function Button({ title, onPress, variant = 'primary', icon, loading, disabled, compact }: ButtonProps) {
   const theme = useTheme();
+  const type = useTypography();
   const isDisabled = disabled || loading;
   const look = {
-    primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary },
-    secondary: { bg: theme.primarySoft, fg: theme.primary, border: theme.primarySoft },
-    ghost: { bg: 'transparent', fg: theme.text, border: theme.border },
-    danger: { bg: 'transparent', fg: theme.danger, border: theme.danger },
+    primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.line, shadow: theme.line },
+    secondary: { bg: theme.surface, fg: theme.text, border: theme.line, shadow: theme.shadow },
+    ghost: { bg: 'transparent', fg: theme.text, border: theme.border, shadow: null },
+    danger: { bg: 'transparent', fg: theme.danger, border: theme.danger, shadow: null },
   }[variant];
 
   return (
@@ -149,6 +234,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
         styles.button,
         compact && styles.buttonCompact,
         { backgroundColor: look.bg, borderColor: look.border },
+        look.shadow && !isDisabled ? hardShadow(look.shadow, compact ? 2 : 3) : null,
         isDisabled && styles.disabled,
       ]}>
       {loading ? (
@@ -156,7 +242,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
       ) : (
         <>
           {icon && <Ionicons name={icon} size={18} color={look.fg} />}
-          <Text style={[Typography.heading, { color: look.fg }, compact && Typography.label]}>{title}</Text>
+          <Text style={[compact ? type.label : type.heading, { color: look.fg }]}>{title}</Text>
         </>
       )}
     </PressableScale>
@@ -204,12 +290,13 @@ export function TextField({
   ...rest
 }: TextInputProps & { label: string; hint?: string }) {
   const theme = useTheme();
-  // 書いている間は、枠の色をなめらかにアクセントカラーへ
+  const type = useTypography();
+  // 書いている間は、枠の色をなめらかに墨の色へ
   const focus = useSharedValue(0);
   const border = theme.border;
-  const primary = theme.primary;
+  const line = theme.line;
   const borderStyle = useAnimatedStyle(() => ({
-    borderColor: interpolateColor(focus.get(), [0, 1], [border, primary]),
+    borderColor: interpolateColor(focus.get(), [0, 1], [border, line]),
   }));
   return (
     <View style={styles.field}>
@@ -221,12 +308,9 @@ export function TextField({
         multiline={multiline}
         style={[
           styles.input,
-          Typography.body,
+          type.body,
           multiline && styles.inputMultiline,
-          {
-            color: theme.text,
-            backgroundColor: theme.surface,
-          },
+          { color: theme.text, backgroundColor: theme.surface },
           borderStyle,
           style,
         ]}
@@ -250,7 +334,7 @@ export function TextField({
 }
 
 // ---------------------------------------------------------------------
-// カード
+// カード（紙の札：墨の細い枠とずらした影）
 // ---------------------------------------------------------------------
 export function Card({
   children,
@@ -258,7 +342,12 @@ export function Card({
   style,
 }: PropsWithChildren<{ onPress?: () => void; style?: StyleProp<ViewStyle> }>) {
   const theme = useTheme();
-  const cardStyle = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, style];
+  const cardStyle = [
+    styles.card,
+    { backgroundColor: theme.surface, borderColor: theme.line },
+    hardShadow(theme.shadow),
+    style,
+  ];
   if (!onPress) return <View style={cardStyle}>{children}</View>;
   return (
     <PressableScale accessibilityRole="button" onPress={onPress} scaleTo={0.98} dimTo={0.9} style={cardStyle}>
@@ -267,12 +356,13 @@ export function Card({
   );
 }
 
-/** カードの中の見出し */
+/** 見出し（見出しの書体と、下に太い墨の線） */
 export function SectionTitle({ icon, title, right }: { icon?: IconName; title: string; right?: ReactNode }) {
+  const theme = useTheme();
   return (
-    <View style={styles.sectionTitle}>
-      {icon && <Icon name={icon} size={18} color="primary" />}
-      <AppText variant="heading" style={styles.flex}>
+    <View style={[styles.sectionTitle, { borderBottomColor: theme.line }]}>
+      {icon && <Icon name={icon} size={17} color="primary" />}
+      <AppText variant="title" style={[styles.flex, styles.sectionTitleText]} numberOfLines={1}>
         {title}
       </AppText>
       {right}
@@ -295,18 +385,19 @@ export function Chip({
   onPress?: () => void;
 }) {
   const theme = useTheme();
-  const fg = selected ? theme.primary : theme.textSecondary;
+  const type = useTypography();
+  const fg = selected ? theme.text : theme.textSecondary;
   const content = (
     <View
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? theme.primarySoft : theme.surfaceMuted,
-          borderColor: selected ? theme.primary : 'transparent',
+          backgroundColor: selected ? theme.marker : theme.surface,
+          borderColor: selected ? theme.line : theme.border,
         },
       ]}>
       {icon && <Ionicons name={icon} size={13} color={fg} />}
-      <Text style={[Typography.small, { color: fg }]} numberOfLines={1}>
+      <Text style={[type.small, { color: fg }, selected && { fontFamily: type.label.fontFamily }]} numberOfLines={1}>
         {label}
       </Text>
     </View>
@@ -319,6 +410,7 @@ export function Chip({
   );
 }
 
+/** 切り替え（下線のタブ。選んだ項目の下の朱の線が、横にすべって動く） */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -329,54 +421,47 @@ export function SegmentedControl<T extends string>({
   onChange: (value: T) => void;
 }) {
   const theme = useTheme();
-  // 選んでいる項目の白い板を、横にすべらせて動かす
+  const type = useTypography();
   const [width, setWidth] = useState(0);
   const count = Math.max(options.length, 1);
   const index = Math.max(
     options.findIndex((o) => o.value === value),
     0,
   );
-  const itemWidth = width > 0 ? (width - SEGMENT_PAD * 2 - SEGMENT_GAP * (count - 1)) / count : 0;
+  const itemWidth = width > 0 ? width / count : 0;
   const position = useSharedValue(index);
   useEffect(() => {
     position.set(withSpring(index, Spring));
   }, [index, position]);
-  const thumb = useAnimatedStyle(() => ({
+  const bar = useAnimatedStyle(() => ({
     width: itemWidth,
-    transform: [{ translateX: position.get() * (itemWidth + SEGMENT_GAP) }],
+    transform: [{ translateX: position.get() * itemWidth }],
   }));
 
   return (
     <View
-      style={[styles.segment, { backgroundColor: theme.surfaceMuted }]}
+      style={[styles.segment, { borderBottomColor: theme.line }]}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      {itemWidth > 0 && (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.segmentThumb, styles.segmentSelected, { backgroundColor: theme.surface }, thumb]}
-        />
-      )}
       {options.map((option) => {
         const selected = option.value === value;
-        const fg = selected ? theme.primary : theme.textSecondary;
+        const fg = selected ? theme.text : theme.textSecondary;
         return (
           <Pressable
             key={option.value}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[
-              styles.segmentItem,
-              // 幅がわかるまでは、これまでどおり項目そのものに色をつける
-              selected && itemWidth === 0 && [styles.segmentSelected, { backgroundColor: theme.surface }],
-            ]}>
+            style={styles.segmentItem}>
             {option.icon && <Ionicons name={option.icon} size={16} color={fg} />}
-            <Text style={[Typography.label, { color: fg }]} numberOfLines={1}>
+            <Text style={[selected ? type.label : type.small, { color: fg }]} numberOfLines={1}>
               {option.label}
             </Text>
           </Pressable>
         );
       })}
+      {itemWidth > 0 && (
+        <Animated.View pointerEvents="none" style={[styles.segmentBar, { backgroundColor: theme.primary }, bar]} />
+      )}
     </View>
   );
 }
@@ -390,7 +475,7 @@ export function ErrorText({ message }: { message: string | null }) {
   return (
     <Animated.View
       entering={enterUp()}
-      style={[styles.error, { backgroundColor: theme.dangerSoft }]}
+      style={[styles.error, { backgroundColor: theme.dangerSoft, borderColor: theme.danger }]}
       accessibilityRole="alert">
       <Ionicons name="alert-circle-outline" size={16} color={theme.danger} />
       <AppText variant="small" color="danger" style={styles.flex}>
@@ -441,9 +526,6 @@ export function EmptyState({
 
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
 
-const SEGMENT_PAD = 3;
-const SEGMENT_GAP = 3;
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   disabled: { opacity: 0.5 },
@@ -453,12 +535,11 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
-    padding: Spacing.three,
-    gap: Spacing.three,
+    padding: Spacing.three + 2,
+    gap: Spacing.four,
   },
   button: {
     minHeight: 50,
-    borderRadius: Radius.medium,
     borderWidth: 1,
     paddingHorizontal: Spacing.four,
     flexDirection: 'row',
@@ -472,62 +553,51 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 50,
     borderWidth: 1,
-    borderRadius: Radius.medium,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 4,
-    fontFamily: FontFamily.regular,
     // Web で出る黒い枠線を消す（代わりに枠の色でフォーカスを示す）
     outlineStyle: 'solid',
     outlineWidth: 0,
-  },
+  } as TextStyle,
   inputMultiline: { minHeight: 110, textAlignVertical: 'top' },
   card: {
     borderWidth: 1,
-    borderRadius: Radius.large,
     padding: Spacing.three,
   },
-  sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  sectionTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingBottom: Spacing.two,
+    borderBottomWidth: 2,
+  },
+  sectionTitleText: { fontSize: 19, lineHeight: 27 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: Spacing.two + 2,
     paddingVertical: 3,
-    borderRadius: Radius.pill,
     borderWidth: 1,
     maxWidth: 220,
   },
-  segment: { flexDirection: 'row', borderRadius: Radius.medium, padding: SEGMENT_PAD, gap: SEGMENT_GAP },
-  segmentThumb: {
-    position: 'absolute',
-    top: SEGMENT_PAD,
-    bottom: SEGMENT_PAD,
-    left: SEGMENT_PAD,
-    borderRadius: Radius.small + 2,
-  },
+  segment: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   segmentItem: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    minHeight: 38,
-    borderRadius: Radius.small + 2,
+    minHeight: 44,
     paddingHorizontal: Spacing.one,
   },
-  segmentSelected: {
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
+  segmentBar: { position: 'absolute', left: 0, bottom: -1, height: 3 },
   error: {
     flexDirection: 'row',
     gap: Spacing.two,
     alignItems: 'flex-start',
     padding: Spacing.two + 2,
-    borderRadius: Radius.medium,
+    borderWidth: 1,
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   empty: {

@@ -11,6 +11,7 @@ import {
   ErrorText,
   Icon,
   IconButton,
+  PaperBackground,
   SpaceBadge,
 } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -56,72 +57,74 @@ export default function SpaceListScreen() {
           ),
         }}
       />
-      <ScrollView
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.primary} />
-        }>
-        <View style={styles.inner}>
-          <AppText variant="display">スペース</AppText>
-          <ErrorText message={error} />
+      <View style={[styles.flex, { backgroundColor: theme.background }]}>
+        <PaperBackground />
+        <ScrollView
+          contentContainerStyle={styles.content}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.primary} />
+          }>
+          <View style={styles.inner}>
+            <AppText variant="display">スペース</AppText>
+            <ErrorText message={error} />
 
-          {spaces?.length === 0 && (
-            <EmptyState
-              icon="people-outline"
-              title="まだスペースがありません"
-              message="スペースを作って友達を招待するか、もらった招待コードで参加しましょう。"
-            />
-          )}
+            {spaces?.length === 0 && (
+              <EmptyState
+                icon="people-outline"
+                title="まだスペースがありません"
+                message="スペースを作って友達を招待するか、もらった招待コードで参加しましょう。"
+              />
+            )}
 
-          {/* 2人用とグループ用で分けて並べる */}
-          {SpaceKindOrder.map((kind, sectionIndex) => {
-            const group = (spaces ?? []).filter((space) => (space.kind ?? 'group') === kind);
-            if (!group.length) return null;
-            return (
-              <View key={kind} style={styles.section}>
-                <View style={styles.sectionHead}>
-                  <Icon name={SpaceKinds[kind].icon} size={16} color="textSecondary" />
-                  <AppText variant="label" color="textSecondary">
-                    {SpaceKinds[kind].section}
-                  </AppText>
-                  <AppText variant="small" color="textTertiary">
-                    {group.length}
-                  </AppText>
+            {/* 2人用とグループ用で分けて並べる */}
+            {SpaceKindOrder.map((kind, sectionIndex) => {
+              const group = (spaces ?? []).filter((space) => (space.kind ?? 'group') === kind);
+              if (!group.length) return null;
+              return (
+                <View key={kind} style={styles.section}>
+                  <View style={styles.sectionHead}>
+                    <Icon name={SpaceKinds[kind].icon} size={16} color="textSecondary" />
+                    <AppText variant="label" color="textSecondary">
+                      {SpaceKinds[kind].section}
+                    </AppText>
+                    <AppText variant="small" color="textTertiary">
+                      {group.length}
+                    </AppText>
+                  </View>
+                  <View style={styles.list}>
+                    {group.map((space, i) => (
+                      <FadeInView key={space.id} index={sectionIndex * 3 + i}>
+                        <Card
+                          onPress={() =>
+                            router.push({ pathname: '/space/[spaceId]', params: { spaceId: space.id } })
+                          }>
+                          <View style={styles.row}>
+                            <SpaceBadge icon={space.icon} color={space.color} />
+                            <AppText variant="heading" style={styles.flex} numberOfLines={1}>
+                              {space.name}
+                            </AppText>
+                            <Icon name="chevron-forward" size={18} color="textTertiary" />
+                          </View>
+                        </Card>
+                      </FadeInView>
+                    ))}
+                  </View>
                 </View>
-                <View style={styles.list}>
-                  {group.map((space, i) => (
-                    <FadeInView key={space.id} index={sectionIndex * 3 + i}>
-                      <Card
-                        onPress={() =>
-                          router.push({ pathname: '/space/[spaceId]', params: { spaceId: space.id } })
-                        }>
-                        <View style={styles.row}>
-                          <SpaceBadge icon={space.icon} color={space.color} />
-                          <AppText variant="heading" style={styles.flex} numberOfLines={1}>
-                            {space.name}
-                          </AppText>
-                          <Icon name="chevron-forward" size={18} color="textTertiary" />
-                        </View>
-                      </Card>
-                    </FadeInView>
-                  ))}
-                </View>
-              </View>
-            );
-          })}
+              );
+            })}
 
-          <View style={styles.actions}>
-            <Button title="スペースを作る" icon="add" onPress={() => router.push('/new-space')} />
-            <Button
-              title="招待コードで参加"
-              icon="enter-outline"
-              variant="secondary"
-              onPress={() => router.push('/join')}
-            />
+            <View style={styles.actions}>
+              <Button title="スペースを作る" icon="add" onPress={() => router.push('/new-space')} />
+              <Button
+                title="招待コードで参加"
+                icon="enter-outline"
+                variant="secondary"
+                onPress={() => router.push('/join')}
+              />
+            </View>
           </View>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </>
   );
 }

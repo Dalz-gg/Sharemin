@@ -12,15 +12,26 @@ import {
   Screen,
   SectionTitle,
   SegmentedControl,
+  Stamp,
   TextField,
 } from '@/components/ui';
-import { Radius, Spacing, ThemeOrder, ThemeSeeds, type ColorMode } from '@/constants/theme';
+import {
+  FontSetOrder,
+  FontSets,
+  hardShadow,
+  Spacing,
+  ThemeOrder,
+  Themes,
+  type ColorMode,
+  type FontSetName,
+} from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useAuth, useUserId } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { toMessage } from '@/lib/errors';
 import { fetchMyProfile, updateMyProfile } from '@/lib/spaces';
 import { supabase } from '@/lib/supabase';
+import { loadAllFontSets } from '@/lib/fonts';
 import { useAppTheme } from '@/lib/theme-context';
 
 /** 設定（プロフィール・テーマ・アカウント） */
@@ -85,6 +96,10 @@ export default function SettingsScreen() {
       </FadeInView>
 
       <FadeInView index={2}>
+        <FontSettings />
+      </FadeInView>
+
+      <FadeInView index={3}>
         <Card style={styles.card}>
           <SectionTitle icon="mail-outline" title="アカウント" />
           <AppText color="textSecondary">{session?.user.email}</AppText>
@@ -96,41 +111,56 @@ export default function SettingsScreen() {
 }
 
 function ThemeSettings() {
-  const theme = useTheme();
   const { theme: current, setTheme, mode, setMode, scheme } = useAppTheme();
 
   return (
     <Card style={styles.card}>
-      <SectionTitle icon="color-palette-outline" title="テーマ" />
-      <AppText variant="label" color="textSecondary">
-        テーマカラー
-      </AppText>
-      <View style={styles.swatches}>
-        {ThemeOrder.map((name) => {
-          const seed = ThemeSeeds[name];
-          const color = scheme === 'dark' ? seed.dark : seed.light;
+      <SectionTitle icon="color-palette-outline" title="カラーテーマ" />
+      <View style={styles.themes}>
+        {ThemeOrder.map((name, i) => {
+          const def = Themes[name];
+          const p = def[scheme];
           const selected = name === current;
           return (
             <PressableScale
               key={name}
               accessibilityRole="button"
-              accessibilityLabel={`テーマ ${seed.label}`}
+              accessibilityLabel={`カラーテーマ ${def.label}`}
               accessibilityState={{ selected }}
               onPress={() => setTheme(name)}
-              scaleTo={0.9}
-              style={styles.swatch}>
-              <View style={[styles.ring, { borderColor: selected ? color : 'transparent' }]}>
-                <View style={[styles.dot, { backgroundColor: color }]}>
-                  {selected && (
-                    <PopIn>
-                      <Ionicons name="checkmark" size={20} color={theme.onPrimary} />
-                    </PopIn>
-                  )}
+              scaleTo={0.96}
+              style={[
+                styles.themeTile,
+                { backgroundColor: p.background, borderColor: selected ? p.line : p.border },
+                selected && hardShadow(p.line, 3),
+              ]}>
+              {/* 小さな見本：紙の上の札・マーカー・アクセント・差し色 */}
+              <View style={[styles.themeCard, { backgroundColor: p.surface, borderColor: p.line }]}>
+                <View style={[styles.themeTape, { backgroundColor: p.marker }]} />
+                <View style={[styles.themeLine, { backgroundColor: p.text, width: '70%' }]} />
+                <View style={[styles.themeLine, { backgroundColor: p.textTertiary, width: '45%' }]} />
+                <View style={styles.themeChips}>
+                  <View style={[styles.themeChip, { backgroundColor: p.primary }]} />
+                  <View style={[styles.themeChip, { backgroundColor: p.accent }]} />
+                  <View style={[styles.themeChip, { backgroundColor: p.marker, borderColor: p.line, borderWidth: StyleSheet.hairlineWidth }]} />
                 </View>
               </View>
-              <AppText variant="small" color={selected ? 'text' : 'textSecondary'}>
-                {seed.label}
+              <View style={styles.themeText}>
+                <AppText variant="meta" style={{ color: p.primary }}>
+                  {String(i + 1).padStart(2, '0')}
+                </AppText>
+                <AppText variant="heading" style={{ color: p.text }}>
+                  {def.label}
+                </AppText>
+              </View>
+              <AppText variant="small" style={{ color: p.textSecondary }} numberOfLines={2}>
+                {def.description}
               </AppText>
+              {selected && (
+                <PopIn style={styles.themeCheck}>
+                  <Stamp label="選択" size={36} color={p.primary} />
+                </PopIn>
+              )}
             </PressableScale>
           );
         })}
@@ -152,10 +182,107 @@ function ThemeSettings() {
   );
 }
 
+function FontSettings() {
+  const theme = useTheme();
+  const { fontSet, setFontSet } = useAppTheme();
+  const [previewReady, setPreviewReady] = useState(false);
+  const [changing, setChanging] = useState<FontSetName | null>(null);
+
+  // 見本をそれぞれの書体で出すために、ほかの書体も読み込む
+  useEffect(() => {
+    let alive = true;
+    loadAllFontSets().finally(() => {
+      if (alive) setPreviewReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function choose(next: FontSetName) {
+    if (next === fontSet) return;
+    setChanging(next);
+    await setFontSet(next);
+    setChanging(null);
+  }
+
+  return (
+    <Card style={styles.card}>
+      <SectionTitle icon="text-outline" title="書体" />
+      <View style={[styles.fonts, { borderColor: theme.line }]}>
+        {FontSetOrder.map((name, i) => {
+          const def = FontSets[name];
+          const selected = name === fontSet;
+          return (
+            <PressableScale
+              key={name}
+              accessibilityRole="button"
+              accessibilityLabel={`書体 ${def.label}`}
+              accessibilityState={{ selected }}
+              onPress={() => choose(name)}
+              scaleTo={0.98}
+              style={[
+                styles.fontRow,
+                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+                selected && { backgroundColor: theme.marker },
+              ]}>
+              <View style={styles.flex}>
+                <AppText
+                  style={[
+                    styles.fontName,
+                    { color: theme.text },
+                    previewReady && { fontFamily: def.names.display },
+                  ]}>
+                  {def.label}
+                </AppText>
+                <AppText
+                  variant="small"
+                  color="textSecondary"
+                  style={previewReady ? { fontFamily: def.names.regular } : undefined}>
+                  みんなで行った夏の海。 {def.description}
+                </AppText>
+              </View>
+              {changing === name ? (
+                <AppText variant="small" color="textTertiary">
+                  読み込み中…
+                </AppText>
+              ) : selected ? (
+                <Ionicons name="checkmark" size={22} color={theme.text} />
+              ) : null}
+            </PressableScale>
+          );
+        })}
+      </View>
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   card: { gap: Spacing.three },
-  swatches: { flexDirection: 'row', justifyContent: 'space-between' },
-  swatch: { alignItems: 'center', gap: Spacing.one },
-  ring: { padding: 3, borderRadius: Radius.pill, borderWidth: 2 },
-  dot: { width: 40, height: 40, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  themes: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  themeTile: {
+    width: '47%',
+    flexGrow: 1,
+    borderWidth: 1,
+    padding: Spacing.two + 2,
+    gap: Spacing.one,
+  },
+  themeCard: { borderWidth: 1, padding: Spacing.two, paddingTop: Spacing.three, gap: 5, marginBottom: Spacing.one },
+  themeTape: { position: 'absolute', top: -5, left: 10, width: 34, height: 10, opacity: 0.9, transform: [{ rotate: '-3deg' }] },
+  themeLine: { height: 5 },
+  themeChips: { flexDirection: 'row', gap: 4, marginTop: 3 },
+  themeChip: { width: 16, height: 16 },
+  themeText: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
+  themeCheck: { position: 'absolute', top: 6, right: 6 },
+  fonts: { borderWidth: 1 },
+  fontRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two + 4,
+    minHeight: 64,
+  },
+  fontName: { fontSize: 18, lineHeight: 26 },
 });

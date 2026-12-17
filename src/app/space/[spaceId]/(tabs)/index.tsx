@@ -3,12 +3,24 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { FadeInView, PopIn, PressableScale } from '@/components/motion';
-import { PhotoGrid } from '@/components/photo-grid';
+import { StoredImage } from '@/components/photo-grid';
 import { MemberAvatar } from '@/components/member-avatar';
-import { AppText, Button, Card, Icon, IconBadge, Screen, SectionTitle, type IconName } from '@/components/ui';
-import { Radius, Spacing, SpaceTones } from '@/constants/theme';
+import {
+  AppText,
+  Button,
+  Card,
+  Highlight,
+  Icon,
+  IconBadge,
+  Screen,
+  SectionTitle,
+  Stamp,
+  Tape,
+  type IconName,
+} from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { fetchRecentPhotos, subscribeToSpaceAlbums, type Photo } from '@/lib/albums';
+import { fetchRecentPhotos, subscribeToSpaceAlbums, usePhotoUrls, type Photo } from '@/lib/albums';
 import { useUserId } from '@/lib/auth';
 import {
   daysUntil,
@@ -83,7 +95,7 @@ export default function SpaceHomeTab() {
   );
 }
 
-/** 日付・あいさつ・メンバーの顔ぶれ */
+/** 日付・あいさつ・メンバーの顔ぶれ（マスキングテープを貼った紙の札） */
 function GreetingCard({
   name,
   kindLabel,
@@ -97,86 +109,91 @@ function GreetingCard({
 }) {
   const theme = useTheme();
   const now = new Date();
-  const weekday = ['日', '月', '火', '水', '木', '金', '土'][now.getDay()];
+  const weekday = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][now.getDay()];
   const hour = now.getHours();
   const hello = hour < 5 ? 'こんばんは' : hour < 11 ? 'おはよう' : hour < 18 ? 'こんにちは' : 'こんばんは';
   const shown = members.slice(0, 5);
+  const pad = (n: number) => String(n).padStart(2, '0');
 
   return (
-    <View style={[styles.greeting, { backgroundColor: theme.primarySoft }]}>
-      <AppText variant="label" color="primary">
-        {now.getMonth() + 1}月{now.getDate()}日（{weekday}）
-      </AppText>
-      <AppText variant="title">
-        {hello}、{name}さん
+    <Card style={styles.greeting}>
+      <Tape />
+      <View style={styles.metaRow}>
+        <AppText variant="meta" color="textSecondary">
+          {now.getFullYear()}.{pad(now.getMonth() + 1)}.{pad(now.getDate())}
+        </AppText>
+        <AppText variant="meta" color="textSecondary">
+          {weekday}
+        </AppText>
+      </View>
+      <AppText variant="display">
+        {hello}、{'\n'}
+        <Highlight>{name}さん。</Highlight>
       </AppText>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`メンバー ${members.length}人。スペース設定を開く`}
         onPress={onPressMembers}
         hitSlop={6}
-        style={({ pressed }) => [styles.memberRow, pressed && { opacity: 0.7 }]}>
+        style={({ pressed }) => [styles.memberRow, { borderTopColor: theme.border }, pressed && { opacity: 0.7 }]}>
         <View style={styles.avatars}>
           {shown.map((m, i) => (
-            <PopIn
-              key={m.id}
-              delay={150 + i * 60}
-              style={[styles.avatarRing, { borderColor: theme.primarySoft, marginLeft: i === 0 ? 0 : -10 }]}>
-              <View style={{ backgroundColor: theme.surface, borderRadius: 999 }}>
-                <MemberAvatar userId={m.id} name={m.name} size={30} />
-              </View>
+            <PopIn key={m.id} delay={150 + i * 60}>
+              <MemberAvatar userId={m.id} name={m.name} size={28} />
             </PopIn>
           ))}
         </View>
-        <AppText variant="small" color="textSecondary">
+        <AppText variant="small" color="textSecondary" style={styles.flex}>
           {kindLabel}・{members.length}人
         </AppText>
         <Icon name="chevron-forward" size={14} color="textTertiary" />
       </Pressable>
-    </View>
+    </Card>
   );
 }
 
-/** よく使う操作への近道（4 つ並び） */
+/** よく使う操作への近道（番号つきの 4 つの枠） */
 function Shortcuts({ spaceId }: { spaceId: string }) {
-  const items: { icon: IconName; label: string; tint: string; onPress: () => void }[] = [
+  const theme = useTheme();
+  const items: { icon: IconName; label: string; onPress: () => void }[] = [
     {
-      icon: 'calendar-outline',
+      icon: 'add-outline',
       label: '予定を追加',
-      tint: SpaceTones[0].color,
       onPress: () => router.push({ pathname: '/space/[spaceId]/event-form', params: { spaceId } }),
     },
     {
       icon: 'list-outline',
       label: 'リスト',
-      tint: SpaceTones[1].color,
       onPress: () => router.push({ pathname: '/space/[spaceId]/lists', params: { spaceId } }),
     },
     {
       icon: 'create-outline',
       label: 'ノート',
-      tint: SpaceTones[2].color,
       onPress: () => router.push({ pathname: '/space/[spaceId]/notes', params: { spaceId } }),
     },
     {
       icon: 'images-outline',
       label: 'アルバム',
-      tint: SpaceTones[3].color,
       onPress: () => router.push({ pathname: '/space/[spaceId]/albums', params: { spaceId } }),
     },
   ];
   return (
-    <View style={styles.shortcuts}>
-      {items.map((item) => (
+    <View style={[styles.shortcuts, { borderColor: theme.line, backgroundColor: theme.surface }]}>
+      {items.map((item, i) => (
         <PressableScale
           key={item.label}
           accessibilityRole="button"
           accessibilityLabel={item.label}
           onPress={item.onPress}
-          scaleTo={0.9}
-          style={styles.shortcut}>
-          <IconBadge name={item.icon} tint={item.tint} size={52} />
-          <AppText variant="small" color="textSecondary" numberOfLines={1}>
+          scaleTo={0.94}
+          style={[styles.shortcut, i > 0 && { borderLeftWidth: 1, borderLeftColor: theme.line }]}>
+          <View style={styles.shortcutTop}>
+            <AppText variant="meta" color="primary">
+              {String(i + 1).padStart(2, '0')}
+            </AppText>
+            <Icon name={item.icon} size={16} color="textSecondary" />
+          </View>
+          <AppText variant="label" numberOfLines={1}>
             {item.label}
           </AppText>
         </PressableScale>
@@ -185,7 +202,21 @@ function Shortcuts({ spaceId }: { spaceId: string }) {
   );
 }
 
-/** 近い予定・記念日（3 件まで。「あと◯日」つき） */
+/** 見出しの右に置く「もっと見る」 */
+function More({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="link" onPress={onPress} hitSlop={8} style={styles.more}>
+      <AppText variant="label" color="textSecondary">
+        {label}
+      </AppText>
+      <Icon name="arrow-forward" size={14} color="textSecondary" />
+    </Pressable>
+  );
+}
+
+const WEEK = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+/** 近い予定・記念日（3 件まで。今日はハンコ、ほかは「あと◯日」） */
 function UpcomingCard({ spaceId }: { spaceId: string }) {
   const theme = useTheme();
   const [items, setItems] = useState<Occurrence[] | null>(null);
@@ -209,61 +240,67 @@ function UpcomingCard({ spaceId }: { spaceId: string }) {
   const openCalendar = () => router.push({ pathname: '/space/[spaceId]/calendar', params: { spaceId } });
 
   return (
-    <Card style={styles.card}>
-      <SectionTitle
-        icon="calendar-outline"
-        title="近い予定・記念日"
-        right={
-          <Pressable accessibilityRole="link" onPress={openCalendar} hitSlop={8} style={styles.more}>
-            <AppText variant="label" color="primary">
-              カレンダー
-            </AppText>
-            <Icon name="chevron-forward" size={14} color="primary" />
-          </Pressable>
-        }
-      />
+    <View style={styles.section}>
+      <SectionTitle title="近い予定" right={<More label="カレンダー" onPress={openCalendar} />} />
       {items?.length === 0 && (
-        <AppText color="textSecondary">予定や誕生日・記念日を登録すると、ここに「あと◯日」が出ます。</AppText>
+        <AppText color="textSecondary" style={styles.emptyText}>
+          予定や誕生日・記念日を登録すると、ここに「あと◯日」が出ます。
+        </AppText>
       )}
-      {items?.map((o) => {
+      {items?.map((o, i) => {
         const days = daysUntil(o.start);
-        const soon = days <= 7;
         return (
-          <Pressable
+          <PressableScale
             key={o.key}
             accessibilityRole="button"
             onPress={() =>
               router.push({ pathname: '/space/[spaceId]/event-form', params: { spaceId, eventId: o.event.id } })
             }
-            style={({ pressed }) => [styles.upcoming, pressed && { opacity: 0.6 }]}>
-            <Icon name={EventKinds[o.event.kind].icon} size={18} color="primary" />
-            <View style={styles.upcomingBody}>
-              <AppText variant="heading" numberOfLines={1}>
-                {o.event.title}
+            scaleTo={0.98}
+            style={[styles.upcoming, i < items.length - 1 && { borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+            <View style={styles.date}>
+              <AppText variant="title" style={styles.dateNumber}>
+                {o.start.getDate()}
               </AppText>
+              <AppText variant="meta" color="textSecondary">
+                {WEEK[o.start.getDay()]}
+              </AppText>
+            </View>
+            <View style={styles.upcomingBody}>
+              <View style={styles.upcomingTitle}>
+                <Icon name={EventKinds[o.event.kind].icon} size={14} color="textSecondary" />
+                <AppText variant="heading" numberOfLines={1} style={styles.flex}>
+                  {o.event.title}
+                </AppText>
+              </View>
               <AppText variant="small" color="textSecondary" numberOfLines={1}>
                 {[formatDay(o.start), formatTimeRange(o), formatYears(o)].filter(Boolean).join('・')}
               </AppText>
             </View>
-            <View style={[styles.days, { backgroundColor: soon ? theme.primarySoft : theme.surfaceMuted }]}>
-              <AppText variant="label" color={soon ? 'primary' : 'textSecondary'}>
+            {days === 0 ? (
+              <Stamp label="今日" />
+            ) : (
+              <AppText variant="label" color={days <= 7 ? 'text' : 'textSecondary'}>
                 {formatDaysUntil(days)}
               </AppText>
-            </View>
-          </Pressable>
+            )}
+          </PressableScale>
         );
       })}
-    </Card>
+    </View>
   );
 }
 
-/** 新しい写真（6 枚まで）とアルバムへの入り口 */
+const TILTS = ['-1.2deg', '0.8deg', '-0.6deg'];
+
+/** 新しい写真（3 枚。少し傾けて置いた写真のように） */
 function AlbumCard({ spaceId }: { spaceId: string }) {
+  const theme = useTheme();
   const [photos, setPhotos] = useState<Photo[] | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setPhotos(await fetchRecentPhotos(spaceId, 6));
+      setPhotos(await fetchRecentPhotos(spaceId, 3));
     } catch {
       // ホームでは写真が読めなくても他の表示を優先する（アルバムの画面でエラーを出す）
       setPhotos([]);
@@ -276,55 +313,76 @@ function AlbumCard({ spaceId }: { spaceId: string }) {
     }, [load]),
   );
   useEffect(() => subscribeToSpaceAlbums(spaceId, load), [spaceId, load]);
+  const urls = usePhotoUrls((photos ?? []).map((p) => p.thumb_path));
 
   const openAlbums = () => router.push({ pathname: '/space/[spaceId]/albums', params: { spaceId } });
 
   return (
-    <Card style={styles.card}>
-      <SectionTitle
-        icon="images-outline"
-        title="アルバム"
-        right={
-          <Pressable accessibilityRole="link" onPress={openAlbums} hitSlop={8} style={styles.more}>
-            <AppText variant="label" color="primary">
-              すべて見る
-            </AppText>
-            <Icon name="chevron-forward" size={14} color="primary" />
-          </Pressable>
-        }
-      />
+    <View style={styles.section}>
+      <SectionTitle title="アルバム" right={<More label="すべて見る" onPress={openAlbums} />} />
       {photos?.length === 0 ? (
         <>
-          <AppText color="textSecondary">旅行やイベントの写真を、アルバムにまとめてみんなで共有できます。</AppText>
+          <AppText color="textSecondary" style={styles.emptyText}>
+            旅行やイベントの写真を、アルバムにまとめてみんなで共有できます。
+          </AppText>
           <Button title="アルバムを見る" icon="images-outline" variant="secondary" onPress={openAlbums} />
         </>
       ) : (
-        photos && (
-          <PhotoGrid
-            photos={photos}
-            max={6}
-            onPress={(photo) =>
-              router.push({ pathname: '/space/[spaceId]/photo/[photoId]', params: { spaceId, photoId: photo.id } })
-            }
-          />
-        )
+        <View style={styles.polaroids}>
+          {photos?.map((photo, i) => (
+            <PressableScale
+              key={photo.id}
+              accessibilityRole="button"
+              accessibilityLabel={photo.caption || '写真'}
+              onPress={() =>
+                router.push({ pathname: '/space/[spaceId]/photo/[photoId]', params: { spaceId, photoId: photo.id } })
+              }
+              scaleTo={0.95}
+              style={[
+                styles.polaroid,
+                { backgroundColor: theme.surface, borderColor: theme.line, transform: [{ rotate: TILTS[i % 3] }] },
+              ]}>
+              <StoredImage path={photo.thumb_path} url={urls[photo.thumb_path]} style={styles.polaroidImage} label={photo.caption} />
+              <AppText variant="small" numberOfLines={1} style={styles.polaroidCaption}>
+                {photo.caption || ' '}
+              </AppText>
+            </PressableScale>
+          ))}
+        </View>
       )}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: Spacing.three },
-  greeting: { borderRadius: Radius.large, padding: Spacing.three + Spacing.one, gap: Spacing.one },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.two },
-  avatars: { flexDirection: 'row' },
-  avatarRing: { borderWidth: 2, borderRadius: 999 },
+  flex: { flex: 1 },
+  greeting: { gap: Spacing.two, paddingTop: Spacing.four - 4 },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  memberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    marginTop: Spacing.one,
+    paddingTop: Spacing.two + 4,
+    borderTopWidth: 1,
+    borderStyle: 'dashed',
+  },
+  avatars: { flexDirection: 'row', gap: 4 },
   invite: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   inviteBody: { flex: 1, gap: Spacing.half },
-  shortcuts: { flexDirection: 'row', justifyContent: 'space-between' },
-  shortcut: { flex: 1, alignItems: 'center', gap: Spacing.one + 2 },
-  more: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  upcoming: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  upcomingBody: { flex: 1 },
-  days: { paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.one, borderRadius: Radius.pill },
+  shortcuts: { flexDirection: 'row', borderWidth: 1 },
+  shortcut: { flex: 1, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.two + 2, gap: Spacing.three },
+  shortcutTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  section: { gap: Spacing.one },
+  emptyText: { paddingVertical: Spacing.two },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  upcoming: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two + 4 },
+  date: { width: 44, alignItems: 'center' },
+  dateNumber: { fontSize: 26, lineHeight: 30 },
+  upcomingBody: { flex: 1, gap: 2 },
+  upcomingTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + 2 },
+  polaroids: { flexDirection: 'row', gap: Spacing.three, paddingTop: Spacing.three },
+  polaroid: { flex: 1, borderWidth: 1, padding: 4, paddingBottom: 6, gap: 4 },
+  polaroidImage: { width: '100%', aspectRatio: 1 },
+  polaroidCaption: { fontSize: 11, lineHeight: 15 },
 });

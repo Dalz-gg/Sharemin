@@ -34,9 +34,19 @@ README.md・AGENTS.md を読んでから作業してください。
 
 - **カラフルな絵文字は使わない**（画面にもデータの初期値にも）。アイコンは Ionicons の outline を `Icon` / `IconBadge`（`ui.tsx`）で使う。
 - **動きは `src/components/motion.tsx` の部品でそろえる**。押せる物は `PressableScale`（押すと少しへこむ）、一覧の項目は `FadeInView index={何番目か}`（順に下からふわっと出る）、アイコンやバッジは `PopIn`。`Button`・`Card`・`Chip`・`IconButton`・`SegmentedControl`・`Screen` などの `ui.tsx` の部品には、最初から動きが入っている。Web で位置がずれる不具合があるため、Reanimated の動きに `withInitialValues` は使わない。
-- 色は `useTheme()` のパレットから取り、直接書かない。5 色のテーマ（青が初期値）と、ライト・ダークの両方で見やすくする。
-- 文字は `AppText` の variant を使う（フォントは Zen Maru Gothic）。余白・角丸は `Spacing`・`Radius` を使う。
-- 画面の部品は `ui.tsx` の Screen・Button・TextField・Card・SectionTitle・Chip・SegmentedControl・EmptyState などを使い、見た目をそろえる。
+- **デザインの方針は「紙と墨」**（ユーザーが選んだ A×D 案。見本：https://claude.ai/artifact/X9pqWHrB7ZhpknMvUsqXfC ）
+  - **角は丸めない**。`Radius` はすべて 0。`borderRadius` に数字を直接書かない（丸い再生ボタンなど、本当に丸が必要なときだけ `Radius.round`）。アバターも四角。
+  - カード・札は `Card`：墨の細い枠（`theme.line`）と、ずらした影（`hardShadow(theme.shadow)`）。グラデーションやぼかした影、左だけ太い線のカードは使わない。
+  - 見出しは `SectionTitle`（見出しの書体と下の太い線）。大きな見出しは `AppText variant="display"`/`"title"`。
+  - 日付・番号・件数などの英数字は `variant="meta"`（等幅）。「01」「THU」「2026.12.17」のように小さく添える。
+  - 飾り：今日・済などは `Stamp`（四角いハンコ）、強調は `Highlight`（蛍光ペン）、カードの上のふちに `Tape`（マスキングテープ）、区切りは `Rule`、画面の後ろは `PaperBackground`（方眼の点。`Screen` には入っている）。使いすぎない。
+  - 切り替えは `SegmentedControl`（下線のタブ）。選んだチップは蛍光ペンの色。
+- **色は `useTheme()` のパレットから取り、直接書かない**。カラーテーマは 6 つ（和紙＝初期値・海・森・夕暮れ・桜・墨）で、それぞれ紙・墨・アクセント（`primary`）・差し色（`accent`）・蛍光ペン（`marker`）・影（`shadow`）・方眼（`grid`）・土曜の青（`info`）を持つ。ライト・ダークの両方で見やすくする。
+- **文字は `AppText` の variant を使う**。書体は設定で 5 つから選べる（スタンダード＝見出し明朝＋本文ゴシック・ゴシック・明朝・丸ゴシック・教科書体）。
+  - `fontFamily` を直接書くときは、`useFontNames()`（regular / bold / display / mono）から取る。`useTypography()` で variant の形も取れる。
+  - `FontFamily`・`Typography`（theme.ts）を直接使うと、書体を変えたときに古い書体のまま残ることがあるので、新しいコードでは使わない。`StyleSheet.create` の中に書体を書かない（描くときに hook から入れる）。
+- 余白は `Spacing` を使う。
+- 画面の部品は `ui.tsx` の Screen・Button・TextField・Card・SectionTitle・Chip・SegmentedControl・Stamp・EmptyState などを使い、見た目をそろえる。
 
 ## データベース（Supabase）
 

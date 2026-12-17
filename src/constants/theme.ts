@@ -1,54 +1,63 @@
 /**
- * Sharemin のデザインの基本（色・文字・余白・角丸）
+ * Sharemin のデザインの基本（色・文字・余白・角）
  *
- * 色は「テーマ」ごとに 1 つのアクセントカラーを決め、
- * 背景や枠線などはそのアクセントを少しだけ混ぜて自動で作ります。
- * こうすることで、どのテーマでも全体の色味がそろいます。
+ * デザインの方針（「紙と墨」）
+ *  ・角は丸めない。区切りは墨色の細い線、カードは紙の上に置いた札のように、ずらした影をつける
+ *  ・見出しは見出し用の書体、日付や番号は等幅の英数字（meta）で小さく添える
+ *  ・色は「テーマ」ごとに、紙・墨・アクセント・マーカー（蛍光ペン）・影・方眼の点をまとめて決める
  */
 import '@/global.css';
 
 import { Platform } from 'react-native';
 
 // ---------------------------------------------------------------------
-// テーマ
+// カラーテーマ（1 色ではなく、その色を基調にした配色ひとそろい）
 // ---------------------------------------------------------------------
-export type ThemeName = 'blue' | 'mint' | 'lavender' | 'coral' | 'mono';
+export type ThemeName = 'washi' | 'umi' | 'mori' | 'yugure' | 'sakura' | 'sumi';
 export type ColorMode = 'system' | 'light' | 'dark';
 
-export const DEFAULT_THEME: ThemeName = 'blue';
-
-type ThemeSeed = { label: string; light: string; dark: string };
-
-/** 各テーマのアクセントカラー（ライト用・ダーク用） */
-export const ThemeSeeds: Record<ThemeName, ThemeSeed> = {
-  blue: { label: 'ブルー', light: '#3B6FE0', dark: '#7FA4FF' },
-  mint: { label: 'ミント', light: '#1E9488', dark: '#5ECFC1' },
-  lavender: { label: 'ラベンダー', light: '#6E5BD6', dark: '#A796FF' },
-  coral: { label: 'コーラル', light: '#D9654A', dark: '#FF9C84' },
-  mono: { label: 'モノトーン', light: '#2F3540', dark: '#DCE0E6' },
-};
-
-export const ThemeOrder: ThemeName[] = ['blue', 'mint', 'lavender', 'coral', 'mono'];
+export const DEFAULT_THEME: ThemeName = 'washi';
 
 export type Palette = {
-  /** 画面の背景 */
+  /** 画面の背景（紙） */
   background: string;
   /** カードや入力欄の背景 */
   surface: string;
-  /** 押したとき・選んだときの背景 */
+  /** 押したとき・選んだとき・済んだものの背景 */
   surfaceMuted: string;
+  /** うすい区切り線 */
   border: string;
+  /** 墨の線（カードの枠・見出しの下線） */
+  line: string;
   text: string;
   textSecondary: string;
   textTertiary: string;
-  /** アクセントカラー */
+  /** アクセントカラー（ボタン・ハンコ・選択中） */
   primary: string;
   /** アクセントカラーの上に置く文字 */
   onPrimary: string;
-  /** アクセントカラーをうすくした背景（バッジ・選択中のチップなど） */
+  /** アクセントカラーをうすくした背景 */
   primarySoft: string;
+  /** 2 つめの色（アクセントと組み合わせる差し色） */
+  accent: string;
+  /** 蛍光ペン（強調・マスキングテープ・選択中のタブ） */
+  marker: string;
+  /** カードのずらした影 */
+  shadow: string;
+  /** 紙の方眼の点 */
+  grid: string;
+  /** 土曜日などに使う青 */
+  info: string;
   danger: string;
   dangerSoft: string;
+};
+
+type ThemeDef = {
+  label: string;
+  /** 設定画面に出す、ひとことの説明 */
+  description: string;
+  light: Palette;
+  dark: Palette;
 };
 
 // 色を混ぜる小さな計算
@@ -68,40 +77,114 @@ export function mix(base: string, accent: string, amount: number): string {
   return rgbToHex([0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * amount) as [number, number, number]);
 }
 
-export function buildPalette(theme: ThemeName, mode: 'light' | 'dark'): Palette {
-  const seed = ThemeSeeds[theme];
-  if (mode === 'light') {
-    const accent = seed.light;
-    return {
-      background: mix('#F7F8FA', accent, 0.035),
-      surface: '#FFFFFF',
-      surfaceMuted: mix('#F1F2F5', accent, 0.06),
-      border: mix('#E4E6EB', accent, 0.08),
-      text: mix('#1B1F27', accent, 0.08),
-      textSecondary: mix('#646B78', accent, 0.08),
-      textTertiary: mix('#9AA0AB', accent, 0.08),
-      primary: accent,
-      onPrimary: '#FFFFFF',
-      primarySoft: mix('#FFFFFF', accent, 0.12),
-      danger: '#D14343',
-      dangerSoft: '#FBECEC',
-    };
-  }
-  const accent = seed.dark;
+type Seed = {
+  paper: string;
+  card: string;
+  ink: string;
+  primary: string;
+  accent: string;
+  marker: string;
+  shadow: string;
+  grid: string;
+  info: string;
+};
+
+/** 紙・墨・色の組み合わせから、明るいときの配色を作る */
+function lightPalette(s: Seed): Palette {
   return {
-    background: mix('#0E1013', accent, 0.04),
-    surface: mix('#171A1F', accent, 0.05),
-    surfaceMuted: mix('#21252B', accent, 0.06),
-    border: mix('#2C3037', accent, 0.08),
-    text: mix('#F2F3F5', accent, 0.05),
-    textSecondary: mix('#A4AAB4', accent, 0.08),
-    textTertiary: mix('#6D737D', accent, 0.08),
-    primary: accent,
-    onPrimary: mix('#0E1013', accent, 0.1),
-    primarySoft: mix('#171A1F', accent, 0.2),
-    danger: '#FF7A7A',
-    dangerSoft: '#3A2020',
+    background: s.paper,
+    surface: s.card,
+    surfaceMuted: mix(s.paper, s.ink, 0.045),
+    border: mix(s.paper, s.ink, 0.2),
+    line: s.ink,
+    text: s.ink,
+    textSecondary: mix(s.ink, s.paper, 0.25),
+    textTertiary: mix(s.ink, s.paper, 0.38),
+    primary: s.primary,
+    onPrimary: '#FFFFFF',
+    primarySoft: mix(s.card, s.primary, 0.12),
+    accent: s.accent,
+    marker: s.marker,
+    shadow: s.shadow,
+    grid: s.grid,
+    info: s.info,
+    danger: '#B23A3A',
+    dangerSoft: mix(s.card, '#B23A3A', 0.1),
   };
+}
+
+/** 同じ組み合わせから、暗いとき（夜の紙）の配色を作る */
+function darkPalette(s: Seed): Palette {
+  const paper = mix('#121315', s.ink, 0.25);
+  const card = mix('#1B1C1F', s.ink, 0.25);
+  const ink = mix('#ECE8DF', s.paper, 0.3);
+  const primary = mix(s.primary, '#FFFFFF', 0.28);
+  return {
+    background: paper,
+    surface: card,
+    surfaceMuted: mix(card, ink, 0.06),
+    border: mix(paper, ink, 0.18),
+    line: mix(paper, ink, 0.55),
+    text: ink,
+    textSecondary: mix(ink, paper, 0.25),
+    textTertiary: mix(ink, paper, 0.38),
+    primary,
+    onPrimary: paper,
+    primarySoft: mix(card, primary, 0.2),
+    accent: mix(s.accent, '#FFFFFF', 0.25),
+    marker: mix(s.marker, paper, 0.55),
+    shadow: '#070708',
+    grid: mix(paper, ink, 0.1),
+    info: mix(s.info, '#FFFFFF', 0.35),
+    danger: '#F07C6E',
+    dangerSoft: mix(card, '#F07C6E', 0.15),
+  };
+}
+
+function defineTheme(label: string, description: string, seed: Seed): ThemeDef {
+  return { label, description, light: lightPalette(seed), dark: darkPalette(seed) };
+}
+
+export const Themes: Record<ThemeName, ThemeDef> = {
+  washi: defineTheme('和紙', '生成りの紙に墨と朱。落ち着いた標準の配色', {
+    paper: '#F3F0E8', card: '#FFFDF8', ink: '#1F2733', primary: '#B5462F', accent: '#2F5D7C',
+    marker: '#E6D49A', shadow: '#D9D2C2', grid: '#DCD6C9', info: '#2F5D7C',
+  }),
+  umi: defineTheme('海', '藍の海と白い砂浜。夕日のオレンジを差し色に', {
+    paper: '#EEF2F2', card: '#FBFDFD', ink: '#14283A', primary: '#1F5F8B', accent: '#D9783F',
+    marker: '#A9D4DC', shadow: '#C9D7DC', grid: '#D2DDE0', info: '#1F5F8B',
+  }),
+  mori: defineTheme('森', '深い緑と苔、木の幹の茶色', {
+    paper: '#EEF0E7', card: '#FBFCF6', ink: '#1E2A22', primary: '#2F6B4A', accent: '#9A5F2C',
+    marker: '#D3DFA6', shadow: '#D2D8C6', grid: '#D6DBCC', info: '#2F5F7A',
+  }),
+  yugure: defineTheme('夕暮れ', '茜色の空と、暮れていく紫', {
+    paper: '#F5EEE9', card: '#FFFBF7', ink: '#2B2030', primary: '#A8493E', accent: '#5A4E8C',
+    marker: '#F0CBA6', shadow: '#E3D3CA', grid: '#E7DAD2', info: '#4B5E9C',
+  }),
+  sakura: defineTheme('桜', '花びらの淡い桃色と、若葉の緑', {
+    paper: '#F7F0F0', card: '#FFFCFC', ink: '#2A2328', primary: '#B4506E', accent: '#5E7F52',
+    marker: '#F2CAD4', shadow: '#E8D6DA', grid: '#EADCDF', info: '#4F6A9C',
+  }),
+  sumi: defineTheme('墨', '白と黒だけ。朱をひとさじ', {
+    paper: '#F2F2EF', card: '#FFFFFF', ink: '#141414', primary: '#141414', accent: '#C23B22',
+    marker: '#E2E2DC', shadow: '#D6D6D0', grid: '#DCDCD6', info: '#2F4F7F',
+  }),
+};
+
+export const ThemeOrder: ThemeName[] = ['washi', 'umi', 'mori', 'yugure', 'sakura', 'sumi'];
+
+/** 以前のテーマ名（1 色だけのテーマ）からの読みかえ */
+export const LegacyThemeNames: Record<string, ThemeName> = {
+  blue: 'umi',
+  mint: 'mori',
+  lavender: 'yugure',
+  coral: 'sakura',
+  mono: 'sumi',
+};
+
+export function buildPalette(theme: ThemeName, mode: 'light' | 'dark'): Palette {
+  return Themes[theme][mode];
 }
 
 // ---------------------------------------------------------------------
@@ -143,26 +226,105 @@ export function spaceIconName(key: string) {
 }
 
 // ---------------------------------------------------------------------
-// 文字（Zen Maru Gothic。太さごとに別のフォントとして読み込みます）
+// 文字（書体のセットは設定から選べる。太さごとに別のフォントとして読み込みます）
 // ---------------------------------------------------------------------
+export type FontSetName = 'standard' | 'gothic' | 'mincho' | 'maru' | 'kyokasho';
+
+export const DEFAULT_FONT_SET: FontSetName = 'standard';
+
+export type FontNames = {
+  /** 本文 */
+  regular: string;
+  /** 本文の太字・ボタン・ラベル */
+  bold: string;
+  /** 大きな見出し・日付の数字 */
+  display: string;
+  /** 日付・番号・件数など（英数字） */
+  mono: string;
+};
+
+const MONO = 'IBMPlexMono_500Medium';
+
+export const FontSets: Record<FontSetName, { label: string; description: string; names: FontNames }> = {
+  standard: {
+    label: 'スタンダード',
+    description: '見出しは明朝、本文はゴシック',
+    names: { regular: 'ZenKakuGothicNew_400Regular', bold: 'ZenKakuGothicNew_700Bold', display: 'ZenOldMincho_900Black', mono: MONO },
+  },
+  gothic: {
+    label: 'ゴシック',
+    description: 'すっきり読みやすい',
+    names: { regular: 'ZenKakuGothicNew_400Regular', bold: 'ZenKakuGothicNew_700Bold', display: 'ZenKakuGothicNew_900Black', mono: MONO },
+  },
+  mincho: {
+    label: '明朝',
+    description: '本や雑誌のように上品',
+    names: { regular: 'ZenOldMincho_400Regular', bold: 'ZenOldMincho_700Bold', display: 'ZenOldMincho_900Black', mono: MONO },
+  },
+  maru: {
+    label: '丸ゴシック',
+    description: 'やわらかく親しみやすい',
+    names: { regular: 'ZenMaruGothic_400Regular', bold: 'ZenMaruGothic_700Bold', display: 'ZenMaruGothic_700Bold', mono: MONO },
+  },
+  kyokasho: {
+    label: '教科書体',
+    description: '手で書いたようなノートの文字',
+    names: { regular: 'KleeOne_400Regular', bold: 'KleeOne_600SemiBold', display: 'KleeOne_600SemiBold', mono: MONO },
+  },
+};
+
+export const FontSetOrder: FontSetName[] = ['standard', 'gothic', 'mincho', 'maru', 'kyokasho'];
+
+export function buildTypography(f: FontNames) {
+  return {
+    display: { fontFamily: f.display, fontSize: 30, lineHeight: 40, letterSpacing: 0.5 },
+    title: { fontFamily: f.display, fontSize: 21, lineHeight: 30, letterSpacing: 0.3 },
+    heading: { fontFamily: f.bold, fontSize: 16, lineHeight: 24 },
+    body: { fontFamily: f.regular, fontSize: 15, lineHeight: 23 },
+    label: { fontFamily: f.bold, fontSize: 13, lineHeight: 19 },
+    small: { fontFamily: f.regular, fontSize: 12, lineHeight: 18 },
+    /** 日付・番号・件数など。英数字だけで使う */
+    meta: { fontFamily: f.mono, fontSize: 11, lineHeight: 16, letterSpacing: 1.2 },
+  } as const;
+}
+
+export type TypographySet = ReturnType<typeof buildTypography>;
+export type TypographyVariant = keyof TypographySet;
+
+/**
+ * いま選ばれている書体（AppThemeProvider が書きかえる）
+ * 画面では useFontNames() / useTypography() を使ってください。
+ * 下の FontFamily・Typography は古いコードのために残しているもので、書体を変えたときに古い書体のまま残ることがあります。
+ */
+let currentFonts: FontNames = FontSets[DEFAULT_FONT_SET].names;
+let currentTypography: TypographySet = buildTypography(currentFonts);
+
+export function setCurrentFonts(f: FontNames) {
+  currentFonts = f;
+  currentTypography = buildTypography(f);
+}
+
 export const FontFamily = {
-  regular: 'ZenMaruGothic_400Regular',
-  bold: 'ZenMaruGothic_700Bold',
-} as const;
+  get regular() {
+    return currentFonts.regular;
+  },
+  get bold() {
+    return currentFonts.bold;
+  },
+  get display() {
+    return currentFonts.display;
+  },
+  get mono() {
+    return currentFonts.mono;
+  },
+};
 
-export const Typography = {
-  display: { fontFamily: FontFamily.bold, fontSize: 26, lineHeight: 36, letterSpacing: 0.2 },
-  title: { fontFamily: FontFamily.bold, fontSize: 20, lineHeight: 28 },
-  heading: { fontFamily: FontFamily.bold, fontSize: 16, lineHeight: 24 },
-  body: { fontFamily: FontFamily.regular, fontSize: 15, lineHeight: 23 },
-  label: { fontFamily: FontFamily.bold, fontSize: 13, lineHeight: 19 },
-  small: { fontFamily: FontFamily.regular, fontSize: 12, lineHeight: 18 },
-} as const;
-
-export type TypographyVariant = keyof typeof Typography;
+export const Typography = new Proxy({} as TypographySet, {
+  get: (_, key: string) => currentTypography[key as TypographyVariant],
+});
 
 // ---------------------------------------------------------------------
-// 余白・角丸・幅
+// 余白・角・幅
 // ---------------------------------------------------------------------
 export const Spacing = {
   half: 2,
@@ -174,12 +336,22 @@ export const Spacing = {
   six: 64,
 } as const;
 
+/**
+ * 角の丸み。デザインの方針で、角は丸めない（どの部品も 0）。
+ * 名前は以前のコードのために残しています。丸いものが本当に必要なとき（写真の再生ボタンなど）だけ round を使う。
+ */
 export const Radius = {
-  small: 8,
-  medium: 12,
-  large: 16,
-  pill: 999,
+  small: 0,
+  medium: 0,
+  large: 0,
+  pill: 0,
+  round: 999,
 } as const;
+
+/** カードなどのずらした影（紙に置いた札のように） */
+export function hardShadow(color: string, offset = 4) {
+  return { boxShadow: `${offset}px ${offset}px 0px ${color}` } as const;
+}
 
 export const MaxContentWidth = 640;
 

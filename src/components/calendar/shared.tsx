@@ -9,7 +9,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { AppText, Card, Icon, type IconName } from '@/components/ui';
-import { mix, Radius, Spacing, ThemeSeeds } from '@/constants/theme';
+import { mix, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { CalendarEntry } from '@/lib/calendar-entries';
 import type { CalendarSettings } from '@/lib/calendar-settings';
@@ -20,8 +20,8 @@ import { useAppTheme } from '@/lib/theme-context';
 
 /** 土曜（青）・日曜と祝日（赤）の色 */
 export function useWeekendColors() {
-  const { scheme, palette } = useAppTheme();
-  return { saturday: ThemeSeeds.blue[scheme], sunday: palette.danger };
+  const { palette } = useAppTheme();
+  return { saturday: palette.info, sunday: palette.danger };
 }
 
 /**
