@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { DateColumn } from '@/components/calendar/shared';
 import { DateField } from '@/components/date-field';
 import { TimeField } from '@/components/time-field';
 import {
@@ -12,7 +13,7 @@ import {
   EmptyState,
   ErrorText,
   Icon,
-  IconBadge,
+  Tape,
   Loading,
   Screen,
   SegmentedControl,
@@ -336,11 +337,16 @@ function EventDetail({ event, createdBy }: { event: SpaceEvent; createdBy: strin
     : `${toTimeKey(start)}${event.ends_at ? `〜${toTimeKey(new Date(event.ends_at))}` : ''}`;
   return (
     <Card style={styles.detail}>
+      <Tape />
       <View style={styles.detailHead}>
-        <IconBadge name={EventKinds[event.kind].icon} />
-        <AppText variant="title" style={styles.flex}>
-          {event.title}
-        </AppText>
+        {/* 大きな日付と曜日（紙と墨のデザイン） */}
+        <DateColumn date={start} />
+        <View style={styles.flex}>
+          <AppText variant="meta" color="textSecondary">
+            {EventKinds[event.kind].label}
+          </AppText>
+          <AppText variant="title">{event.title}</AppText>
+        </View>
       </View>
       <DetailLine
         icon="calendar-outline"

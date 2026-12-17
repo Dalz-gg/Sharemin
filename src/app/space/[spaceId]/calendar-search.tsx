@@ -4,8 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { EventRow } from '@/components/event-row';
 import { FadeInView } from '@/components/motion';
-import { AppText, EmptyState, ErrorText, Screen, TextField } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { AppText, EmptyState, ErrorText, Rule, Screen, TextField } from '@/components/ui';
 import { toMessage } from '@/lib/errors';
 import { fetchUpcoming, searchEvents, type Occurrence } from '@/lib/events';
 import { useSpace } from '@/lib/space-context';
@@ -81,6 +80,7 @@ export default function CalendarSearchScreen() {
         </AppText>
       )}
 
+      {results !== null && results.length > 0 && <Rule thick />}
       <View style={styles.list}>
         {results?.map((o, i) => (
           <FadeInView key={o.key} index={i}>
@@ -93,5 +93,5 @@ export default function CalendarSearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: Spacing.two },
+  list: { gap: 0 },
 });

@@ -8,14 +8,13 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
-import { Radius } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { type CalendarEntry, entryDayKeys } from '@/lib/calendar-entries';
 import { type CalendarSettings, TextScale } from '@/lib/calendar-settings';
-import { monthGrid, toDateKey, weekdayOrder, Weekdays } from '@/lib/events';
+import { monthGrid, toDateKey, weekdayOrder } from '@/lib/events';
 import { holidayName } from '@/lib/holidays';
 
-import { EntryPill, useDayColor, useWeekdayColor } from './shared';
+import { EntryPill, useDayColor, useWeekdayColor, WeekdaysEn } from './shared';
 
 const WEEKDAY_ROW = 22;
 
@@ -50,6 +49,7 @@ export function MonthView({
   onLongPressDay: (dateKey: string) => void;
 }) {
   const theme = useTheme();
+  const fonts = useFontNames();
   const dayColor = useDayColor(settings);
   const weekdayColor = useWeekdayColor(settings);
   const scale = TextScale[settings.textSize];
@@ -75,10 +75,10 @@ export function MonthView({
           return (
             <View key={w} style={styles.flexCell}>
               <AppText
-                variant="small"
+                variant="meta"
                 color="textSecondary"
-                style={[{ fontSize: 11 * scale, lineHeight: 15 * scale }, color ? { color } : null]}>
-                {Weekdays[w]}
+                style={[{ fontSize: 10 * scale, lineHeight: 14 * scale }, color ? { color } : null]}>
+                {WeekdaysEn[w]}
               </AppText>
             </View>
           );
@@ -99,7 +99,7 @@ export function MonthView({
               style={[
                 styles.line,
                 {
-                  backgroundColor: theme.border,
+                  backgroundColor: theme.line,
                   left: `${(firstIn / 7) * 100}%`,
                   right: `${((6 - lastIn) / 7) * 100}%`,
                 },
@@ -125,21 +125,31 @@ export function MonthView({
                     }`}
                     onPress={() => onPressDay(key)}
                     onLongPress={() => onLongPressDay(key)}
-                    style={({ pressed }) => [styles.flexCell, styles.cell, pressed && { backgroundColor: theme.surfaceMuted }]}>
+                    style={({ pressed }) => [
+                      styles.flexCell,
+                      // 日と日のあいだの、うすい縦の線
+                      col > firstIn && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: theme.border },
+                      isSelected && { backgroundColor: theme.marker },
+                      pressed && { backgroundColor: theme.surfaceMuted },
+                    ]}>
                     <View style={[styles.dateRow, { height: dateRow }]}>
+                      {/* 今日は朱色の四角い枠 */}
                       <View
                         style={[
-                          styles.dateCircle,
-                          { width: dateRow - 4, height: dateRow - 4 },
-                          isToday && { backgroundColor: theme.danger },
-                          isSelected && !isToday && { backgroundColor: theme.text },
+                          styles.dateBox,
+                          { width: dateRow - 2, height: dateRow - 4 },
+                          isToday && { borderColor: theme.primary, borderWidth: 1.5 },
                         ]}>
                         <AppText
-                          variant="heading"
                           style={[
-                            { fontSize: dateSize, lineHeight: Math.round(dateSize * 1.25), color: theme.text },
+                            {
+                              fontFamily: fonts.display,
+                              fontSize: dateSize,
+                              lineHeight: Math.round(dateSize * 1.25),
+                              color: theme.text,
+                            },
                             color ? { color } : null,
-                            (isToday || isSelected) && { color: theme.background },
+                            isToday && { color: theme.primary },
                           ]}>
                           {day.getDate()}
                         </AppText>
@@ -147,9 +157,9 @@ export function MonthView({
                     </View>
                     {hidden > 0 && (
                       <AppText
-                        variant="small"
-                        color="textTertiary"
-                        style={[styles.more, { fontSize: 10 * scale, lineHeight: 12 * scale }]}>
+                        variant="meta"
+                        color="textSecondary"
+                        style={[styles.more, { fontSize: 9 * scale, lineHeight: 12 * scale, letterSpacing: 0 }]}>
                         +{hidden}
                       </AppText>
                     )}
@@ -178,7 +188,6 @@ export function MonthView({
                 );
               }
               const { entry, start, span } = item;
-              const keysOfEntry = dayKeysOf.get(entry.key);
               return (
                 <View
                   key={`${entry.key}:${keys[0]}`}
@@ -197,9 +206,6 @@ export function MonthView({
                     scale={scale}
                     height={item.lanes * laneHeight - 2}
                     showTime={item.lanes > 1}
-                    // 前の週・次の週から続く帯は、端を四角くする
-                    roundLeft={!keysOfEntry?.has(toDateKey(addDay(week[start], -1)))}
-                    roundRight={!keysOfEntry?.has(toDateKey(addDay(week[start + span - 1], 1)))}
                   />
                 </View>
               );
@@ -209,10 +215,6 @@ export function MonthView({
       })}
     </View>
   );
-}
-
-function addDay(date: Date, diff: number) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + diff);
 }
 
 /**
@@ -288,10 +290,9 @@ const styles = StyleSheet.create({
   weekdays: { flexDirection: 'row', height: WEEKDAY_ROW, alignItems: 'center' },
   week: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
   flexCell: { flex: 1, minWidth: 0, alignItems: 'center' },
-  cell: { borderRadius: Radius.small },
   line: { position: 'absolute', top: 0, height: StyleSheet.hairlineWidth },
   dateRow: { alignItems: 'center', justifyContent: 'center' },
-  dateCircle: { alignItems: 'center', justifyContent: 'center', borderRadius: Radius.pill },
+  dateBox: { alignItems: 'center', justifyContent: 'center' },
   more: { position: 'absolute', right: 3, top: 2 },
   item: { position: 'absolute', paddingHorizontal: 1.5 },
 });

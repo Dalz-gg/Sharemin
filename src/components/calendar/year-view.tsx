@@ -4,7 +4,7 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { CalendarSettings } from '@/lib/calendar-settings';
 import { monthGrid, toDateKey } from '@/lib/events';
@@ -42,11 +42,14 @@ export function YearView({
               accessibilityLabel={`${month + 1}月を開く`}
               onPress={() => onPressMonth(month)}
               style={({ pressed }) => [styles.month, pressed && { backgroundColor: theme.surfaceMuted }]}>
-              <AppText
-                variant="title"
-                style={[styles.monthTitle, { color: isThisMonth ? theme.danger : theme.text }]}>
-                {`${month + 1}月`}
-              </AppText>
+              <View style={[styles.monthHead, { borderBottomColor: theme.line }]}>
+                <AppText variant="title" style={[styles.monthTitle, { color: isThisMonth ? theme.primary : theme.text }]}>
+                  {`${month + 1}月`}
+                </AppText>
+                <AppText variant="meta" color="textTertiary" style={styles.monthNo}>
+                  {String(month + 1).padStart(2, '0')}
+                </AppText>
+              </View>
               {weeks.map((week) => (
                 <View key={toDateKey(week[0])} style={styles.week}>
                   {week.map((day) => {
@@ -57,12 +60,12 @@ export function YearView({
                     return (
                       <View key={key} style={styles.dayCell}>
                         {inMonth && (
-                          <View style={[styles.dayCircle, isToday && { backgroundColor: theme.danger }]}>
+                          <View style={[styles.dayBox, isToday && { backgroundColor: theme.primary }]}>
                             <AppText
                               style={[
                                 styles.dayText,
                                 { color: color ?? theme.text },
-                                isToday && { color: theme.background },
+                                isToday && { color: theme.onPrimary },
                               ]}>
                               {day.getDate()}
                             </AppText>
@@ -84,10 +87,18 @@ export function YearView({
 const styles = StyleSheet.create({
   content: { paddingHorizontal: Spacing.two },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  month: { width: '33.33%', padding: Spacing.one + 2, borderRadius: Radius.medium },
-  monthTitle: { fontSize: 17, lineHeight: 24, marginBottom: 2 },
+  month: { width: '33.33%', padding: Spacing.one + 2 },
+  monthHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginBottom: 3,
+  },
+  monthTitle: { fontSize: 17, lineHeight: 26 },
+  monthNo: { fontSize: 9 },
   week: { flexDirection: 'row' },
   dayCell: { flex: 1, minWidth: 0, alignItems: 'center', height: 15 },
-  dayCircle: { width: 15, height: 15, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  dayBox: { width: 15, height: 15, alignItems: 'center', justifyContent: 'center' },
   dayText: { fontSize: 8.5, lineHeight: 11 },
 });

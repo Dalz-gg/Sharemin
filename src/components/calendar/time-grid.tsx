@@ -5,15 +5,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
-import { AppText, Icon } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { AppText, Stamp } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { type CalendarEntry, isTimedSingleDay } from '@/lib/calendar-entries';
 import { type CalendarSettings, HourHeights, TextScale } from '@/lib/calendar-settings';
-import { toDateKey, toTimeKey, Weekdays } from '@/lib/events';
+import { toDateKey, toTimeKey } from '@/lib/events';
 import { holidayName } from '@/lib/holidays';
 
-import { EntryPill, Tint, useDayColor, useEntryInk } from './shared';
+import { EntryPill, Tint, useDayColor, useEntryInk, WeekdaysEn } from './shared';
 
 const GUTTER = 46;
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
@@ -40,6 +40,7 @@ export function TimeGrid({
   onPressEntry: (entry: CalendarEntry) => void;
 }) {
   const theme = useTheme();
+  const fonts = useFontNames();
   const ink = useEntryInk();
   const dayColor = useDayColor(settings);
   const scale = TextScale[settings.textSize];
@@ -82,20 +83,35 @@ export function TimeGrid({
     <View style={styles.flex}>
       {/* 日付の見出し（7 日のときは上の週の帯で分かるので省く） */}
       {!many && (
-        <View style={styles.headRow}>
+        <View style={[styles.headRow, { borderColor: theme.line }]}>
           <View style={{ width: GUTTER }} />
           {columns.map(({ day, key }) => {
             const isToday = key === today;
             const holiday = settings.showHolidays ? holidayName(day) : null;
-            const color = isToday ? theme.danger : dayColor(day);
+            const color = isToday ? theme.primary : dayColor(day);
             return (
               <View key={key} style={styles.headCell}>
-                <AppText
-                  variant="label"
-                  numberOfLines={1}
-                  style={[{ fontSize: 13 * scale, lineHeight: 18 * scale, color: theme.textSecondary }, color ? { color } : null]}>
-                  {`${day.getMonth() + 1}月${day.getDate()}日・${Weekdays[day.getDay()]}`}
-                </AppText>
+                {/* 大きな日付（見出しの書体）と「12月・THU」 */}
+                <View style={styles.headDate}>
+                  <AppText
+                    style={[
+                      { fontFamily: fonts.display, fontSize: 24 * scale, lineHeight: 30 * scale, color: theme.text },
+                      color ? { color } : null,
+                    ]}>
+                    {day.getDate()}
+                  </AppText>
+                  <View>
+                    <AppText variant="small" color="textSecondary" style={{ fontSize: 10 * scale, lineHeight: 13 * scale }}>
+                      {`${day.getMonth() + 1}月`}
+                    </AppText>
+                    <AppText
+                      variant="meta"
+                      style={[{ fontSize: 10 * scale, lineHeight: 13 * scale, color: theme.textSecondary }, color ? { color } : null]}>
+                      {WeekdaysEn[day.getDay()]}
+                    </AppText>
+                  </View>
+                  {isToday && <Stamp label="今日" size={30} />}
+                </View>
                 {holiday && (
                   <AppText variant="small" numberOfLines={1} style={{ color: color ?? theme.danger, fontSize: labelSize }}>
                     {holiday}
@@ -109,9 +125,9 @@ export function TimeGrid({
 
       {/* 終日の予定・記念日・やりたいこと */}
       {hasAllDay && (
-        <View style={[styles.allDayRow, { borderColor: theme.border }]}>
+        <View style={[styles.allDayRow, { borderColor: theme.line }]}>
           <View style={[styles.gutterLabel, { width: GUTTER }]}>
-            <AppText variant="small" color="textTertiary" style={{ fontSize: 10 * scale }}>
+            <AppText variant="small" color="textSecondary" style={{ fontSize: 10 * scale }}>
               終日
             </AppText>
           </View>
@@ -150,11 +166,11 @@ export function TimeGrid({
             {HOURS.map((h) => (
               <View key={h} style={{ height: hourHeight }}>
                 <AppText
-                  variant="small"
-                  color="textTertiary"
+                  variant="meta"
+                  color="textSecondary"
                   style={[
                     styles.hourLabel,
-                    { fontSize: 10 * scale, lineHeight: 12 * scale, top: -6 * scale },
+                    { fontSize: 9 * scale, lineHeight: 12 * scale, top: -6 * scale, letterSpacing: 0 },
                     // 今の時刻の札と重なる時刻は隠す
                     showsToday && Math.abs(h * hourHeight - nowTop) < 12 * scale && styles.hiddenLabel,
                   ]}>
@@ -163,8 +179,8 @@ export function TimeGrid({
               </View>
             ))}
             {showsToday && (
-              <View style={[styles.nowBadge, { top: nowTop - 9 * scale, backgroundColor: theme.danger }]}>
-                <AppText variant="label" style={{ color: theme.background, fontSize: 10 * scale, lineHeight: 16 * scale }}>
+              <View style={[styles.nowBadge, { top: nowTop - 9 * scale, backgroundColor: theme.primary }]}>
+                <AppText variant="meta" style={{ color: theme.onPrimary, fontSize: 10 * scale, lineHeight: 16 * scale, letterSpacing: 0 }}>
                   {toTimeKey(now)}
                 </AppText>
               </View>
@@ -191,7 +207,7 @@ export function TimeGrid({
               {showsToday && (
                 <View
                   pointerEvents="none"
-                  style={[styles.nowLine, { top: nowTop, backgroundColor: theme.danger, opacity: key === today ? 1 : 0.35 }]}
+                  style={[styles.nowLine, { top: nowTop, backgroundColor: theme.primary, opacity: key === today ? 1 : 0.35 }]}
                 />
               )}
 
@@ -217,9 +233,8 @@ export function TimeGrid({
                         ? { top, height: blockHeight, left: `${(lane / lanes) * 50}%`, right: 0 }
                         : { top, height: blockHeight, left: `${(lane / lanes) * 100}%`, width: `${100 / lanes}%` },
                     ]}>
-                    <View style={[styles.blockInner, { backgroundColor: theme.background, borderColor: theme.background }]}>
-                      <Tint color={entry.color} opacity={0.3} />
-                      <View style={[styles.blockBar, { backgroundColor: entry.color }]} />
+                    <View style={[styles.blockInner, { backgroundColor: theme.surface, borderColor: entry.color }]}>
+                      <Tint color={entry.color} opacity={0.22} />
                       <View style={styles.blockText}>
                         <AppText
                           variant="label"
@@ -229,10 +244,9 @@ export function TimeGrid({
                         </AppText>
                         {showTime && (
                           <View style={styles.timeRow}>
-                            {!many && <Icon name="time-outline" size={fontSize} color="textSecondary" />}
                             <AppText
                               numberOfLines={1}
-                              style={{ fontSize: fontSize * 0.9, lineHeight: fontSize * 1.2, color, opacity: 0.85 }}>
+                              style={{ fontFamily: fonts.mono, fontSize: fontSize * 0.85, lineHeight: fontSize * 1.2, color }}>
                               {entry.end ? `${toTimeKey(entry.start)}〜${toTimeKey(entry.end)}` : toTimeKey(entry.start)}
                             </AppText>
                           </View>
@@ -292,7 +306,8 @@ function layoutTimed(entries: CalendarEntry[]) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  headRow: { flexDirection: 'row', paddingVertical: Spacing.one },
+  headRow: { flexDirection: 'row', paddingVertical: Spacing.one, borderTopWidth: StyleSheet.hairlineWidth },
+  headDate: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + 2 },
   headCell: { flex: 1, minWidth: 0, alignItems: 'center' },
   allDayRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 3 },
   gutterLabel: { alignItems: 'center', paddingTop: 2 },
@@ -304,13 +319,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 2,
     paddingHorizontal: 5,
-    borderRadius: Radius.pill,
   },
   dayColumn: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
   hourCell: { borderTopWidth: StyleSheet.hairlineWidth },
   block: { position: 'absolute', paddingHorizontal: 1.5, paddingTop: 1 },
-  blockInner: { flex: 1, borderRadius: 6, overflow: 'hidden', flexDirection: 'row', borderWidth: 1 },
-  blockBar: { width: 3 },
+  blockInner: { flex: 1, overflow: 'hidden', flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth },
   blockText: { flex: 1, paddingHorizontal: 4, paddingVertical: 2, gap: 1 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   nowLine: { position: 'absolute', left: 0, right: 0, height: 1.5 },

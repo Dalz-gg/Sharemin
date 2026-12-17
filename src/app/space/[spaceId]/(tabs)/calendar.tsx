@@ -5,13 +5,13 @@ import Animated, { FadeInLeft, FadeInRight, ReduceMotion } from 'react-native-re
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MonthView } from '@/components/calendar/month-view';
-import { EntryRow, GlassPill, openEntry, PillButton } from '@/components/calendar/shared';
+import { AddSquare, BoxButton, EntryRow, InkBox, openEntry } from '@/components/calendar/shared';
 import { TimeGrid } from '@/components/calendar/time-grid';
 import { WeekStrip } from '@/components/calendar/week-strip';
 import { YearView } from '@/components/calendar/year-view';
 import { Durations, enterFade, FadeInView } from '@/components/motion';
-import { AppText, Icon, SectionTitle, type IconName } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { AppText, Icon, PaperBackground, SectionTitle, type IconName } from '@/components/ui';
+import { hardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { type CalendarEntry, fetchCalendarEntries, groupByDay } from '@/lib/calendar-entries';
 import {
@@ -37,6 +37,9 @@ function enterFor(direction: -1 | 0 | 1) {
   if (direction === -1) return FadeInLeft.duration(Durations.normal).reduceMotion(ReduceMotion.System);
   return enterFade();
 }
+
+/** 月の英語の略（大きな見出しの横に小さく添える） */
+const MonthsEn = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'] as const;
 
 /** 下に浮かぶボタンの分、表示の下に空けておく高さ */
 const BOTTOM_RESERVE = 68;
@@ -216,28 +219,33 @@ export default function CalendarTab() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+      <PaperBackground />
       <View style={styles.inner}>
         {/* 上のボタン：1 つ前に戻る ／ 表示の切り替え・検索・追加 */}
         <View style={styles.topBar}>
-          <GlassPill>
-            <PillButton icon="chevron-back" text={backLabel} label={`${backLabel}に戻る`} onPress={goBackLevel} />
-          </GlassPill>
-          <GlassPill>
-            <PillButton icon="layers-outline" label="表示を切り替える" onPress={() => setMenuOpen(true)} />
-            <PillButton
-              icon="search"
+          <InkBox>
+            <BoxButton icon="chevron-back" text={backLabel} label={`${backLabel}に戻る`} onPress={goBackLevel} />
+          </InkBox>
+          <InkBox>
+            <BoxButton icon="layers-outline" label="表示を切り替える" onPress={() => setMenuOpen(true)} />
+            <BoxButton
+              icon="search-outline"
               label="予定を検索"
               onPress={() => router.push({ pathname: '/space/[spaceId]/calendar-search', params: { spaceId } })}
             />
-            <PillButton icon="add" label={`${formatDay(anchor)}に予定を追加`} onPress={() => openForm(selected)} />
-          </GlassPill>
+          </InkBox>
         </View>
 
         {bigTitle && (
           <Animated.View key={periodKey} entering={enterFor(direction)}>
-            <AppText variant="display" style={styles.bigTitle}>
-              {bigTitle}
-            </AppText>
+            <View style={styles.titleRow}>
+              <AppText variant="display" style={styles.bigTitle}>
+                {bigTitle}
+              </AppText>
+              <AppText variant="meta" color="textSecondary">
+                {view === 'year' ? 'YEAR' : `${year} — ${MonthsEn[month]}`}
+              </AppText>
+            </View>
           </Animated.View>
         )}
         {view === 'days' && (
@@ -331,23 +339,26 @@ export default function CalendarTab() {
 
       {/* 下に浮かぶボタン：今日 ／ カレンダーの設定・これからの予定 */}
       <View style={styles.bottomBar} pointerEvents="box-none">
-        <GlassPill>
-          <PillButton text="今日" label="今日に戻る" onPress={() => selectDay(today)} />
-        </GlassPill>
-        <GlassPill>
-          <PillButton
+        <InkBox>
+          <BoxButton text="今日" label="今日に戻る" onPress={() => selectDay(today)} />
+        </InkBox>
+        <View style={styles.bottomRight}>
+          <InkBox>
+          <BoxButton
             icon="calendar-outline"
             label="カレンダーの設定"
             onPress={() => router.push({ pathname: '/space/[spaceId]/calendar-settings', params: { spaceId } })}
           />
-          <PillButton
+          <BoxButton
             icon="file-tray-outline"
             label="これからの予定"
             onPress={() =>
               router.push({ pathname: '/space/[spaceId]/calendar-search', params: { spaceId, mode: 'upcoming' } })
             }
           />
-        </GlassPill>
+          </InkBox>
+          <AddSquare label={`${formatDay(anchor)}に予定を追加`} onPress={() => openForm(selected)} />
+        </View>
       </View>
 
       {/* 表示の切り替えメニュー */}
@@ -355,7 +366,11 @@ export default function CalendarTab() {
         <Pressable style={styles.flex} accessibilityLabel="メニューを閉じる" onPress={() => setMenuOpen(false)}>
           <Animated.View
             entering={enterFade()}
-            style={[styles.menu, { top: insets.top + 60, backgroundColor: theme.surface, borderColor: theme.border }]}>
+            style={[
+              styles.menu,
+              { top: insets.top + 60, backgroundColor: theme.surface, borderColor: theme.line },
+              hardShadow(theme.shadow),
+            ]}>
             {MenuOptions.map((option) => {
               const current =
                 option.view === view &&
@@ -413,7 +428,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
   },
-  bigTitle: { fontSize: 34, lineHeight: 44, paddingHorizontal: Spacing.three, paddingTop: Spacing.two },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two,
+  },
+  bigTitle: { fontSize: 36, lineHeight: 46 },
   message: { paddingHorizontal: Spacing.three },
   listTop: { borderTopWidth: StyleSheet.hairlineWidth },
   dayList: { gap: Spacing.two, padding: Spacing.three },
@@ -424,19 +446,15 @@ const styles = StyleSheet.create({
     bottom: Spacing.two + 2,
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-end',
   },
+  bottomRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },
   menu: {
     position: 'absolute',
     right: Spacing.three,
     width: 210,
-    borderRadius: Radius.large,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingVertical: Spacing.one,
-    shadowColor: '#000',
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 6,
   },
   menuItem: {
     flexDirection: 'row',

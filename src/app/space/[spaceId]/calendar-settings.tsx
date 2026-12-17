@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
-import { useWeekendColors } from '@/components/calendar/shared';
+import { Tint, useEntryInk, useWeekendColors } from '@/components/calendar/shared';
 import {
   AppText,
   Button,
@@ -14,8 +14,8 @@ import {
   SegmentedControl,
   type IconName,
 } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Spacing } from '@/constants/theme';
+import { useFontNames, useTheme } from '@/hooks/use-theme';
 import {
   CalendarColorChoices,
   type CalendarColorKey,
@@ -44,6 +44,8 @@ export default function CalendarSettingsScreen() {
   const settings = useCalendarSettings();
   const theme = useTheme();
   const weekend = useWeekendColors();
+  const fonts = useFontNames();
+  const ink = useEntryInk();
   const scale = TextScale[settings.textSize];
 
   return (
@@ -175,7 +177,7 @@ export default function CalendarSettingsScreen() {
           onChange={(textSize) => updateCalendarSettings({ textSize })}
         />
         {/* 見本 */}
-        <View style={[styles.preview, { borderColor: theme.border }]}>
+        <View style={[styles.preview, { borderColor: theme.line }]}>
           {[
             { day: 13, color: settings.colorWeekends ? weekend.saturday : theme.text, key: settings.eventColor, title: '映画' },
             { day: 14, color: settings.colorWeekends ? weekend.sunday : theme.text, key: settings.anniversaryColor, title: '誕生日' },
@@ -183,12 +185,16 @@ export default function CalendarSettingsScreen() {
           ].map((sample) => {
             const color = resolveCalendarColor(sample.key as CalendarColorKey, theme.primary);
             return (
-              <View key={sample.day} style={styles.previewCell}>
-                <AppText style={{ color: sample.color, fontSize: 13 * scale, lineHeight: 18 * scale }}>
+              <View key={sample.day} style={[styles.previewCell, { borderColor: theme.border }]}>
+                <AppText
+                  style={{ fontFamily: fonts.display, color: sample.color, fontSize: 19 * scale, lineHeight: 24 * scale }}>
                   {sample.day}
                 </AppText>
-                <View style={[styles.previewChip, { borderLeftColor: color, backgroundColor: theme.surfaceMuted }]}>
-                  <AppText numberOfLines={1} style={{ fontSize: 10 * scale, lineHeight: 15 * scale, color: theme.text }}>
+                <View style={[styles.previewChip, { borderColor: color, backgroundColor: theme.surface }]}>
+                  <Tint color={color} opacity={0.22} />
+                  <AppText
+                    numberOfLines={1}
+                    style={{ fontFamily: fonts.bold, fontSize: 11 * scale, lineHeight: 15 * scale, color: ink(color) }}>
                     {sample.title}
                   </AppText>
                 </View>
@@ -456,17 +462,16 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  swatchRing: { borderWidth: 2, borderRadius: Radius.pill, padding: 2 },
-  swatch: { width: 30, height: 30, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
-  swatchSmall: { width: 14, height: 14, borderRadius: Radius.pill },
+  swatchRing: { borderWidth: 2, padding: 2 },
+  swatch: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  swatchSmall: { width: 14, height: 14 },
   preview: {
     flexDirection: 'row',
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radius.medium,
     overflow: 'hidden',
   },
-  previewCell: { flex: 1, alignItems: 'center', gap: 2, padding: Spacing.two },
-  previewChip: { alignSelf: 'stretch', borderLeftWidth: 3, borderRadius: 4, paddingHorizontal: 3 },
+  previewCell: { flex: 1, alignItems: 'center', gap: 2, padding: Spacing.two, borderLeftWidth: StyleSheet.hairlineWidth },
+  previewChip: { alignSelf: 'stretch', borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 3, overflow: 'hidden' },
   denied: { gap: Spacing.two },
   calendarList: { gap: Spacing.one },
   calendarRow: {
@@ -475,6 +480,5 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.one,
-    borderRadius: Radius.small,
   },
 });

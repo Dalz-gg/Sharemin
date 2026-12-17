@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { FontFamily, Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Radius, Spacing } from '@/constants/theme';
+import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { useAppTheme } from '@/lib/theme-context';
 
 import { AppText, Icon } from './ui';
@@ -17,6 +17,7 @@ type Props = {
 /** 時刻を選ぶ欄（Web 用。ブラウザの時刻入力を使う） */
 export function TimeField({ label, value, onChange, onClear }: Props) {
   const theme = useTheme();
+  const fonts = useFontNames();
   const { scheme } = useAppTheme();
   return (
     <View style={styles.field}>
@@ -42,7 +43,7 @@ export function TimeField({ label, value, onChange, onClear }: Props) {
             padding: `0 ${Spacing.three}px`,
             backgroundColor: theme.surface,
             color: theme.text,
-            fontFamily: FontFamily.regular,
+            fontFamily: fonts.regular,
             fontSize: 15,
             colorScheme: scheme,
           }}

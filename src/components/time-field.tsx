@@ -59,7 +59,7 @@ export function TimeField({ label, value, onChange, onClear, placeholder = 'æ™‚å
           accessibilityRole="button"
           accessibilityLabel={label}
           onPress={press}
-          style={[styles.box, { backgroundColor: theme.surface, borderColor: open ? theme.primary : theme.border }]}>
+          style={[styles.box, { backgroundColor: theme.surface, borderColor: open ? theme.line : theme.border }]}>
           <Icon name="time-outline" size={18} color={value ? 'primary' : 'textTertiary'} />
           <AppText color={value ? 'text' : 'textTertiary'}>{value ?? placeholder}</AppText>
         </Pressable>

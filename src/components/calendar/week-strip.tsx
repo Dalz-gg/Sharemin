@@ -5,12 +5,12 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Spacing } from '@/constants/theme';
+import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { type CalendarSettings, TextScale } from '@/lib/calendar-settings';
-import { addDays, startOfWeek, toDateKey, Weekdays } from '@/lib/events';
+import { addDays, startOfWeek, toDateKey } from '@/lib/events';
 
-import { useDayColor, useWeekdayColor } from './shared';
+import { useDayColor, useWeekdayColor, WeekdaysEn } from './shared';
 
 export function WeekStrip({
   selected,
@@ -27,6 +27,7 @@ export function WeekStrip({
   onSelect: (dateKey: string) => void;
 }) {
   const theme = useTheme();
+  const fonts = useFontNames();
   const dayColor = useDayColor(settings);
   const weekdayColor = useWeekdayColor(settings);
   const scale = TextScale[settings.textSize];
@@ -43,24 +44,22 @@ export function WeekStrip({
           return (
             <View key={day.getDay()} style={styles.cell}>
               <AppText
-                variant="small"
+                variant="meta"
                 color="textSecondary"
-                style={[{ fontSize: 10 * scale, lineHeight: 14 * scale }, color ? { color } : null]}>
-                {Weekdays[day.getDay()]}
+                style={[{ fontSize: 9 * scale, lineHeight: 14 * scale }, color ? { color } : null]}>
+                {WeekdaysEn[day.getDay()]}
               </AppText>
             </View>
           );
         })}
       </View>
       <View style={styles.row}>
-        {days.map((day, i) => {
+        {days.map((day) => {
           const key = toDateKey(day);
           const visible = visibleKeys.includes(key);
           const isSelected = key === selectedKey;
           const isToday = key === today;
-          const prevVisible = i > 0 && visibleKeys.includes(toDateKey(days[i - 1]));
-          const nextVisible = i < 6 && visibleKeys.includes(toDateKey(days[i + 1]));
-          const color = isToday ? theme.danger : dayColor(day);
+          const color = isToday ? theme.primary : dayColor(day);
           return (
             <Pressable
               key={key}
@@ -69,34 +68,21 @@ export function WeekStrip({
               accessibilityState={{ selected: isSelected }}
               onPress={() => onSelect(key)}
               style={styles.cell}>
-              {/* 表示している日のうすい帯（つながっている日は角を丸めない） */}
+              {/* 表示している日は蛍光ペンの帯 */}
               {visible && visibleKeys.length > 1 && (
-                <View
-                  style={[
-                    styles.band,
-                    {
-                      height: size,
-                      backgroundColor: theme.surfaceMuted,
-                      borderTopLeftRadius: prevVisible ? 0 : Radius.pill,
-                      borderBottomLeftRadius: prevVisible ? 0 : Radius.pill,
-                      borderTopRightRadius: nextVisible ? 0 : Radius.pill,
-                      borderBottomRightRadius: nextVisible ? 0 : Radius.pill,
-                    },
-                  ]}
-                />
+                <View style={[styles.band, { height: size * 0.62, backgroundColor: theme.marker }]} />
               )}
+              {/* 選んでいる日は墨の枠、今日は朱の枠 */}
               <View
                 style={[
-                  styles.circle,
+                  styles.box,
                   { width: size, height: size },
-                  isSelected && { backgroundColor: isToday ? theme.danger : theme.text },
+                  (isSelected || isToday) && { borderWidth: 1.5, borderColor: isToday ? theme.primary : theme.line },
                 ]}>
                 <AppText
-                  variant="heading"
                   style={[
-                    { fontSize: 17 * scale, lineHeight: 22 * scale, color: theme.text },
+                    { fontFamily: fonts.display, fontSize: 18 * scale, lineHeight: 24 * scale, color: theme.text },
                     color ? { color } : null,
-                    isSelected && { color: theme.background },
                   ]}>
                   {day.getDate()}
                 </AppText>
@@ -113,6 +99,6 @@ const styles = StyleSheet.create({
   wrap: { paddingHorizontal: Spacing.one, gap: 2, paddingBottom: Spacing.two },
   row: { flexDirection: 'row' },
   cell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' },
-  band: { position: 'absolute', left: 0, right: 0 },
-  circle: { alignItems: 'center', justifyContent: 'center', borderRadius: Radius.pill },
+  band: { position: 'absolute', left: 0, right: 0, bottom: 3 },
+  box: { alignItems: 'center', justifyContent: 'center' },
 });
