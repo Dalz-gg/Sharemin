@@ -163,23 +163,17 @@ export default function WishScreen() {
         </ScrollView>
       )}
 
+      {/* ○○たい のタグ・タイトル・メモ */}
       <View style={styles.headline}>
         <View style={styles.chips}>
           <Chip icon={category.icon} label={categoryLabel(wish)} selected />
           {wish.done && <Chip icon="checkmark-circle-outline" label="完了" />}
         </View>
         <AppText variant="display">{wish.title}</AppText>
+        {wish.note !== '' && <AppText color="textSecondary">{wish.note}</AppText>}
       </View>
 
-      <Button
-        title={wish.done ? '未完了に戻す' : '完了にする'}
-        icon={wish.done ? 'arrow-undo-outline' : 'checkmark-circle-outline'}
-        variant={wish.done ? 'ghost' : 'primary'}
-        onPress={toggleDone}
-        loading={busy}
-      />
-      <ErrorText message={error} />
-
+      {/* 期限・通知（・値段） */}
       {facts.length > 0 && (
         <Card style={styles.facts}>
           {facts.map((f) => (
@@ -196,6 +190,7 @@ export default function WishScreen() {
         </Card>
       )}
 
+      {/* 場所の名前・地図 */}
       {query !== '' && (
         <Card style={styles.section}>
           <SectionTitle icon="location-outline" title={wish.place_name || '場所'} />
@@ -227,12 +222,14 @@ export default function WishScreen() {
         </Pressable>
       )}
 
-      {wish.note !== '' && (
-        <Card style={styles.section}>
-          <SectionTitle icon="document-text-outline" title="くわしく" />
-          <AppText>{wish.note}</AppText>
-        </Card>
-      )}
+      <Button
+        title={wish.done ? '未完了に戻す' : '完了にする'}
+        icon={wish.done ? 'arrow-undo-outline' : 'checkmark-circle-outline'}
+        variant={wish.done ? 'ghost' : 'primary'}
+        onPress={toggleDone}
+        loading={busy}
+      />
+      <ErrorText message={error} />
 
       <View style={styles.history}>
         <View style={styles.historyLine}>

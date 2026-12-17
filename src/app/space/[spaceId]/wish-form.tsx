@@ -327,6 +327,15 @@ export default function WishFormScreen() {
         autoFocus={!isEdit}
       />
 
+      <TextField
+        label="メモ"
+        value={note}
+        onChangeText={setNote}
+        placeholder="やりたい理由、持ち物など"
+        multiline
+        maxLength={2000}
+      />
+
       <DueEditor
         value={due}
         onChange={setDue}
@@ -371,14 +380,6 @@ export default function WishFormScreen() {
         maxLength={500}
       />
 
-      <TextField
-        label="くわしく"
-        value={note}
-        onChangeText={setNote}
-        placeholder="やりたい理由、持ち物、メモなど"
-        multiline
-        maxLength={2000}
-      />
 
       <ErrorText message={error} />
       {progress && (

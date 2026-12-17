@@ -89,7 +89,8 @@ export async function fetchCalendarEntries(
 ): Promise<{ entries: CalendarEntry[]; warning: string | null }> {
   const [occurrences, todos, wishes, device] = await Promise.all([
     fetchOccurrences(spaceId, from, to),
-    settings.showTodos ? fetchDueItems('todos', spaceId, from, to) : Promise.resolve([]),
+    // TODO の機能はなくなったので読まない（リスト担当）
+    Promise.resolve([] as Awaited<ReturnType<typeof fetchDueItems>>),
     settings.showWishes ? fetchDueItems('wishes', spaceId, from, to) : Promise.resolve([]),
     settings.showDeviceEvents
       ? fetchDeviceEvents(settings.deviceCalendarIds, from, to).then(

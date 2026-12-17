@@ -61,8 +61,6 @@ export function openEntry(entry: CalendarEntry, spaceId: string) {
       pathname: '/space/[spaceId]/event-form',
       params: { spaceId, eventId: entry.occurrence.event.id },
     });
-  } else if (entry.kind === 'todo' && entry.itemId) {
-    router.push({ pathname: '/space/[spaceId]/todo/[todoId]', params: { spaceId, todoId: entry.itemId } });
   } else if (entry.kind === 'wish' && entry.itemId) {
     router.push({ pathname: '/space/[spaceId]/wish/[wishId]', params: { spaceId, wishId: entry.itemId } });
   } else if (entry.device) {

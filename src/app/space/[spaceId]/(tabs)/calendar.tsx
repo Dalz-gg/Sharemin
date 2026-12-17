@@ -31,7 +31,6 @@ import {
 import { holidayNameByKey } from '@/lib/holidays';
 import { syncReminders } from '@/lib/reminders';
 import { useSpace } from '@/lib/space-context';
-import { subscribeToTodos } from '@/lib/todos';
 import { subscribeToWishes } from '@/lib/wishes';
 
 const ViewOptions: { value: CalendarView; label: string }[] = [
@@ -110,11 +109,9 @@ export default function CalendarTab() {
       load();
       syncReminders();
     });
-    const stopTodos = settings.showTodos ? subscribeToTodos(spaceId, load) : () => {};
     const stopWishes = settings.showWishes ? subscribeToWishes(spaceId, load) : () => {};
     return () => {
       stopEvents();
-      stopTodos();
       stopWishes();
     };
   }, [spaceId, load, settings.showTodos, settings.showWishes]);

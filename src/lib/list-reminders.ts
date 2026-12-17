@@ -1,7 +1,6 @@
 /**
- * やりたいこと・TODO のリマインダー（この端末だけのローカル通知）
- * ・やりたいこと：スペースのみんなで共有なので、メンバー全員の端末で通知する
- * ・TODO：自分の TODO だけ通知する
+ * やりたいことのリマインダー（この端末だけのローカル通知）
+ * やりたいことはスペースのみんなで共有なので、メンバー全員の端末で通知する
  * カレンダーの通知（reminders.ts）とは目印を分けているので、お互いに消し合いません。
  * Web では何もしません（list-reminders.web.ts）。
  */
@@ -40,8 +39,7 @@ async function syncNow() {
     if (!permission.granted) return;
 
     const { data: auth } = await supabase.auth.getUser();
-    const userId = auth.user?.id;
-    if (!userId) return;
+    if (!auth.user) return;
 
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
@@ -50,41 +48,27 @@ async function syncNow() {
       });
     }
 
-    const [wishes, todos] = await Promise.all([
-      supabase
-        .from('wishes')
-        .select('id, space_id, title, due_date, due_time, remind_before')
-        .eq('done', false)
-        .not('remind_before', 'is', null),
-      supabase
-        .from('todos')
-        .select('id, space_id, title, due_date, due_time, remind_before')
-        .eq('owner_id', userId)
-        .eq('done', false)
-        .not('remind_before', 'is', null),
-    ]);
+    const wishes = await supabase
+      .from('wishes')
+      .select('id, space_id, title, due_date, due_time, remind_before')
+      .eq('done', false)
+      .not('remind_before', 'is', null);
     if (wishes.error) throw wishes.error;
-    if (todos.error) throw todos.error;
 
     const now = new Date();
     const limit = new Date(now.getTime() + DAYS_AHEAD * 86_400_000);
     const reminders: Reminder[] = [];
-    for (const [kind, rows] of [
-      ['wish', wishes.data ?? []],
-      ['todo', todos.data ?? []],
-    ] as const) {
-      for (const row of rows) {
-        if (!row.due_date || row.remind_before === null) continue;
-        const at = new Date(dueDateTime(row.due_date, row.due_time).getTime() - row.remind_before * 60_000);
-        if (at <= now || at > limit) continue;
-        reminders.push({
-          id: `${PREFIX}${kind}:${row.id}`,
-          title: row.title,
-          body: `${kind === 'wish' ? 'やりたいこと' : 'TODO'}・期限 ${formatDue(row.due_date, row.due_time)}`,
-          at,
-          data: { spaceId: row.space_id, [kind === 'wish' ? 'wishId' : 'todoId']: row.id },
-        });
-      }
+    for (const row of wishes.data ?? []) {
+      if (!row.due_date || row.remind_before === null) continue;
+      const at = new Date(dueDateTime(row.due_date, row.due_time).getTime() - row.remind_before * 60_000);
+      if (at <= now || at > limit) continue;
+      reminders.push({
+        id: `${PREFIX}wish:${row.id}`,
+        title: row.title,
+        body: `やりたいこと・期限 ${formatDue(row.due_date, row.due_time)}`,
+        at,
+        data: { spaceId: row.space_id, wishId: row.id },
+      });
     }
 
     reminders.sort((a, b) => a.at.getTime() - b.at.getTime());

@@ -19,7 +19,7 @@ README.md・AGENTS.md を読んでから作業してください。
 | 担当 | 主なファイル |
 | --- | --- |
 | **ホーム・その他** | `(tabs)/index.tsx`、`(tabs)/_layout.tsx`、ログイン・新規登録、スペース一覧・作成・参加、設定（`profile.tsx`）、スペース設定、**アルバム**（`albums.tsx`・`album/`・`album-form.tsx`・`photo/`・`lib/albums.ts`・`photo-grid.tsx`）、**共通部品**（`components/ui.tsx`・`constants/theme.ts`・`lib/space-context.tsx` など）、README、公開準備 |
-| **リスト** | `(tabs)/lists.tsx`、`wish/`、`wish-form.tsx`、`todo/`、`components/lists/`、`lib/lists.ts`・`lib/wishes.ts`・`lib/todos.ts`・`lib/list-reminders*.ts`、`date-field` |
+| **リスト** | `(tabs)/lists.tsx`、`wish/`、`wish-form.tsx`、`components/lists/`、`lib/lists.ts`・`lib/wishes.ts`・`lib/list-reminders*.ts`、`date-field` |
 | **カレンダー** | `(tabs)/calendar.tsx`、`event-form.tsx`、`calendar-settings.tsx`、`lib/events.ts`、`lib/reminders*.ts`、`lib/calendar-*.ts`、`lib/device-calendar*.ts`、`lib/holidays.ts`、`components/calendar/`、`time-field`、`event-row.tsx` |
 | **ノート** | `(tabs)/notes.tsx`、`doc/`、`lib/documents.ts`・`lib/note-design.ts`・`lib/note-photos.ts`・`lib/board.ts`、`components/documents/`、`mood-mark.tsx` |
 | **トーク** | `(tabs)/talk.tsx`、`chat/`、`talk-new.tsx`、`lib/talk.ts`、`member-avatar.tsx` |

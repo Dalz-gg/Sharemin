@@ -40,7 +40,6 @@ function SpaceStack() {
       <Stack.Screen name="settings" options={{ title: 'スペース設定' }} />
       <Stack.Screen name="wish/[wishId]" options={{ title: '' }} />
       <Stack.Screen name="wish-form" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="todo/[todoId]" options={{ title: 'TODO' }} />
       <Stack.Screen name="event-form" options={{ presentation: 'modal' }} />
       <Stack.Screen name="calendar-settings" options={{ title: 'カレンダーの設定' }} />
       <Stack.Screen name="chat/[conversationId]" options={{ title: '' }} />
