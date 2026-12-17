@@ -3,10 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 
-import { exitFade, FadeInView } from '@/components/motion';
-
-import { Button, EmptyState, ErrorText, Loading, SegmentedControl } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { exitFade, FadeInView, PopIn, PressableScale } from '@/components/motion';
+import { AppText, Button, EmptyState, ErrorText, Icon, Loading, Screen, SegmentedControl } from '@/components/ui';
+import { hardShadow, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { toMessage } from '@/lib/errors';
 import { syncListReminders } from '@/lib/list-reminders';
 import { readPreference, writePreference } from '@/lib/preferences';
@@ -42,7 +42,8 @@ function sortOpen(a: Wish, b: Wish) {
 
 /** やりたいことの一覧（スペースのみんなで共有） */
 export function WishBoard() {
-  const { spaceId } = useSpace();
+  const theme = useTheme();
+  const { spaceId, memberName } = useSpace();
   const [wishes, setWishes] = useState<Wish[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>(initialFilter);
@@ -92,9 +93,41 @@ export function WishBoard() {
   if (!wishes && !error) return <Loading />;
 
   const label = filter === 'all' ? 'やりたいこと' : WishCategories[filter].label;
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  // 右下の追加ボタン（朱の四角に墨の影）。スクロールしても同じ場所に出す
+  const addButton = (
+    <PopIn style={styles.fabWrap}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="やりたいことを追加"
+        onPress={openForm}
+        scaleTo={0.92}
+        style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.line }, hardShadow(theme.line)]}>
+        <Icon name="add" size={28} color="onPrimary" />
+      </PressableScale>
+    </PopIn>
+  );
 
   return (
-    <View style={styles.wrap}>
+    <Screen footer={addButton}>
+      {/* 見出し：件数と大きな題 */}
+      <View style={styles.header}>
+        <AppText variant="meta" color="textSecondary">
+          LIST — {pad(open.length + done.length)} ITEMS ・ {pad(done.length)} DONE
+        </AppText>
+        <AppText variant="display">{label}</AppText>
+      </View>
+
+      <SegmentedControl<Status>
+        value={status}
+        onChange={setStatus}
+        options={[
+          { value: 'open', label: `これから ${open.length}` },
+          { value: 'done', label: `済んだ ${done.length}` },
+        ]}
+      />
+
       <View style={styles.toolbar}>
         <View style={styles.flex}>
           <Dropdown<Filter>
@@ -112,17 +145,7 @@ export function WishBoard() {
             ]}
           />
         </View>
-        <Button title="追加" icon="add" compact onPress={openForm} />
       </View>
-
-      <SegmentedControl<Status>
-        value={status}
-        onChange={setStatus}
-        options={[
-          { value: 'open', label: `これから ${open.length}`, icon: 'sparkles-outline' },
-          { value: 'done', label: `完了済み ${done.length}`, icon: 'checkmark-done-outline' },
-        ]}
-      />
       <ErrorText message={error} />
 
       {shown.length === 0 ? (
@@ -136,7 +159,7 @@ export function WishBoard() {
         ) : (
           <EmptyState
             icon="checkmark-done-outline"
-            title="まだ完了したものはありません"
+            title="まだ済んだものはありません"
             message="叶えたやりたいことは、ここに思い出として残ります。"
           />
         )
@@ -147,6 +170,8 @@ export function WishBoard() {
               <FadeInView index={index}>
                 <WishCard
                   wish={wish}
+                  number={index + 1}
+                  creatorName={memberName(wish.created_by)}
                   coverUrl={wish.cover_path ? urls[wish.cover_path] : undefined}
                   onPress={() =>
                     router.push({ pathname: '/space/[spaceId]/wish/[wishId]', params: { spaceId, wishId: wish.id } })
@@ -157,13 +182,20 @@ export function WishBoard() {
           ))}
         </View>
       )}
-    </View>
+      {/* 追加ボタンに隠れないように */}
+      <View style={styles.fabSpace} />
+    </Screen>
   );
 }
 
+const FAB_SIZE = 56;
+
 const styles = StyleSheet.create({
-  wrap: { gap: Spacing.three, flexGrow: 1 },
+  header: { gap: Spacing.one, paddingTop: Spacing.two },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   flex: { flex: 1, flexDirection: 'row' },
-  cards: { gap: Spacing.three - 4 },
+  cards: { gap: Spacing.three - 2 },
+  fabSpace: { height: FAB_SIZE + Spacing.three },
+  fabWrap: { position: 'absolute', right: Spacing.three + 2, bottom: Spacing.three + 2 },
+  fab: { width: FAB_SIZE, height: FAB_SIZE, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

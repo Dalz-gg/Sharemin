@@ -10,7 +10,7 @@ import { DueEditor, type Due } from '@/components/lists/due-editor';
 import { WishCover } from '@/components/lists/wish-card';
 import { enterPop, exitFade, PopIn, PressableScale } from '@/components/motion';
 import { AppText, Button, Chip, ErrorText, Icon, IconButton, Loading, Screen, TextField } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { hardShadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
@@ -217,7 +217,7 @@ export default function WishFormScreen() {
             {photos.length} / {MAX_WISH_PHOTOS}枚・1 枚目が表紙になります
           </AppText>
         </View>
-        <View style={[styles.cover, { borderColor: theme.border }]}>
+        <View style={[styles.cover, { borderColor: theme.line }, hardShadow(theme.shadow)]}>
           {photos[0] && photoUri(photos[0]) ? (
             <Image
               source={{ uri: photoUri(photos[0]) }}
@@ -229,7 +229,7 @@ export default function WishFormScreen() {
             <WishCover wish={{ category, cover_path: null }} url={undefined} iconSize={44} />
           )}
           {photos.length > 0 && (
-            <View style={[styles.coverBadge, { backgroundColor: theme.surface }]}>
+            <View style={[styles.coverBadge, { backgroundColor: theme.surface, borderColor: theme.line }]}>
               <Icon name="star" size={12} color="primary" />
               <AppText variant="small" color="primary">
                 表紙
@@ -253,7 +253,7 @@ export default function WishFormScreen() {
                 style={[
                   styles.thumb,
                   {
-                    borderColor: index === 0 ? theme.primary : theme.border,
+                    borderColor: index === 0 ? theme.primary : theme.line,
                     backgroundColor: theme.surfaceMuted,
                   },
                 ]}>
@@ -268,7 +268,7 @@ export default function WishFormScreen() {
                   </PopIn>
                 )}
               </PressableScale>
-              <View style={[styles.thumbRemove, { backgroundColor: theme.surface }]}>
+              <View style={[styles.thumbRemove, { backgroundColor: theme.surface, borderColor: theme.line }]}>
                 <IconButton
                   name="close"
                   label={`${index + 1}枚目の写真を外す`}
@@ -285,7 +285,7 @@ export default function WishFormScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="写真を追加"
                 onPress={pickPhotos}
-                style={[styles.thumb, styles.addThumb, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+                style={[styles.thumb, styles.addThumb, { borderColor: theme.line, backgroundColor: theme.surface }]}>
                 <Icon name="images-outline" size={22} color="primary" />
                 <AppText variant="small" color="primary">
                   追加
@@ -411,7 +411,6 @@ const styles = StyleSheet.create({
   cover: {
     width: '100%',
     aspectRatio: 16 / 9,
-    borderRadius: Radius.large,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -423,15 +422,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: Spacing.two + 2,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
+    paddingVertical: 2,
+    borderWidth: 1,
   },
   labelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: Spacing.two },
-  thumbs: { gap: Spacing.two, paddingTop: Spacing.two, paddingRight: Spacing.two },
+  thumbs: { gap: Spacing.two + 2, paddingTop: Spacing.two, paddingRight: Spacing.two },
   thumbWrap: { width: 76, height: 76 },
-  thumb: { width: 76, height: 76, borderRadius: Radius.medium, borderWidth: 2, overflow: 'hidden' },
+  thumb: { width: 76, height: 76, borderWidth: 1.5, overflow: 'hidden' },
   thumbTag: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' },
-  thumbRemove: { position: 'absolute', top: -8, right: -8, borderRadius: Radius.pill },
+  thumbRemove: { position: 'absolute', top: -8, right: -8, borderWidth: 1 },
   addThumb: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
   center: { textAlign: 'center' },
 });

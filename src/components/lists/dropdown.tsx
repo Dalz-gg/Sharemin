@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { SCRIM } from '@/components/photo-grid';
 import { AppText, Icon, type IconName } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type DropdownOption<T extends string> = { value: T; label: string; icon?: IconName; count?: number };
@@ -36,7 +36,7 @@ export function Dropdown<T extends string>({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title}
         onPress={() => setOpen(true)}
-        style={[styles.trigger, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        style={[styles.trigger, { backgroundColor: theme.surface, borderColor: theme.line }]}>
         {current?.icon && <Icon name={current.icon} size={16} color="primary" />}
         <AppText variant="label" numberOfLines={1} style={styles.shrink}>
           {current?.label}
@@ -49,13 +49,12 @@ export function Dropdown<T extends string>({
           <Pressable
             style={[
               styles.sheet,
-              { backgroundColor: theme.surface, paddingBottom: Math.max(insets.bottom, Spacing.three) },
+              { backgroundColor: theme.surface, borderTopColor: theme.line, paddingBottom: Math.max(insets.bottom, Spacing.three) },
             ]}
             onPress={() => undefined}>
-            <View style={[styles.handle, { backgroundColor: theme.border }]} />
-            <AppText variant="heading" style={styles.sheetTitle}>
-              {title}
-            </AppText>
+            <View style={[styles.sheetTitle, { borderBottomColor: theme.line }]}>
+              <AppText variant="title">{title}</AppText>
+            </View>
             <ScrollView style={styles.options}>
               {options.map((option) => {
                 const selected = option.value === value;
@@ -69,19 +68,19 @@ export function Dropdown<T extends string>({
                       onChange(option.value);
                       setOpen(false);
                     }}
-                    style={[styles.option, { backgroundColor: selected ? theme.primarySoft : 'transparent' }]}>
+                    style={[styles.option, { backgroundColor: selected ? theme.marker : 'transparent' }]}>
                     {option.icon && (
-                      <Icon name={option.icon} size={18} color={selected ? 'primary' : 'textSecondary'} />
+                      <Icon name={option.icon} size={18} color={selected ? 'text' : 'textSecondary'} />
                     )}
-                    <AppText color={selected ? 'primary' : 'text'} style={styles.flex}>
+                    <AppText variant={selected ? 'label' : 'body'} style={styles.flex}>
                       {option.label}
                     </AppText>
                     {option.count !== undefined && (
-                      <AppText variant="small" color="textTertiary">
+                      <AppText variant="meta" color="textSecondary">
                         {option.count}
                       </AppText>
                     )}
-                    {selected && <Icon name="checkmark" size={18} color="primary" />}
+                    {selected && <Icon name="checkmark" size={18} color="text" />}
                   </PressableScale>
                 );
               })}
@@ -100,7 +99,6 @@ const styles = StyleSheet.create({
     gap: Spacing.one + 2,
     minHeight: 38,
     paddingHorizontal: Spacing.three - 4,
-    borderRadius: Radius.pill,
     borderWidth: 1,
     flexShrink: 1,
   },
@@ -112,13 +110,11 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     maxHeight: '75%',
-    borderTopLeftRadius: Radius.large + 4,
-    borderTopRightRadius: Radius.large + 4,
-    paddingTop: Spacing.two,
+    borderTopWidth: 1,
+    paddingTop: Spacing.three,
     paddingHorizontal: Spacing.three,
   },
-  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, marginBottom: Spacing.two },
-  sheetTitle: { paddingHorizontal: Spacing.two, paddingBottom: Spacing.two },
+  sheetTitle: { borderBottomWidth: 2, paddingHorizontal: Spacing.one, paddingBottom: Spacing.one, marginBottom: Spacing.two },
   options: { flexGrow: 0 },
   option: {
     flexDirection: 'row',
@@ -126,6 +122,5 @@ const styles = StyleSheet.create({
     gap: Spacing.three - 4,
     minHeight: 48,
     paddingHorizontal: Spacing.three - 4,
-    borderRadius: Radius.medium,
   },
 });

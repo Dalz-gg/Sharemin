@@ -1,6 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 
-import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { mapEmbedUrl } from '@/lib/wishes';
 
@@ -8,7 +7,7 @@ import { mapEmbedUrl } from '@/lib/wishes';
 export function MapEmbed({ query, height = 200 }: { query: string; height?: number }) {
   const theme = useTheme();
   return (
-    <View style={[styles.frame, { height, borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
+    <View style={[styles.frame, { height, borderColor: theme.line, backgroundColor: theme.surfaceMuted }]}>
       <iframe
         title={`${query} の地図`}
         src={mapEmbedUrl(query)}
@@ -21,5 +20,5 @@ export function MapEmbed({ query, height = 200 }: { query: string; height?: numb
 }
 
 const styles = StyleSheet.create({
-  frame: { borderRadius: Radius.medium, borderWidth: 1, overflow: 'hidden' },
+  frame: { borderWidth: 1, overflow: 'hidden' },
 });

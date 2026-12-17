@@ -1,7 +1,6 @@
 import { Linking, StyleSheet, View } from 'react-native';
 import { WebView, type WebViewNavigation } from 'react-native-webview';
 
-import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { mapEmbedUrl } from '@/lib/wishes';
 
@@ -40,7 +39,7 @@ function allowInFrame(request: ShouldStartLoadRequest): boolean {
 export function MapEmbed({ query, height = 220 }: { query: string; height?: number }) {
   const theme = useTheme();
   return (
-    <View style={[styles.frame, { height, borderColor: theme.border, backgroundColor: theme.surfaceMuted }]}>
+    <View style={[styles.frame, { height, borderColor: theme.line, backgroundColor: theme.surfaceMuted }]}>
       <WebView
         source={{ html: mapHtml(query), baseUrl: BASE_URL }}
         style={styles.web}
@@ -57,6 +56,6 @@ export function MapEmbed({ query, height = 220 }: { query: string; height?: numb
 }
 
 const styles = StyleSheet.create({
-  frame: { borderRadius: Radius.medium, borderWidth: 1, overflow: 'hidden' },
+  frame: { borderWidth: 1, overflow: 'hidden' },
   web: { flex: 1, backgroundColor: 'transparent' },
 });

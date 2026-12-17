@@ -2,14 +2,14 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 
 import { PopIn, PressableScale } from '@/components/motion';
-
-import { AppText, Icon, type IconName } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { AppText, Icon, Stamp } from '@/components/ui';
+import { hardShadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDateTime, formatDue, isOverdue } from '@/lib/lists';
+import { formatDue, formatPrice, isOverdue } from '@/lib/lists';
 import { categoryLabel, WishCategories, type Wish } from '@/lib/wishes';
 
-export const WISH_CARD_HEIGHT = 116;
+/** 表紙の幅（一覧のカードの左） */
+const PHOTO_WIDTH = 92;
 
 /** やりたいことの表紙（画像がなければ、種類のアイコン） */
 export function WishCover({
@@ -23,8 +23,8 @@ export function WishCover({
 }) {
   const theme = useTheme();
   return (
-    <View style={[StyleSheet.absoluteFill, styles.coverFallback, { backgroundColor: theme.primarySoft }]}>
-      <Icon name={WishCategories[wish.category].icon} size={iconSize} color="primary" />
+    <View style={[StyleSheet.absoluteFill, styles.coverFallback, { backgroundColor: theme.surfaceMuted }]}>
+      <Icon name={WishCategories[wish.category].icon} size={iconSize} color="textTertiary" />
       {wish.cover_path && url && (
         <Image
           source={{ uri: url, cacheKey: wish.cover_path }}
@@ -38,111 +38,126 @@ export function WishCover({
   );
 }
 
-/** 一覧に並べる、横長のカード */
-export function WishCard({ wish, coverUrl, onPress }: { wish: Wish; coverUrl?: string; onPress: () => void }) {
-  const theme = useTheme();
-  const category = WishCategories[wish.category];
-  const overdue = !wish.done && isOverdue(wish.due_date, wish.due_time);
+/** '2026-12-16T…' → '12/16' */
+function shortDate(iso: string) {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
 
-  const meta: { icon: IconName; label: string; warn?: boolean; fixed?: boolean }[] = [];
-  if (wish.done && wish.done_at) meta.push({ icon: 'checkmark-circle-outline', label: `${formatDateTime(wish.done_at)} 完了`, fixed: true });
-  else if (wish.someday) meta.push({ icon: 'infinite-outline', label: 'いつか', fixed: true });
-  else if (wish.due_date) meta.push({ icon: 'calendar-outline', label: formatDue(wish.due_date, wish.due_time), warn: overdue, fixed: true });
-  if (wish.place_name) meta.push({ icon: 'location-outline', label: wish.place_name });
-  if (wish.remind_before !== null && !wish.done) meta.push({ icon: 'notifications-outline', label: '' });
+/**
+ * 一覧に並べる札（紙の札：墨の枠とずらした影）
+ * 上に「No.01 ・ 行きたい ・ 京都」、タイトル、メモ、下に追加した人と期限。
+ * 済んだものは薄くして、取り消し線と「済」のハンコ。
+ */
+export function WishCard({
+  wish,
+  number,
+  coverUrl,
+  creatorName,
+  onPress,
+}: {
+  wish: Wish;
+  /** 一覧での番号（1 から） */
+  number: number;
+  coverUrl?: string;
+  creatorName: string;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  const overdue = !wish.done && isOverdue(wish.due_date, wish.due_time);
+  const hasPhoto = Boolean(wish.cover_path && !wish.done);
+  const meta = [`No.${String(number).padStart(2, '0')}`, categoryLabel(wish), wish.place_name].filter(Boolean).join(' ・ ');
+
+  const due = wish.someday ? 'いつか' : wish.due_date ? `${formatDue(wish.due_date, wish.due_time)} 予定` : '';
 
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`${categoryLabel(wish)}：${wish.title}`}
+      accessibilityLabel={`${categoryLabel(wish)}：${wish.title}${wish.done ? '（済）' : ''}`}
       onPress={onPress}
       scaleTo={0.98}
+      dimTo={0.92}
       style={[
         styles.card,
-        {
-          backgroundColor: theme.surface,
-          borderColor: theme.border,
-          opacity: wish.done ? 0.85 : 1,
-        },
+        wish.done
+          ? { backgroundColor: theme.surfaceMuted, borderColor: theme.textTertiary }
+          : [{ backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)],
       ]}>
-      <View style={styles.cover}>
-        <WishCover wish={wish} url={coverUrl} />
-        {wish.done && (
-          <PopIn style={[styles.doneBadge, { backgroundColor: theme.primary }]}>
-            <Icon name="checkmark" size={14} color="onPrimary" />
-          </PopIn>
+      {hasPhoto && (
+        <View style={[styles.photo, { borderRightColor: theme.line }]}>
+          <WishCover wish={wish} url={coverUrl} iconSize={26} />
+        </View>
+      )}
+
+      <View style={[styles.body, wish.done && styles.bodyDone]}>
+        <AppText variant="meta" color={wish.done ? 'textSecondary' : 'primary'} numberOfLines={1}>
+          {meta}
+        </AppText>
+        <AppText
+          variant="heading"
+          color={wish.done ? 'textSecondary' : 'text'}
+          style={wish.done && styles.strike}
+          numberOfLines={2}>
+          {wish.title}
+        </AppText>
+
+        {wish.done ? (
+          wish.done_at && (
+            <AppText variant="small" color="textSecondary">
+              {shortDate(wish.done_at)} に済
+            </AppText>
+          )
+        ) : (
+          <>
+            {wish.note !== '' && (
+              <AppText variant="small" color="textSecondary" numberOfLines={2}>
+                {wish.note}
+              </AppText>
+            )}
+            <View style={styles.tags}>
+              {creatorName !== '' && (
+                <View style={[styles.tag, { borderColor: theme.line }]}>
+                  <AppText variant="small">{creatorName}</AppText>
+                </View>
+              )}
+              {due !== '' && (
+                <View style={[styles.tag, styles.tagFill, { backgroundColor: overdue ? theme.dangerSoft : theme.marker }]}>
+                  <AppText variant="small" color={overdue ? 'danger' : 'text'}>
+                    {due}
+                  </AppText>
+                </View>
+              )}
+              {wish.price !== null && (
+                <AppText variant="meta" color="textSecondary">
+                  {formatPrice(wish.price)}
+                </AppText>
+              )}
+              {wish.remind_before !== null && wish.due_date && (
+                <Icon name="notifications-outline" size={13} color="textSecondary" />
+              )}
+            </View>
+          </>
         )}
       </View>
 
-      <View style={styles.body}>
-        <View style={styles.category}>
-          <Icon name={category.icon} size={13} color="primary" />
-          <AppText variant="small" color="primary" numberOfLines={1} style={styles.categoryText}>
-            {categoryLabel(wish)}
-          </AppText>
-        </View>
-        <AppText
-          variant="heading"
-          numberOfLines={2}
-          color={wish.done ? 'textSecondary' : 'text'}
-          style={styles.title}>
-          {wish.title}
-        </AppText>
-        {meta.length > 0 && (
-          <View style={styles.meta}>
-            {meta.map((m) => (
-              <View key={m.icon} style={[styles.metaItem, (m.label === '' || m.fixed) && styles.metaFixed]}>
-                <Icon name={m.icon} size={12} color={m.warn ? 'danger' : 'textTertiary'} />
-                {m.label !== '' && (
-                  <AppText variant="small" color={m.warn ? 'danger' : 'textSecondary'} numberOfLines={1} style={styles.shrink}>
-                    {m.label}
-                  </AppText>
-                )}
-              </View>
-            ))}
-          </View>
-        )}
-      </View>
-      <View style={styles.chevron}>
-        <Icon name="chevron-forward" size={16} color="textTertiary" />
-      </View>
+      {wish.done && (
+        <PopIn style={styles.stamp}>
+          <Stamp label="済" size={42} tilt={-6} />
+        </PopIn>
+      )}
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    height: WISH_CARD_HEIGHT,
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: Radius.large,
-    overflow: 'hidden',
-  },
-  cover: { width: WISH_CARD_HEIGHT, height: '100%' },
+  card: { flexDirection: 'row', borderWidth: 1, minHeight: 72 },
+  photo: { width: PHOTO_WIDTH, minHeight: 104, borderRightWidth: 1, overflow: 'hidden' },
   coverFallback: { alignItems: 'center', justifyContent: 'center' },
-  doneBadge: {
-    position: 'absolute',
-    top: Spacing.two,
-    left: Spacing.two,
-    width: 24,
-    height: 24,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  body: {
-    flex: 1,
-    paddingVertical: Spacing.two + 2,
-    paddingLeft: Spacing.three - 2,
-    gap: 2,
-    justifyContent: 'center',
-  },
-  category: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  categoryText: { flexShrink: 1 },
-  title: { lineHeight: 22 },
-  meta: { flexDirection: 'row', flexWrap: 'nowrap', gap: Spacing.three - 4, marginTop: 2, overflow: 'hidden' },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1, minWidth: 0 },
-  metaFixed: { flexShrink: 0 },
-  shrink: { flexShrink: 1 },
-  chevron: { justifyContent: 'center', paddingHorizontal: Spacing.two },
+  body: { flex: 1, paddingVertical: Spacing.three - 4, paddingHorizontal: Spacing.three - 2, gap: Spacing.one },
+  bodyDone: { paddingRight: 72 },
+  strike: { textDecorationLine: 'line-through' },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.one + 2, marginTop: Spacing.one },
+  tag: { borderWidth: 1, paddingHorizontal: Spacing.one + 2, paddingVertical: 1 },
+  tagFill: { borderWidth: 0, paddingVertical: 2 },
+  stamp: { position: 'absolute', right: Spacing.three - 2, top: 0, bottom: 0, justifyContent: 'center' },
 });
