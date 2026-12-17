@@ -8,7 +8,7 @@
  * ・PopIn          … 小さい状態からぽんっと出てくる（アイコンやバッジ向け）
  */
 import { type PropsWithChildren, type ReactNode } from 'react';
-import { Pressable, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   FadeIn,
   FadeInDown,
@@ -78,11 +78,14 @@ export function PressableScale({
   ...rest
 }: PressableScaleProps) {
   const pressed = useSharedValue(0);
+  // style に opacity（押せないときに薄くする など）があれば、それを元にする。
+  // 動きの opacity が上書きしてしまわないように
+  const baseOpacity = StyleSheet.flatten(style)?.opacity ?? 1;
   const animated = useAnimatedStyle(() => {
     const p = pressed.get();
     return {
       transform: [{ scale: 1 - (1 - scaleTo) * p }],
-      opacity: 1 - (1 - dimTo) * p,
+      opacity: baseOpacity * (1 - (1 - dimTo) * p),
     };
   });
 
