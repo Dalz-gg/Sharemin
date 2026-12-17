@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { MemberAvatar } from '@/components/member-avatar';
+import { FadeInView, PressableScale } from '@/components/motion';
 import { AppText, EmptyState, ErrorText, Icon, Screen } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -57,27 +58,33 @@ export default function NewTalkScreen() {
         {others.map((member, index) => {
           const name = member.profile?.display_name || '名前なし';
           return (
-            <Pressable
+            <FadeInView
               key={member.user_id}
-              accessibilityRole="button"
-              accessibilityLabel={`${name}とトーク`}
-              onPress={() => start(member.user_id)}
-              disabled={busyId !== null}
-              style={({ pressed }) => [
-                styles.row,
-                index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
-                pressed && { backgroundColor: theme.surfaceMuted },
-              ]}>
-              <MemberAvatar userId={member.user_id} name={name} size={40} />
-              <AppText variant="heading" numberOfLines={1} style={styles.flex}>
-                {name}
-              </AppText>
-              {busyId === member.user_id ? (
-                <ActivityIndicator color={theme.primary} />
-              ) : (
-                <Icon name="chatbubble-outline" size={18} color="primary" />
-              )}
-            </Pressable>
+              index={index}
+              style={
+                index > 0 && {
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: theme.border,
+                }
+              }>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={`${name}とトーク`}
+                onPress={() => start(member.user_id)}
+                disabled={busyId !== null}
+                scaleTo={0.98}
+                style={styles.row}>
+                <MemberAvatar userId={member.user_id} name={name} size={40} />
+                <AppText variant="heading" numberOfLines={1} style={styles.flex}>
+                  {name}
+                </AppText>
+                {busyId === member.user_id ? (
+                  <ActivityIndicator color={theme.primary} />
+                ) : (
+                  <Icon name="chatbubble-outline" size={18} color="primary" />
+                )}
+              </PressableScale>
+            </FadeInView>
           );
         })}
       </View>

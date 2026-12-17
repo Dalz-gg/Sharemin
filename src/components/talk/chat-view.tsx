@@ -13,9 +13,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MemberAvatar } from '@/components/member-avatar';
+import { Durations, enterFade, enterUp, exitFade, PopIn, PressableScale } from '@/components/motion';
 import { MessageActions } from '@/components/talk/message-actions';
 import { PhotoViewer } from '@/components/talk/photo-viewer';
 import { AppText, EmptyState, ErrorText, Icon, Loading, SpaceBadge, type IconName } from '@/components/ui';
@@ -92,10 +94,18 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState<ComposeMode>({ kind: 'normal' });
   const [sending, setSending] = useState(false);
-  const [photoProgress, setPhotoProgress] = useState<{ done: number; total: number } | null>(null);
+  const [photoProgress, setPhotoProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const [menuMessage, setMenuMessage] = useState<Message | null>(null);
   const [viewer, setViewer] = useState<{ url: string; path: string } | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  // 開いているあいだに届いた・送った・取り消したメッセージ（これだけ動きを付ける。開いたときの分は動かさない）
+  const [liveIds, setLiveIds] = useState<ReadonlySet<string>>(() => new Set());
+  const markLive = useCallback((id: string) => {
+    setLiveIds((current) => (current.has(id) ? current : new Set(current).add(id)));
+  }, []);
   const markTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<FlatList<Row>>(null);
@@ -149,9 +159,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
       setConversation(loadedConversation);
       setMessages((current) => {
         // すでに読み込んである昔の分は残す
-        const older = current.filter(
-          (m) => loadedMessages.length > 0 && m.created_at < loadedMessages[0].created_at,
-        );
+        const older = current.filter((m) => loadedMessages.length > 0 && m.created_at < loadedMessages[0].created_at);
         return [...older, ...loadedMessages];
       });
       setHasMore((current) => current || loadedMessages.length === MESSAGE_PAGE_SIZE);
@@ -180,6 +188,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
     () =>
       subscribeToConversation(conversationId, {
         onMessage: (message) => {
+          markLive(message.id);
           setMessages((current) => upsertMessage(current, message));
           if (message.deleted_at) {
             setReactions((current) => current.filter((r) => r.message_id !== message.id));
@@ -190,7 +199,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
         onReaction: (messageId, reactorId, reaction) =>
           setReactions((current) => applyReaction(current, messageId, reactorId, reaction)),
       }),
-    [conversationId, userId, markRead, loadReadStates],
+    [conversationId, userId, markRead, loadReadStates, markLive],
   );
 
   const messagesById = useMemo(() => {
@@ -259,6 +268,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
       } else {
         const replyToId = mode.kind === 'reply' ? mode.message.id : null;
         const sent = await sendMessage(conversationId, body, userId, replyToId);
+        markLive(sent.id);
         setMessages((current) => upsertMessage(current, sent));
       }
       resetComposer();
@@ -279,7 +289,10 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
         notify('カメラを使えません', '設定アプリで、このアプリのカメラの使用を許可してください。');
         return;
       }
-      result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 });
+      result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        quality: 1,
+      });
     } else {
       result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
@@ -309,6 +322,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
     for (const [index, asset] of assets.entries()) {
       try {
         const sent = await sendPhoto(spaceId, conversationId, asset.uri, userId, replyToId);
+        markLive(sent.id);
         replyToId = null;
         setMessages((current) => upsertMessage(current, sent));
       } catch (e) {
@@ -332,6 +346,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
     if (!ok) return;
     try {
       await deleteMessage(message);
+      markLive(message.id);
       setMessages((current) =>
         upsertMessage(current, {
           ...message,
@@ -367,7 +382,11 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
     const position = messages.findIndex((m) => m.id === messageId);
     if (position < 0) return;
     const index = messages.length - 1 - position;
-    listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+    listRef.current?.scrollToIndex({
+      index,
+      viewPosition: 0.5,
+      animated: true,
+    });
     setHighlightId(messageId);
     if (highlightTimer.current) clearTimeout(highlightTimer.current);
     highlightTimer.current = setTimeout(() => setHighlightId(null), 1600);
@@ -384,8 +403,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
     messages.forEach((message, index) => {
       const prev = messages[index - 1];
       const showDay = !prev || isDifferentDay(prev.created_at, message.created_at);
-      const showSender =
-        isGroup && message.sender_id !== userId && (showDay || prev.sender_id !== message.sender_id);
+      const showSender = isGroup && message.sender_id !== userId && (showDay || prev.sender_id !== message.sender_id);
       result.push({ message, showDay, showSender });
     });
     return result.reverse();
@@ -470,9 +488,17 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
         onEndReachedThreshold={0.3}
         onScrollToIndexFailed={(info) => {
           // まだ描いていない行のときは、だいたいの位置まで動いてからもう一度ねらう
-          listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
+          listRef.current?.scrollToOffset({
+            offset: info.averageItemLength * info.index,
+            animated: true,
+          });
           setTimeout(
-            () => listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: true }),
+            () =>
+              listRef.current?.scrollToIndex({
+                index: info.index,
+                viewPosition: 0.5,
+                animated: true,
+              }),
             300,
           );
         }}
@@ -500,6 +526,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
             reactions={reactionsByMessage[item.message.id] ?? []}
             photoUrl={item.message.image_path ? photoUrls[item.message.image_path] : undefined}
             highlighted={highlightId === item.message.id}
+            live={liveIds.has(item.message.id)}
             onOpenMenu={() => setMenuMessage(item.message)}
             onOpenPhoto={(url, path) => setViewer({ url, path })}
             onJump={jumpTo}
@@ -579,14 +606,18 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
                   { color: theme.text, backgroundColor: theme.surfaceMuted },
                 ]}
               />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={mode.kind === 'edit' ? '編集を保存' : '送信'}
-                onPress={send}
-                disabled={!canSend}
-                style={[styles.sendButton, { backgroundColor: theme.primary, opacity: canSend ? 1 : 0.4 }]}>
-                <Icon name={mode.kind === 'edit' ? 'checkmark' : 'arrow-up'} size={20} color="onPrimary" />
-              </Pressable>
+              {/* 押せないときは薄くする（押したときの動きと重ならないよう、外側で薄くする） */}
+              <View style={!canSend && styles.sendDisabled}>
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel={mode.kind === 'edit' ? '編集を保存' : '送信'}
+                  onPress={send}
+                  disabled={!canSend}
+                  scaleTo={0.9}
+                  style={[styles.sendButton, { backgroundColor: theme.primary }]}>
+                  <Icon name={mode.kind === 'edit' ? 'checkmark' : 'arrow-up'} size={20} color="onPrimary" />
+                </PressableScale>
+              </View>
             </View>
           </View>
         ) : (
@@ -648,7 +679,10 @@ function ComposeBanner({
 }) {
   const theme = useTheme();
   return (
-    <View style={[styles.banner, { backgroundColor: theme.surfaceMuted, borderLeftColor: theme.primary }]}>
+    <Animated.View
+      entering={enterFade()}
+      exiting={exitFade}
+      style={[styles.banner, { backgroundColor: theme.surfaceMuted, borderLeftColor: theme.primary }]}>
       <Icon name={icon} size={16} color="primary" />
       <View style={styles.flex}>
         <AppText variant="label" color="primary" numberOfLines={1}>
@@ -661,7 +695,7 @@ function ComposeBanner({
       <Pressable accessibilityRole="button" accessibilityLabel="やめる" onPress={onClose} hitSlop={10}>
         <Icon name="close" size={18} color="textSecondary" />
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -677,15 +711,19 @@ function ComposerIcon({
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={6}
-      style={({ pressed }) => [styles.composerIcon, (pressed || disabled) && { opacity: 0.5 }]}>
-      <Icon name={icon} size={24} color="primary" />
-    </Pressable>
+    // 押せないときは薄くする（押したときの動きと重ならないよう、外側で薄くする）
+    <View style={disabled && styles.composerIconDisabled}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        disabled={disabled}
+        hitSlop={6}
+        scaleTo={0.88}
+        style={styles.composerIcon}>
+        <Icon name={icon} size={24} color="primary" />
+      </PressableScale>
+    </View>
   );
 }
 
@@ -699,6 +737,7 @@ function MessageRow({
   reactions,
   photoUrl,
   highlighted,
+  live,
   canReact,
   onOpenMenu,
   onOpenPhoto,
@@ -713,6 +752,8 @@ function MessageRow({
   reactions: MessageReaction[];
   photoUrl: string | undefined;
   highlighted: boolean;
+  /** 開いているあいだに届いた・送った・取り消したメッセージか（動きを付ける） */
+  live: boolean;
   canReact: boolean;
   onOpenMenu: () => void;
   onOpenPhoto: (url: string, path: string) => void;
@@ -820,10 +861,21 @@ function MessageRow({
           onPress={() => photoUrl && onOpenPhoto(photoUrl, message.image_path!)}
           accessibilityRole="imagebutton"
           accessibilityLabel={`${mine ? '自分' : name}が送った写真`}
-          style={[styles.photo, { width, height, backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
+          style={[
+            styles.photo,
+            {
+              width,
+              height,
+              backgroundColor: theme.surfaceMuted,
+              borderColor: theme.border,
+            },
+          ]}>
           {photoUrl ? (
             <Image
-              source={{ uri: photoUrl, cacheKey: message.image_path ?? undefined }}
+              source={{
+                uri: photoUrl,
+                cacheKey: message.image_path ?? undefined,
+              }}
               style={StyleSheet.absoluteFill}
               contentFit="cover"
               transition={150}
@@ -838,7 +890,13 @@ function MessageRow({
               styles.bubble,
               mine
                 ? [styles.bubbleMine, { backgroundColor: theme.primary }]
-                : [styles.bubbleOther, { backgroundColor: theme.surface, borderColor: theme.border }],
+                : [
+                    styles.bubbleOther,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                    },
+                  ],
             ]}>
             <AppText color={mine ? 'onPrimary' : 'text'}>{message.body}</AppText>
           </View>
@@ -861,15 +919,31 @@ function MessageRow({
     );
   }
 
+  // 送信を取り消したときは、吹き出しがふわっと消えて「取り消しました」に入れ替わる
+  content = (
+    <Animated.View
+      key={deleted ? 'deleted' : 'message'}
+      entering={deleted && live ? enterFade(Durations.fast) : undefined}
+      exiting={deleted ? undefined : exitFade}
+      style={hasPhoto ? styles.contentPhoto : styles.contentWrap}>
+      {content}
+    </Animated.View>
+  );
+
   const reactionBar = !deleted && reactions.length > 0 && (
     <ReactionBar reactions={reactions} mine={mine} canReact={canReact} onReact={onReact} />
   );
 
   return (
-    <View
+    <Animated.View
+      // 新しく届いた・送ったメッセージは、下からふわっと出る
+      entering={live && !deleted ? enterUp() : undefined}
       style={[
         styles.rowWrap,
-        highlighted && { backgroundColor: theme.primarySoft, borderRadius: Radius.medium },
+        highlighted && {
+          backgroundColor: theme.primarySoft,
+          borderRadius: Radius.medium,
+        },
       ]}>
       {showDay && (
         <View style={styles.dayWrap}>
@@ -909,7 +983,7 @@ function MessageRow({
           </View>
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -944,27 +1018,28 @@ function ReactionBar({
         const selected = myReaction === g.kind;
         const who = g.users.map((id) => (id === userId ? '自分' : memberName(id))).join('、');
         return (
-          <Pressable
-            key={g.kind}
-            accessibilityRole="button"
-            accessibilityLabel={`${info.label}：${who}`}
-            accessibilityState={{ selected }}
-            disabled={!canReact}
-            onPress={() => onReact(selected ? null : g.kind)}
-            style={[
-              styles.reactionPill,
-              {
-                backgroundColor: selected ? theme.primarySoft : theme.surface,
-                borderColor: selected ? theme.primary : theme.border,
-              },
-            ]}>
-            <Icon name={info.icon} size={14} color={selected ? 'primary' : 'textSecondary'} />
-            {g.users.length > 1 && (
-              <AppText variant="small" color={selected ? 'primary' : 'textSecondary'} style={styles.metaText}>
-                {g.users.length}
-              </AppText>
-            )}
-          </Pressable>
+          <PopIn key={g.kind}>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={`${info.label}：${who}`}
+              accessibilityState={{ selected }}
+              disabled={!canReact}
+              onPress={() => onReact(selected ? null : g.kind)}
+              style={[
+                styles.reactionPill,
+                {
+                  backgroundColor: selected ? theme.primarySoft : theme.surface,
+                  borderColor: selected ? theme.primary : theme.border,
+                },
+              ]}>
+              <Icon name={info.icon} size={14} color={selected ? 'primary' : 'textSecondary'} />
+              {g.users.length > 1 && (
+                <AppText variant="small" color={selected ? 'primary' : 'textSecondary'} style={styles.metaText}>
+                  {g.users.length}
+                </AppText>
+              )}
+            </PressableScale>
+          </PopIn>
         );
       })}
     </View>
@@ -976,7 +1051,12 @@ const styles = StyleSheet.create({
   flexShrink: { flexShrink: 1 },
   center: { textAlign: 'center' },
   alignEnd: { alignItems: 'flex-end' },
-  headerTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, maxWidth: 260 },
+  headerTitle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    maxWidth: 260,
+  },
   listContent: {
     flexGrow: 1,
     width: '100%',
@@ -986,17 +1066,30 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
   },
   older: { paddingVertical: Spacing.three },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two, padding: Spacing.four },
+  empty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+    padding: Spacing.four,
+  },
   rowWrap: { paddingVertical: 3, paddingHorizontal: 2 },
   dayWrap: { alignItems: 'center', paddingVertical: Spacing.two },
-  day: { paddingHorizontal: Spacing.three, paddingVertical: 2, borderRadius: Radius.pill },
+  day: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: 2,
+    borderRadius: Radius.pill,
+  },
   line: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.one + 2 },
   lineMine: { justifyContent: 'flex-end' },
   avatarSlot: { width: 32, alignSelf: 'flex-start' },
   otherColumn: { flex: 1, gap: 2 },
   sender: { marginLeft: Spacing.one },
+  // 吹き出しの幅の上限は、外側の contentWrap で決める
+  contentWrap: { maxWidth: '80%', flexShrink: 1 },
+  contentPhoto: { flexShrink: 0 },
   bubble: {
-    maxWidth: '80%',
+    maxWidth: '100%',
     flexShrink: 1,
     paddingHorizontal: Spacing.three - 2,
     paddingVertical: Spacing.two,
@@ -1028,8 +1121,18 @@ const styles = StyleSheet.create({
   meta: { alignItems: 'flex-start', paddingBottom: 2 },
   metaMine: { alignItems: 'flex-end' },
   metaText: { fontSize: 10, lineHeight: 14 },
-  reactionBar: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 2, marginLeft: Spacing.one },
-  reactionBarMine: { justifyContent: 'flex-end', marginLeft: 0, marginRight: Spacing.one },
+  reactionBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 4,
+    marginTop: 2,
+    marginLeft: Spacing.one,
+  },
+  reactionBarMine: {
+    justifyContent: 'flex-end',
+    marginLeft: 0,
+    marginRight: Spacing.one,
+  },
   reactionPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1039,8 +1142,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
   },
-  composer: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: Spacing.two, paddingHorizontal: Spacing.three },
-  composerColumn: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', gap: Spacing.two },
+  composer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.two,
+    paddingHorizontal: Spacing.three,
+  },
+  composerColumn: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    gap: Spacing.two,
+  },
   composerInner: {
     width: '100%',
     maxWidth: MaxContentWidth,
@@ -1050,6 +1162,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   composerIcon: { height: 44, justifyContent: 'center' },
+  composerIconDisabled: { opacity: 0.5 },
+  sendDisabled: { opacity: 0.4 },
   composerInput: {
     flex: 1,
     outlineStyle: 'solid',

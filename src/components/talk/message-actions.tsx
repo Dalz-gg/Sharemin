@@ -1,6 +1,8 @@
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { enterUp, PressableScale } from '@/components/motion';
 import { AppText, Icon, type IconName } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -45,7 +47,9 @@ export function MessageActions({
         onPress={onClose}
         style={[styles.backdrop, { backgroundColor: `${theme.text}55` }]}
       />
-      <View
+      <Animated.View
+        // 下からふわっと出す
+        entering={enterUp()}
         style={[
           styles.sheet,
           {
@@ -68,13 +72,14 @@ export function MessageActions({
                 {Reactions.map((r) => {
                   const selected = myReaction === r.kind;
                   return (
-                    <Pressable
+                    <PressableScale
                       key={r.kind}
                       accessibilityRole="button"
                       accessibilityLabel={selected ? `${r.label}を外す` : r.label}
                       accessibilityState={{ selected }}
                       onPress={() => onReact(selected ? null : r.kind)}
-                      style={({ pressed }) => [styles.reaction, pressed && { opacity: 0.6 }]}>
+                      scaleTo={0.88}
+                      style={styles.reaction}>
                       <View
                         style={[
                           styles.reactionCircle,
@@ -85,10 +90,13 @@ export function MessageActions({
                         ]}>
                         <Icon name={r.icon} size={24} color={selected ? 'primary' : 'text'} />
                       </View>
-                      <AppText variant="small" color={selected ? 'primary' : 'textSecondary'} style={styles.reactionLabel}>
+                      <AppText
+                        variant="small"
+                        color={selected ? 'primary' : 'textSecondary'}
+                        style={styles.reactionLabel}>
                         {r.label}
                       </AppText>
-                    </Pressable>
+                    </PressableScale>
                   );
                 })}
               </View>
@@ -112,7 +120,7 @@ export function MessageActions({
             <ActionRow icon="close-outline" label="閉じる" onPress={onClose} plain />
           </View>
         )}
-      </View>
+      </Animated.View>
     </Modal>
   );
 }
@@ -140,7 +148,11 @@ function ActionRow({
       style={({ pressed }) => [
         styles.action,
         plain && styles.plain,
-        !first && !plain && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+        !first &&
+          !plain && {
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: theme.border,
+          },
         pressed && { backgroundColor: theme.surfaceMuted },
       ]}>
       <Icon name={icon} size={20} color={danger ? 'danger' : plain ? 'textSecondary' : 'text'} />
@@ -165,7 +177,12 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.three,
     paddingHorizontal: Spacing.three,
   },
-  inner: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', gap: Spacing.three },
+  inner: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    gap: Spacing.three,
+  },
   preview: {
     flexDirection: 'row',
     alignItems: 'center',

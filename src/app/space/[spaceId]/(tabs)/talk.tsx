@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { MemberAvatar } from '@/components/member-avatar';
+import { FadeInView, PressableScale } from '@/components/motion';
 import { ChatView } from '@/components/talk/chat-view';
 import {
   AppText,
@@ -45,9 +46,11 @@ function PairTalk() {
   const { spaceId, members, reloadMembers } = useSpace();
   const partnerId = members.find((m) => m.user_id !== userId)?.user_id ?? null;
   // 用意できたトーク（または失敗の理由）。相手が変わったら作り直す
-  const [result, setResult] = useState<{ partnerId: string; id: string | null; error: string | null } | null>(
-    null,
-  );
+  const [result, setResult] = useState<{
+    partnerId: string;
+    id: string | null;
+    error: string | null;
+  } | null>(null);
 
   // 相手がまだいないときは、開くたびにメンバーを読み直す（招待した相手が入ったらすぐ始められるように）
   useFocusEffect(
@@ -83,7 +86,12 @@ function PairTalk() {
             <Button
               title="招待する"
               icon="person-add-outline"
-              onPress={() => router.push({ pathname: '/space/[spaceId]/settings', params: { spaceId } })}
+              onPress={() =>
+                router.push({
+                  pathname: '/space/[spaceId]/settings',
+                  params: { spaceId },
+                })
+              }
             />
           }
         />
@@ -136,25 +144,38 @@ function GroupTalkList() {
     <Screen>
       <ErrorText message={error} />
 
-      {group && <GroupRow summary={group} />}
+      {group && (
+        <FadeInView index={0}>
+          <GroupRow summary={group} />
+        </FadeInView>
+      )}
 
-      <SectionTitle
-        icon="chatbubble-ellipses-outline"
-        title="メンバーとのトーク"
-        right={
-          <Button
-            title="新しいトーク"
-            icon="create-outline"
-            variant="secondary"
-            compact
-            onPress={() => router.push({ pathname: '/space/[spaceId]/talk-new', params: { spaceId } })}
-          />
-        }
-      />
+      <FadeInView index={1}>
+        <SectionTitle
+          icon="chatbubble-ellipses-outline"
+          title="メンバーとのトーク"
+          right={
+            <Button
+              title="新しいトーク"
+              icon="create-outline"
+              variant="secondary"
+              compact
+              onPress={() =>
+                router.push({
+                  pathname: '/space/[spaceId]/talk-new',
+                  params: { spaceId },
+                })
+              }
+            />
+          }
+        />
+      </FadeInView>
       {dms.length === 0 ? (
-        <AppText color="textSecondary">
-          まだ 1 対 1 のトークはありません。「新しいトーク」からメンバーを選んで話しかけてみましょう。
-        </AppText>
+        <FadeInView index={2}>
+          <AppText color="textSecondary">
+            まだ 1 対 1 のトークはありません。「新しいトーク」からメンバーを選んで話しかけてみましょう。
+          </AppText>
+        </FadeInView>
       ) : (
         <DmGroup dms={dms} />
       )}
@@ -163,7 +184,10 @@ function GroupTalkList() {
 }
 
 function openChat(spaceId: string, conversationId: string) {
-  router.push({ pathname: '/space/[spaceId]/chat/[conversationId]', params: { spaceId, conversationId } });
+  router.push({
+    pathname: '/space/[spaceId]/chat/[conversationId]',
+    params: { spaceId, conversationId },
+  });
 }
 
 /** 最後のメッセージの 1 行 */
@@ -172,8 +196,7 @@ function usePreview() {
   const { memberName } = useSpace();
   return (summary: ConversationSummary, withName: boolean) => {
     if (!summary.last_message_id) return 'まだメッセージはありません';
-    const who =
-      summary.last_sender_id === userId ? 'あなた' : withName ? memberName(summary.last_sender_id) : '';
+    const who = summary.last_sender_id === userId ? 'あなた' : withName ? memberName(summary.last_sender_id) : '';
     const text = summary.last_deleted
       ? 'メッセージを取り消しました'
       : summary.last_body || (summary.last_has_image ? '写真を送りました' : '');
@@ -207,40 +230,35 @@ function DmGroup({ dms }: { dms: ConversationSummary[] }) {
   return (
     <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       {dms.map((dm, index) => (
-        <Pressable
+        <FadeInView
           key={dm.conversation_id}
-          accessibilityRole="button"
-          onPress={() => openChat(spaceId, dm.conversation_id)}
-          style={({ pressed }) => [
-            styles.row,
-            styles.dmRow,
-            index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
-            pressed && { backgroundColor: theme.surfaceMuted },
-          ]}>
-          <MemberAvatar userId={dm.other_user_id} name={memberName(dm.other_user_id)} size={44} />
-          <RowBody
-            title={memberName(dm.other_user_id)}
-            subtitle={preview(dm, false)}
-            time={formatListTime(dm.last_created_at)}
-            unread={dm.unread_count}
-          />
-        </Pressable>
+          index={index + 2}
+          style={
+            index > 0 && {
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: theme.border,
+            }
+          }>
+          <PressableScale
+            accessibilityRole="button"
+            onPress={() => openChat(spaceId, dm.conversation_id)}
+            scaleTo={0.98}
+            style={[styles.row, styles.dmRow]}>
+            <MemberAvatar userId={dm.other_user_id} name={memberName(dm.other_user_id)} size={44} />
+            <RowBody
+              title={memberName(dm.other_user_id)}
+              subtitle={preview(dm, false)}
+              time={formatListTime(dm.last_created_at)}
+              unread={dm.unread_count}
+            />
+          </PressableScale>
+        </FadeInView>
       ))}
     </View>
   );
 }
 
-function RowBody({
-  title,
-  subtitle,
-  time,
-  unread,
-}: {
-  title: string;
-  subtitle: string;
-  time: string;
-  unread: number;
-}) {
+function RowBody({ title, subtitle, time, unread }: { title: string; subtitle: string; time: string; unread: number }) {
   const theme = useTheme();
   return (
     <View style={styles.body}>
@@ -261,9 +279,7 @@ function RowBody({
           {subtitle}
         </AppText>
         {unread > 0 && (
-          <View
-            style={[styles.badge, { backgroundColor: theme.primary }]}
-            accessibilityLabel={`未読 ${unread}件`}>
+          <View style={[styles.badge, { backgroundColor: theme.primary }]} accessibilityLabel={`未読 ${unread}件`}>
             <AppText variant="label" color="onPrimary" style={styles.badgeText}>
               {unread > 99 ? '99+' : unread}
             </AppText>
@@ -276,10 +292,18 @@ function RowBody({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  dmRow: { paddingVertical: Spacing.three - 2, paddingHorizontal: Spacing.three },
+  dmRow: {
+    paddingVertical: Spacing.three - 2,
+    paddingHorizontal: Spacing.three,
+  },
   group: { borderWidth: 1, borderRadius: Radius.large, overflow: 'hidden' },
   body: { flex: 1, gap: 2 },
-  line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
   flexShrink: { flexShrink: 1 },
   badge: {
     minWidth: 22,
