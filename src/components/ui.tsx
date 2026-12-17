@@ -103,7 +103,8 @@ export function SpaceBadge({ icon, color, size = 44 }: { icon: string; color: st
 export function PaperBackground() {
   const theme = useTheme();
   return (
-    <Svg style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
+    // Web では幅と高さを書かないと 300×150 の大きさになるので、100% を指定する
+    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
       <Defs>
         <Pattern id="paper-dots" width={20} height={20} patternUnits="userSpaceOnUse">
           <Circle cx={10} cy={10} r={1} fill={theme.grid} />

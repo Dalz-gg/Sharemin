@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Tabs } from 'expo-router';
 import { useEffect } from 'react';
-import { StyleSheet, View, type ColorValue } from 'react-native';
+import { StyleSheet, Text, View, type ColorValue } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { Spring } from '@/components/motion';
@@ -19,8 +19,22 @@ function tabIcon(name: IconName) {
 }
 
 /** 選んだタブのアイコンが、ぽんっと少し大きくなる。上に朱の線 */
-function BouncyIcon({ name, color, size, focused }: { name: IconName; color: string; size: number; focused: boolean }) {
+function BouncyIcon({
+  name,
+  color,
+  size,
+  focused,
+  badge,
+}: {
+  name: IconName;
+  color: string;
+  size: number;
+  focused: boolean;
+  /** 右上に出す数（未読など） */
+  badge?: string;
+}) {
   const theme = useTheme();
+  const fonts = useFontNames();
   const scale = useSharedValue(1);
   useEffect(() => {
     if (!focused) return;
@@ -33,6 +47,11 @@ function BouncyIcon({ name, color, size, focused }: { name: IconName; color: str
       <Animated.View style={animated}>
         <Ionicons name={focused ? (name.replace('-outline', '') as IconName) : name} color={color} size={size} />
       </Animated.View>
+      {badge && (
+        <View style={[styles.badge, { backgroundColor: theme.danger, borderColor: theme.background }]}>
+          <Text style={[styles.badgeText, { color: theme.onPrimary, fontFamily: fonts.mono }]}>{badge}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -87,9 +106,17 @@ export default function SpaceTabsLayout() {
         name="talk"
         options={{
           title: 'トーク',
-          tabBarIcon: tabIcon('chatbubbles-outline'),
-          tabBarBadge: talkUnread > 0 ? (talkUnread > 99 ? '99+' : talkUnread) : undefined,
-          tabBarBadgeStyle: { backgroundColor: theme.danger, color: theme.surface, fontFamily: fonts.bold, borderRadius: 0 },
+          // 未読の数は、アイコンの右上に四角いバッジで出す
+          tabBarIcon: ({ color, size, focused }) => (
+            <BouncyIcon
+              name="chatbubbles-outline"
+              color={color as string}
+              size={size - 2}
+              focused={focused}
+              badge={talkUnread > 0 ? (talkUnread > 99 ? '99+' : String(talkUnread)) : undefined}
+            />
+          ),
+          tabBarAccessibilityLabel: talkUnread > 0 ? `トーク、未読 ${talkUnread} 件` : 'トーク',
         }}
       />
     </Tabs>
@@ -101,5 +128,17 @@ const styles = StyleSheet.create({
   titleText: { fontSize: 17, lineHeight: 24 },
   iconWrap: { alignItems: 'center', justifyContent: 'center' },
   indicator: { position: 'absolute', top: -7, width: 22, height: 3 },
+  badge: {
+    position: 'absolute',
+    top: -6,
+    left: '60%',
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontSize: 10, lineHeight: 13 },
   headerSide: { paddingHorizontal: Spacing.one },
 });
