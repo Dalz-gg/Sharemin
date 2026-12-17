@@ -300,7 +300,12 @@ export default function MemoScreen() {
         <View style={[styles.editorWrap, Platform.OS === 'web' && styles.webScroll]}>
           <MemoEditor
             ref={editor}
-            dom={{ style: { flex: 1, backgroundColor: theme.background } }}
+            dom={{
+              // Expo 標準の WebView は、開いた直後に「DomWebView が見つからない」エラーを出すことがあるため、
+              // react-native-webview で動かす
+              useExpoDOMWebView: false,
+              style: { flex: 1, backgroundColor: theme.background },
+            }}
             initialHtml={memoHtml(doc)}
             remoteHtml={remote.html}
             remoteVersion={remote.version}
