@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { MemberAvatar } from '@/components/member-avatar';
 import { AppText, EmptyState, Icon } from '@/components/ui';
 import { Radius, Spacing, Typography } from '@/constants/theme';
@@ -54,8 +55,16 @@ export function MemoSection({ docs }: { docs: Document[] }) {
           </AppText>
         ) : (
           <>
-            {pinned.length > 0 && <MemoGroup title="ピンで固定" icon="pin" docs={pinned} onOpen={open} />}
-            {others.length > 0 && <MemoGroup title={pinned.length ? 'メモ' : ''} docs={others} onOpen={open} />}
+            {pinned.length > 0 && (
+              <FadeInView index={0}>
+                <MemoGroup title="ピンで固定" icon="pin" docs={pinned} onOpen={open} />
+              </FadeInView>
+            )}
+            {others.length > 0 && (
+              <FadeInView index={1}>
+                <MemoGroup title={pinned.length ? 'メモ' : ''} docs={others} onOpen={open} />
+              </FadeInView>
+            )}
             <AppText variant="small" color="textTertiary" style={styles.center}>
               {`${docs.length} 件のメモ`}
             </AppText>
@@ -63,13 +72,16 @@ export function MemoSection({ docs }: { docs: Document[] }) {
         )}
       </ScrollView>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="新しいメモ"
-        onPress={() => open('new')}
-        style={({ pressed }) => [styles.fab, { backgroundColor: theme.primary, opacity: pressed ? 0.8 : 1 }]}>
-        <Icon name="create-outline" size={28} color="onPrimary" />
-      </Pressable>
+      <PopIn style={styles.fabWrap}>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel="新しいメモ"
+          onPress={() => open('new')}
+          scaleTo={0.92}
+          style={[styles.fab, { backgroundColor: theme.primary }]}>
+          <Icon name="create-outline" size={28} color="onPrimary" />
+        </PressableScale>
+      </PopIn>
     </View>
   );
 }
@@ -178,10 +190,8 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.three,
   },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: 2 },
+  fabWrap: { position: 'absolute', right: 0, bottom: Spacing.three },
   fab: {
-    position: 'absolute',
-    right: 0,
-    bottom: Spacing.three,
     width: 60,
     height: 60,
     borderRadius: 22,

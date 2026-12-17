@@ -9,6 +9,7 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MemberAvatar } from '@/components/member-avatar';
@@ -349,10 +350,10 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
                               isToday && { backgroundColor: theme.primarySoft },
                             ]}>
                             {mood ? (
-                              <View>
+                              <PopIn>
                                 <MoodMark mood={mood} size={48} />
                                 <ReactionBadge reactions={reactionsFor(m.user_id, date)} />
-                              </View>
+                              </PopIn>
                             ) : (
                               <View
                                 style={[
@@ -381,20 +382,26 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
         )}
 
         {/* 左下：さがす　右下：書く */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="日記をさがす"
-          onPress={() => setPanel('search')}
-          style={[styles.fab, styles.fabLeft, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Icon name="search" size={24} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="今日の日記を書く"
-          onPress={writeToday}
-          style={[styles.fab, styles.fabRight, { backgroundColor: theme.primary, borderColor: theme.primary }]}>
-          <Icon name="add" size={32} color="onPrimary" />
-        </Pressable>
+        <PopIn style={styles.fabLeft}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="日記をさがす"
+            onPress={() => setPanel('search')}
+            scaleTo={0.92}
+            style={[styles.fab, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <Icon name="search" size={24} />
+          </PressableScale>
+        </PopIn>
+        <PopIn delay={60} style={styles.fabRight}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="今日の日記を書く"
+            onPress={writeToday}
+            scaleTo={0.92}
+            style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.primary }]}>
+            <Icon name="add" size={32} color="onPrimary" />
+          </PressableScale>
+        </PopIn>
       </View>
 
       <DiarySheet
@@ -572,10 +579,10 @@ function MoodCalendar({
                     {Number(date.slice(8))}
                   </AppText>
                   {mood ? (
-                    <View>
+                    <PopIn>
                       <MoodMark mood={mood} size={circle} />
                       <ReactionBadge reactions={reactionsFor(userId, date)} size={18} />
-                    </View>
+                    </PopIn>
                   ) : (
                     <View
                       style={{
@@ -738,28 +745,21 @@ function DiaryList({ docs, empty, onOpen }: { docs: Document[]; empty: string; o
   if (docs.length === 0) return <EmptyState icon="journal-outline" title="ありません" message={empty} />;
   return (
     <ScrollView contentContainerStyle={styles.listContent}>
-      {docs.map((d) => (
-        <Pressable
-          key={d.id}
-          accessibilityRole="button"
-          onPress={() => onOpen(d)}
-          style={({ pressed }) => [
-            styles.listRow,
-            styles.diaryRow,
-            {
-              backgroundColor: theme.surface,
-              borderColor: theme.border,
-              opacity: pressed ? 0.7 : 1,
-            },
-          ]}>
-          {isMoodKey(d.mood) && <MoodMark mood={d.mood} size={36} />}
-          <View style={styles.flex}>
-            <AppText variant="label" color="textSecondary">
-              {`${(d.diary_date ?? '').replace(/-/g, '/')}・${memberName(d.created_by)}`}
-            </AppText>
-            <AppText numberOfLines={2}>{d.body.trim() || '（日記は書かれていません）'}</AppText>
-          </View>
-        </Pressable>
+      {docs.map((d, i) => (
+        <FadeInView key={d.id} index={i}>
+          <PressableScale
+            accessibilityRole="button"
+            onPress={() => onOpen(d)}
+            style={[styles.listRow, styles.diaryRow, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            {isMoodKey(d.mood) && <MoodMark mood={d.mood} size={36} />}
+            <View style={styles.flex}>
+              <AppText variant="label" color="textSecondary">
+                {`${(d.diary_date ?? '').replace(/-/g, '/')}・${memberName(d.created_by)}`}
+              </AppText>
+              <AppText numberOfLines={2}>{d.body.trim() || '（日記は書かれていません）'}</AppText>
+            </View>
+          </PressableScale>
+        </FadeInView>
       ))}
     </ScrollView>
   );
@@ -835,8 +835,6 @@ const styles = StyleSheet.create({
   dot: { width: 14, height: 14, borderRadius: 7 },
   hint: { textAlign: 'center', marginTop: Spacing.three },
   fab: {
-    position: 'absolute',
-    bottom: Spacing.three,
     width: 64,
     height: 64,
     borderRadius: 22,
@@ -845,8 +843,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     boxShadow: '0px 4px 14px rgba(0,0,0,0.18)',
   },
-  fabLeft: { left: Spacing.three },
-  fabRight: { right: Spacing.three },
+  fabLeft: { position: 'absolute', bottom: Spacing.three, left: Spacing.three },
+  fabRight: { position: 'absolute', bottom: Spacing.three, right: Spacing.three },
   backdrop: {
     position: 'absolute',
     top: 0,

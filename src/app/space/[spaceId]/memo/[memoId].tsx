@@ -20,6 +20,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { FadeInView } from '@/components/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import MemoEditor, {
@@ -330,12 +331,16 @@ export default function MemoScreen() {
 
         {/* 書いている間の書式ボタン */}
         {focused && (
-          <View
+          <FadeInView
             style={[
               styles.toolArea,
               { paddingBottom: Platform.OS === 'ios' ? Spacing.two : Spacing.two + insets.bottom },
             ]}>
-            {panel && <FormatPanel format={format} run={run} onClose={() => setPanel(false)} />}
+            {panel && (
+              <FadeInView>
+                <FormatPanel format={format} run={run} onClose={() => setPanel(false)} />
+              </FadeInView>
+            )}
             <View style={[styles.toolbar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <ToolButton
                 label="Aa"
@@ -368,13 +373,13 @@ export default function MemoScreen() {
                 active={format?.block === 'quote'}
               />
             </View>
-          </View>
+          </FadeInView>
         )}
       </KeyboardAvoidingView>
 
       {/* 「○○さんが編集をしました。」 */}
       {toast && !focused && (
-        <View
+        <FadeInView
           style={[
             styles.toast,
             { bottom: insets.bottom + Spacing.three, backgroundColor: theme.surface, borderColor: theme.border },
@@ -389,7 +394,7 @@ export default function MemoScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel="閉じる" hitSlop={8} onPress={() => setToast(null)}>
             <Icon name="close" size={20} />
           </Pressable>
-        </View>
+        </FadeInView>
       )}
 
       {/* 参加者 */}

@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { FadeInView, PressableScale } from '@/components/motion';
 import { AppText, Button, EmptyState, Icon } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -19,10 +20,7 @@ export function NoteSection({ docs }: { docs: Document[] }) {
   const openNew = () =>
     router.push({ pathname: '/space/[spaceId]/doc/[docId]', params: { spaceId, docId: 'new', kind: 'note' } });
 
-  const covers = useMemo(
-    () => docs.map((doc) => ({ doc, pages: readNoteContent(doc.content) })),
-    [docs],
-  );
+  const covers = useMemo(() => docs.map((doc) => ({ doc, pages: readNoteContent(doc.content) })), [docs]);
   const urls = usePhotoUrls(covers.flatMap(({ pages }) => (pages[0] ? pagePhotoPaths(pages[0], true) : [])));
 
   if (docs.length === 0) {
@@ -44,8 +42,10 @@ export function NoteSection({ docs }: { docs: Document[] }) {
       <Button title="新しいノート" icon="create-outline" variant="secondary" onPress={openNew} />
       <View style={[styles.grid, { gap }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {cardWidth > 0 &&
-          covers.map(({ doc, pages }) => (
-            <NoteCover key={doc.id} note={doc} cover={pages[0]} pageCount={pages.length} width={cardWidth} urls={urls} />
+          covers.map(({ doc, pages }, i) => (
+            <FadeInView key={doc.id} index={i}>
+              <NoteCover note={doc} cover={pages[0]} pageCount={pages.length} width={cardWidth} urls={urls} />
+            </FadeInView>
           ))}
       </View>
     </>
@@ -69,11 +69,11 @@ function NoteCover({
   const { spaceId, memberName } = useSpace();
   const page = cover ?? textPage(firstLine(note.body) ? note.body : note.title);
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={note.title}
       onPress={() => router.push({ pathname: '/space/[spaceId]/doc/[docId]', params: { spaceId, docId: note.id } })}
-      style={({ pressed }) => [styles.card, { width, opacity: pressed ? 0.75 : 1 }]}>
+      style={[styles.card, { width }]}>
       <View>
         <NotePageView page={page} width={width} urls={urls} thumbs showEmpty={false} />
         {/* 本の背のような帯 */}
@@ -96,14 +96,23 @@ function NoteCover({
       <AppText variant="small" color="textTertiary" numberOfLines={1}>
         {memberName(note.created_by)}・{formatUpdated(note.updated_at)}
       </AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   card: { gap: Spacing.half },
-  spine: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5, opacity: 0.75, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 },
+  spine: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 5,
+    opacity: 0.75,
+    borderTopLeftRadius: 4,
+    borderBottomLeftRadius: 4,
+  },
   pages: {
     position: 'absolute',
     right: 6,

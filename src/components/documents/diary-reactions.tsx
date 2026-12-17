@@ -3,6 +3,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { FadeInView, PopIn } from '@/components/motion';
 import { AppText } from '@/components/ui';
 import { mix, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -48,28 +49,29 @@ export function ReactionBar({
         {groups.map(({ info, users }) => {
           const selected = users.includes(userId);
           return (
-            <Pressable
-              key={info.kind}
-              accessibilityRole="button"
-              accessibilityLabel={`${info.label} ${users.length}`}
-              disabled={!canReact}
-              onPress={() => pick(info.kind)}
-              style={[
-                styles.chip,
-                compact && styles.chipCompact,
-                {
-                  backgroundColor: selected ? mix(info.color, '#FFFFFF', 0.82) : theme.surfaceMuted,
-                  borderColor: selected ? info.color : 'transparent',
-                },
-              ]}>
-              <Ionicons name={info.icon} size={size} color={info.color} />
-              <AppText
-                variant="small"
-                style={selected ? { color: mix(info.color, '#000000', 0.25) } : undefined}
-                color={selected ? undefined : 'textSecondary'}>
-                {users.length}
-              </AppText>
-            </Pressable>
+            <PopIn key={info.kind}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${info.label} ${users.length}`}
+                disabled={!canReact}
+                onPress={() => pick(info.kind)}
+                style={[
+                  styles.chip,
+                  compact && styles.chipCompact,
+                  {
+                    backgroundColor: selected ? mix(info.color, '#FFFFFF', 0.82) : theme.surfaceMuted,
+                    borderColor: selected ? info.color : 'transparent',
+                  },
+                ]}>
+                <Ionicons name={info.icon} size={size} color={info.color} />
+                <AppText
+                  variant="small"
+                  style={selected ? { color: mix(info.color, '#000000', 0.25) } : undefined}
+                  color={selected ? undefined : 'textSecondary'}>
+                  {users.length}
+                </AppText>
+              </Pressable>
+            </PopIn>
           );
         })}
         {canReact && (
@@ -94,7 +96,7 @@ export function ReactionBar({
       </View>
 
       {open && (
-        <View style={[styles.picker, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <FadeInView style={[styles.picker, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           {DiaryReactions.map((info) => (
             <Pressable
               key={info.kind}
@@ -114,7 +116,7 @@ export function ReactionBar({
               </AppText>
             </Pressable>
           ))}
-        </View>
+        </FadeInView>
       )}
 
       {showNames && reactions.length > 0 && (
