@@ -16,7 +16,7 @@ import {
   SectionTitle,
   SpaceBadge,
 } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { hardShadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { toMessage } from '@/lib/errors';
@@ -153,7 +153,7 @@ function GroupTalkList() {
       <FadeInView index={1}>
         <SectionTitle
           icon="chatbubble-ellipses-outline"
-          title="メンバーとのトーク"
+          title="個別のトーク"
           right={
             <Button
               title="新しいトーク"
@@ -228,7 +228,7 @@ function DmGroup({ dms }: { dms: ConversationSummary[] }) {
   const { spaceId, memberName } = useSpace();
   const preview = usePreview();
   return (
-    <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
       {dms.map((dm, index) => (
         <FadeInView
           key={dm.conversation_id}
@@ -266,7 +266,7 @@ function RowBody({ title, subtitle, time, unread }: { title: string; subtitle: s
         <AppText variant="heading" numberOfLines={1} style={styles.flexShrink}>
           {title}
         </AppText>
-        <AppText variant="small" color={unread > 0 ? 'primary' : 'textTertiary'}>
+        <AppText variant="meta" color={unread > 0 ? 'primary' : 'textTertiary'}>
           {time}
         </AppText>
       </View>
@@ -279,8 +279,11 @@ function RowBody({ title, subtitle, time, unread }: { title: string; subtitle: s
           {subtitle}
         </AppText>
         {unread > 0 && (
-          <View style={[styles.badge, { backgroundColor: theme.primary }]} accessibilityLabel={`未読 ${unread}件`}>
-            <AppText variant="label" color="onPrimary" style={styles.badgeText}>
+          // 未読の数：四角い朱色の札
+          <View
+            style={[styles.badge, { backgroundColor: theme.primary, borderColor: theme.line }]}
+            accessibilityLabel={`未読 ${unread}件`}>
+            <AppText variant="meta" color="onPrimary" style={styles.badgeText}>
               {unread > 99 ? '99+' : unread}
             </AppText>
           </View>
@@ -296,7 +299,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three - 2,
     paddingHorizontal: Spacing.three,
   },
-  group: { borderWidth: 1, borderRadius: Radius.large, overflow: 'hidden' },
+  // 紙の札：墨の細い枠とずらした影（行は細い線で区切る）
+  group: { borderWidth: 1 },
   body: { flex: 1, gap: 2 },
   line: {
     flexDirection: 'row',
@@ -308,10 +312,10 @@ const styles = StyleSheet.create({
   badge: {
     minWidth: 22,
     height: 22,
-    borderRadius: Radius.pill,
-    paddingHorizontal: 6,
+    borderWidth: 1,
+    paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontSize: 12, lineHeight: 16 },
+  badgeText: { fontSize: 12, letterSpacing: 0 },
 });

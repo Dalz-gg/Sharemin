@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { enterUp, PressableScale } from '@/components/motion';
 import { AppText, Icon, type IconName } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { hardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { messagePreview, Reactions, type Message, type ReactionKind } from '@/lib/talk';
 
@@ -54,13 +54,13 @@ export function MessageActions({
           styles.sheet,
           {
             backgroundColor: theme.surface,
-            borderColor: theme.border,
+            borderColor: theme.line,
             paddingBottom: Math.max(insets.bottom, Spacing.three),
           },
         ]}>
         {message && (
           <View style={styles.inner}>
-            <View style={[styles.preview, { backgroundColor: theme.surfaceMuted }]}>
+            <View style={[styles.preview, { backgroundColor: theme.background, borderColor: theme.border }]}>
               {message.image_path && <Icon name="image-outline" size={16} color="textSecondary" />}
               <AppText variant="small" color="textSecondary" numberOfLines={2} style={styles.flex}>
                 {messagePreview(message)}
@@ -82,18 +82,15 @@ export function MessageActions({
                       style={styles.reaction}>
                       <View
                         style={[
-                          styles.reactionCircle,
-                          {
-                            backgroundColor: selected ? theme.primarySoft : theme.surfaceMuted,
-                            borderColor: selected ? theme.primary : 'transparent',
-                          },
+                          styles.reactionBox,
+                          // 四角い札。選んでいるものは蛍光ペンの色に墨の枠とずらした影
+                          selected
+                            ? [{ backgroundColor: theme.marker, borderColor: theme.line }, hardShadow(theme.shadow, 2)]
+                            : { backgroundColor: theme.background, borderColor: theme.border },
                         ]}>
-                        <Icon name={r.icon} size={24} color={selected ? 'primary' : 'text'} />
+                        <Icon name={r.icon} size={24} color="text" />
                       </View>
-                      <AppText
-                        variant="small"
-                        color={selected ? 'primary' : 'textSecondary'}
-                        style={styles.reactionLabel}>
+                      <AppText variant="small" color={selected ? 'text' : 'textSecondary'} style={styles.reactionLabel}>
                         {r.label}
                       </AppText>
                     </PressableScale>
@@ -102,7 +99,12 @@ export function MessageActions({
               </View>
             )}
 
-            <View style={[styles.group, { borderColor: theme.border }]}>
+            <View
+              style={[
+                styles.group,
+                { borderColor: theme.line, backgroundColor: theme.surface },
+                hardShadow(theme.shadow, 3),
+              ]}>
               {canPost && <ActionRow icon="arrow-undo-outline" label="返信する" onPress={onReply} first />}
               {canEdit && <ActionRow icon="create-outline" label="編集する" onPress={onEdit} />}
               {mine && (
@@ -171,9 +173,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopLeftRadius: Radius.large + 8,
-    borderTopRightRadius: Radius.large + 8,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1.5,
     paddingTop: Spacing.three,
     paddingHorizontal: Spacing.three,
   },
@@ -187,22 +187,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    borderRadius: Radius.medium,
+    borderWidth: 1,
+    borderStyle: 'dashed',
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
   reactions: { flexDirection: 'row', justifyContent: 'space-between' },
   reaction: { alignItems: 'center', gap: 2, minWidth: 48 },
-  reactionCircle: {
+  reactionBox: {
     width: 48,
     height: 48,
-    borderRadius: Radius.pill,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   reactionLabel: { fontSize: 10, lineHeight: 14 },
-  group: { borderWidth: 1, borderRadius: Radius.large, overflow: 'hidden' },
+  group: { borderWidth: 1 },
   action: {
     flexDirection: 'row',
     alignItems: 'center',

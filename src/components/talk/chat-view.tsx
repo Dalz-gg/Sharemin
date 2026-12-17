@@ -20,9 +20,19 @@ import { MemberAvatar } from '@/components/member-avatar';
 import { Durations, enterFade, enterUp, exitFade, PopIn, PressableScale } from '@/components/motion';
 import { MessageActions } from '@/components/talk/message-actions';
 import { PhotoViewer } from '@/components/talk/photo-viewer';
-import { AppText, EmptyState, ErrorText, Icon, Loading, SpaceBadge, type IconName } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing, Typography } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import {
+  AppText,
+  EmptyState,
+  ErrorText,
+  Icon,
+  Loading,
+  PaperBackground,
+  Rule,
+  SpaceBadge,
+  type IconName,
+} from '@/components/ui';
+import { hardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme, useTypography } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { toMessage } from '@/lib/errors';
@@ -77,6 +87,7 @@ type ComposeMode = { kind: 'normal' } | { kind: 'reply'; message: Message } | { 
  */
 export function ChatView({ conversationId, inTab = false }: { conversationId: string; inTab?: boolean }) {
   const theme = useTheme();
+  const type = useTypography();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const userId = useUserId();
@@ -476,6 +487,8 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
       style={[styles.flex, { backgroundColor: theme.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
+      {/* 方眼の点を打った紙 */}
+      <PaperBackground />
       <FlatList
         ref={listRef}
         inverted
@@ -544,7 +557,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
           styles.composer,
           {
             backgroundColor: theme.surface,
-            borderTopColor: theme.border,
+            borderTopColor: theme.line,
             paddingBottom: (inTab ? Spacing.two : Math.max(insets.bottom, Spacing.two)) + Spacing.one,
           },
         ]}>
@@ -602,8 +615,8 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
                 accessibilityLabel="メッセージ"
                 style={[
                   styles.composerInput,
-                  Typography.body,
-                  { color: theme.text, backgroundColor: theme.surfaceMuted },
+                  type.body,
+                  { color: theme.text, backgroundColor: theme.background, borderColor: theme.line },
                 ]}
               />
               {/* 押せないときは薄くする（押したときの動きと重ならないよう、外側で薄くする） */}
@@ -614,7 +627,11 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
                   onPress={send}
                   disabled={!canSend}
                   scaleTo={0.9}
-                  style={[styles.sendButton, { backgroundColor: theme.primary }]}>
+                  style={[
+                    styles.sendButton,
+                    { backgroundColor: theme.primary, borderColor: theme.line },
+                    canSend && hardShadow(theme.line, 2),
+                  ]}>
                   <Icon name={mode.kind === 'edit' ? 'checkmark' : 'arrow-up'} size={20} color="onPrimary" />
                 </PressableScale>
               </View>
@@ -682,7 +699,7 @@ function ComposeBanner({
     <Animated.View
       entering={enterFade()}
       exiting={exitFade}
-      style={[styles.banner, { backgroundColor: theme.surfaceMuted, borderLeftColor: theme.primary }]}>
+      style={[styles.banner, { backgroundColor: theme.background, borderColor: theme.line }]}>
       <Icon name={icon} size={16} color="primary" />
       <View style={styles.flex}>
         <AppText variant="label" color="primary" numberOfLines={1}>
@@ -776,16 +793,17 @@ function MessageRow({
   const meta = (
     <View style={[styles.meta, mine ? styles.metaMine : null]}>
       {readLabel !== '' && (
-        <AppText variant="small" color="primary" style={styles.metaText}>
+        <AppText variant="label" color="primary" style={styles.metaJa}>
           {readLabel}
         </AppText>
       )}
       {!deleted && message.edited_at && (
-        <AppText variant="small" color="textTertiary" style={styles.metaText}>
+        <AppText variant="small" color="textTertiary" style={styles.metaJa}>
           編集済み
         </AppText>
       )}
-      <AppText variant="small" color="textTertiary" style={styles.metaText}>
+      {/* 時刻は等幅の英数字（meta） */}
+      <AppText variant="meta" color="textTertiary">
         {formatTime(message.created_at)}
       </AppText>
     </View>
@@ -809,10 +827,9 @@ function MessageRow({
       onPress={() => onJump(replyTo.id)}
       style={[
         styles.quote,
-        {
-          borderLeftColor: mine && !hasPhoto ? theme.onPrimary : theme.primary,
-          backgroundColor: mine && !hasPhoto ? `${theme.onPrimary}22` : theme.surfaceMuted,
-        },
+        mine && !hasPhoto
+          ? { borderColor: theme.onPrimary, backgroundColor: `${theme.onPrimary}1A` }
+          : { borderColor: theme.line, backgroundColor: theme.background },
       ]}>
       <AppText
         variant="label"
@@ -835,6 +852,15 @@ function MessageRow({
       </View>
     </Pressable>
   );
+
+  // 吹き出しは角を丸めない札：自分は朱色の札に白い文字、相手は紙の札に墨の枠。どちらも少しずらした影
+  const bubbleStyle = [
+    styles.bubble,
+    mine
+      ? { backgroundColor: theme.primary, borderColor: theme.line }
+      : { backgroundColor: theme.surface, borderColor: theme.line },
+    hardShadow(theme.shadow, 2),
+  ];
 
   let content;
   if (deleted) {
@@ -863,12 +889,8 @@ function MessageRow({
           accessibilityLabel={`${mine ? '自分' : name}が送った写真`}
           style={[
             styles.photo,
-            {
-              width,
-              height,
-              backgroundColor: theme.surfaceMuted,
-              borderColor: theme.border,
-            },
+            { width, height, backgroundColor: theme.surfaceMuted, borderColor: theme.line },
+            hardShadow(theme.shadow, 3),
           ]}>
           {photoUrl ? (
             <Image
@@ -885,19 +907,7 @@ function MessageRow({
           )}
         </Pressable>
         {hasText && (
-          <View
-            style={[
-              styles.bubble,
-              mine
-                ? [styles.bubbleMine, { backgroundColor: theme.primary }]
-                : [
-                    styles.bubbleOther,
-                    {
-                      backgroundColor: theme.surface,
-                      borderColor: theme.border,
-                    },
-                  ],
-            ]}>
+          <View style={bubbleStyle}>
             <AppText color={mine ? 'onPrimary' : 'text'}>{message.body}</AppText>
           </View>
         )}
@@ -905,14 +915,7 @@ function MessageRow({
     );
   } else {
     content = (
-      <Pressable
-        {...menuProps}
-        style={[
-          styles.bubble,
-          mine
-            ? [styles.bubbleMine, { backgroundColor: theme.primary }]
-            : [styles.bubbleOther, { backgroundColor: theme.surface, borderColor: theme.border }],
-        ]}>
+      <Pressable {...menuProps} style={bubbleStyle}>
         {quote}
         <AppText color={mine ? 'onPrimary' : 'text'}>{message.body}</AppText>
       </Pressable>
@@ -940,18 +943,17 @@ function MessageRow({
       entering={live && !deleted ? enterUp() : undefined}
       style={[
         styles.rowWrap,
-        highlighted && {
-          backgroundColor: theme.primarySoft,
-          borderRadius: Radius.medium,
-        },
+        // 返信の引用から飛んできたメッセージは、蛍光ペンの色で少しのあいだ目立たせる
+        highlighted && { backgroundColor: theme.marker },
       ]}>
       {showDay && (
+        // 日付の区切り：細い墨の線のあいだに日付
         <View style={styles.dayWrap}>
-          <View style={[styles.day, { backgroundColor: theme.surfaceMuted }]}>
-            <AppText variant="small" color="textSecondary">
-              {formatDayLabel(message.created_at)}
-            </AppText>
-          </View>
+          <Rule style={styles.flex} />
+          <AppText variant="label" color="textSecondary">
+            {formatDayLabel(message.created_at)}
+          </AppText>
+          <Rule style={styles.flex} />
         </View>
       )}
       {mine ? (
@@ -1025,16 +1027,17 @@ function ReactionBar({
               accessibilityState={{ selected }}
               disabled={!canReact}
               onPress={() => onReact(selected ? null : g.kind)}
+              // 四角いつぶ。自分が付けたものは蛍光ペンの色
               style={[
                 styles.reactionPill,
                 {
-                  backgroundColor: selected ? theme.primarySoft : theme.surface,
-                  borderColor: selected ? theme.primary : theme.border,
+                  backgroundColor: selected ? theme.marker : theme.surface,
+                  borderColor: selected ? theme.line : theme.border,
                 },
               ]}>
-              <Icon name={info.icon} size={14} color={selected ? 'primary' : 'textSecondary'} />
+              <Icon name={info.icon} size={14} color={selected ? 'text' : 'textSecondary'} />
               {g.users.length > 1 && (
-                <AppText variant="small" color={selected ? 'primary' : 'textSecondary'} style={styles.metaText}>
+                <AppText variant="meta" color={selected ? 'text' : 'textSecondary'}>
                   {g.users.length}
                 </AppText>
               )}
@@ -1073,13 +1076,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     padding: Spacing.four,
   },
-  rowWrap: { paddingVertical: 3, paddingHorizontal: 2 },
-  dayWrap: { alignItems: 'center', paddingVertical: Spacing.two },
-  day: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: 2,
-    borderRadius: Radius.pill,
-  },
+  rowWrap: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.one },
+  dayWrap: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
   line: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.one + 2 },
   lineMine: { justifyContent: 'flex-end' },
   avatarSlot: { width: 32, alignSelf: 'flex-start' },
@@ -1093,25 +1091,22 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     paddingHorizontal: Spacing.three - 2,
     paddingVertical: Spacing.two,
-    borderRadius: Radius.large + 2,
+    borderWidth: 1,
     gap: Spacing.one,
   },
-  bubbleMine: { borderBottomRightRadius: Radius.small - 4 },
-  bubbleOther: { borderWidth: 1, borderBottomLeftRadius: Radius.small - 4 },
-  bubbleDeleted: { borderWidth: 1, borderStyle: 'dashed' },
+  bubbleDeleted: { borderStyle: 'dashed' },
   deletedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   // 写真は決まった幅なので縮めない（縮めると写真がはみ出して、横の既読・時刻を隠してしまう）
   photoColumn: { gap: Spacing.one, flexShrink: 0 },
   photo: {
-    borderRadius: Radius.large,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // 返信の引用：細い枠の小さな札（左だけ太い線にはしない）
   quote: {
-    borderLeftWidth: 3,
-    borderRadius: Radius.small,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.two,
     paddingVertical: 4,
     maxWidth: 240,
@@ -1120,7 +1115,8 @@ const styles = StyleSheet.create({
   quoteText: { fontSize: 12, lineHeight: 17 },
   meta: { alignItems: 'flex-start', paddingBottom: 2 },
   metaMine: { alignItems: 'flex-end' },
-  metaText: { fontSize: 10, lineHeight: 14 },
+  // 「既読」「編集済み」は時刻（meta）と同じくらいの小ささに
+  metaJa: { fontSize: 10, lineHeight: 14 },
   reactionBar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1138,12 +1134,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     borderWidth: 1,
-    borderRadius: Radius.pill,
-    paddingHorizontal: 7,
+    minHeight: 24,
+    paddingHorizontal: 6,
     paddingVertical: 2,
   },
   composer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1.5,
     paddingTop: Spacing.two,
     paddingHorizontal: Spacing.three,
   },
@@ -1170,7 +1166,7 @@ const styles = StyleSheet.create({
     outlineWidth: 0,
     minHeight: 44,
     maxHeight: 140,
-    borderRadius: Radius.large + 6,
+    borderWidth: 1,
     paddingHorizontal: Spacing.three,
     paddingTop: 10,
     paddingBottom: 10,
@@ -1178,7 +1174,7 @@ const styles = StyleSheet.create({
   sendButton: {
     width: 44,
     height: 44,
-    borderRadius: Radius.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1186,8 +1182,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    borderLeftWidth: 3,
-    borderRadius: Radius.small,
+    borderWidth: 1,
+    borderStyle: 'dashed',
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
   },

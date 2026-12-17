@@ -3,7 +3,7 @@ import { Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { hardShadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /** トークの写真を画面いっぱいに表示する */
@@ -21,7 +21,12 @@ export function PhotoViewer({ url, path, onClose }: { url: string | null; path: 
             accessibilityLabel="写真"
           />
         )}
-        <View style={[styles.close, { top: insets.top + Spacing.two, backgroundColor: theme.surface }]}>
+        <View
+          style={[
+            styles.close,
+            { top: insets.top + Spacing.two, backgroundColor: theme.surface, borderColor: theme.line },
+            hardShadow(theme.shadow, 2),
+          ]}>
           <IconButton name="close" label="閉じる" onPress={onClose} />
         </View>
       </View>
@@ -37,7 +42,7 @@ const styles = StyleSheet.create({
     right: Spacing.three,
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
