@@ -54,13 +54,8 @@ export default function NotesTab() {
     writePreference('documentKind', next);
   }
 
-  const updateDocs = useCallback(
-    (update: (current: Document[]) => Document[]) => setDocs((current) => update(current ?? [])),
-    [],
-  );
-
   return (
-    // メモ（ホワイトボード）は、ボードの中で手書きやドラッグをするので、画面全体はスクロールさせない
+    // メモと日記は、それぞれの中でスクロールする（右下の浮かぶボタンを画面に固定するため）
     <Screen scroll={kind === 'note'}>
       <SegmentedControl<DocumentKind>
         value={kind}
@@ -75,7 +70,7 @@ export default function NotesTab() {
 
       {docs &&
         (kind === 'memo' ? (
-          <MemoSection docs={docs} setDocs={updateDocs} onError={setError} reload={load} />
+          <MemoSection docs={docs} />
         ) : kind === 'note' ? (
           <NoteSection docs={docs} />
         ) : (

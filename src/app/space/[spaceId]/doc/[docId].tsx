@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -176,6 +176,11 @@ export default function DocumentScreen() {
   const screenTitle = isNew ? `新しい${info.label}` : canEdit ? `${info.label}を編集` : info.label;
 
   // 思い出アルバムノート
+  // メモは共有メモの画面で開く
+  if (kind === 'memo') {
+    return <Redirect href={{ pathname: '/space/[spaceId]/memo/[memoId]', params: { spaceId, memoId: doc?.id ?? 'new' } }} />;
+  }
+
   // 日記を書いた本人は、日記を書く画面で書き直す
   if (kind === 'diary' && isAuthor) {
     return <DiaryEditor doc={doc} date={doc?.diary_date ?? params.date ?? todayKey()} />;
@@ -273,14 +278,12 @@ export default function DocumentScreen() {
       />
 
       <BodyField
-        label={kind === 'memo' ? 'メモ' : '本文'}
+        label="本文"
         value={body}
         onChange={setBody}
         placeholder={kind === 'diary' ? '今日はどんな一日でしたか？' : 'メモを書く…'}
         autoFocus={isNew}
       />
-
-      {kind === 'memo' && <PinToggle pinned={pinned} onChange={setPinned} />}
 
       {kind === 'diary' && visibility === 'private' && (
         <ShareMoodToggle value={shareMood} onChange={setShareMood} />
@@ -300,9 +303,7 @@ export default function DocumentScreen() {
         />
         <AppText variant="small" color="textTertiary">
           {visibility === 'space'
-            ? kind === 'memo'
-              ? 'ホワイトボードに貼られ、メンバー全員が読んだり書き直したりできます。'
-              : 'スペースのメンバー全員が読めます。書き直せるのはあなただけです。'
+            ? 'スペースのメンバー全員が読めます。書き直せるのはあなただけです。'
             : 'あなただけが読めます。あとから公開もできます。'}
         </AppText>
       </View>}
@@ -384,33 +385,6 @@ function ShareMoodToggle({ value, onChange }: { value: boolean; onChange: (value
   );
 }
 
-/** ピン留め（ホワイトボードでは、動かないように固定する） */
-function PinToggle({ pinned, onChange }: { pinned: boolean; onChange: (pinned: boolean) => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityState={{ checked: pinned }}
-      onPress={() => onChange(!pinned)}
-      style={[
-        styles.pin,
-        {
-          backgroundColor: pinned ? theme.primarySoft : theme.surface,
-          borderColor: pinned ? theme.primary : theme.border,
-        },
-      ]}>
-      <Icon name={pinned ? 'pin' : 'pin-outline'} size={20} color={pinned ? 'primary' : 'textTertiary'} />
-      <View style={styles.flex}>
-        <AppText variant="heading" color={pinned ? 'primary' : 'text'}>
-          ピン留め（固定）
-        </AppText>
-        <AppText variant="small" color="textSecondary">
-          ホワイトボードの上で、動かせないように固定します。
-        </AppText>
-      </View>
-    </Pressable>
-  );
-}
 
 /** ほかの人が書いたものを読む表示 */
 function ReadOnlyView({ doc, author }: { doc: Document; author: string }) {
