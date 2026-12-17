@@ -6,6 +6,7 @@ import { AppText, IconButton, SpaceBadge, type IconName } from '@/components/ui'
 import { FontFamily, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useSpace } from '@/lib/space-context';
+import { useTalkUnreadCount } from '@/lib/talk';
 
 function tabIcon(name: IconName) {
   function TabIcon({ color, size }: { color: ColorValue; size: number }) {
@@ -18,6 +19,8 @@ function tabIcon(name: IconName) {
 export default function SpaceTabsLayout() {
   const theme = useTheme();
   const { space, spaceId } = useSpace();
+  // トークの未読の数（タブに赤い数字で出す）
+  const talkUnread = useTalkUnreadCount(spaceId);
 
   return (
     <Tabs
@@ -55,7 +58,15 @@ export default function SpaceTabsLayout() {
       <Tabs.Screen name="lists" options={{ title: 'リスト', tabBarIcon: tabIcon('list-outline') }} />
       <Tabs.Screen name="calendar" options={{ title: 'カレンダー', tabBarIcon: tabIcon('calendar-outline') }} />
       <Tabs.Screen name="notes" options={{ title: 'ノート', tabBarIcon: tabIcon('book-outline') }} />
-      <Tabs.Screen name="talk" options={{ title: 'トーク', tabBarIcon: tabIcon('chatbubbles-outline') }} />
+      <Tabs.Screen
+        name="talk"
+        options={{
+          title: 'トーク',
+          tabBarIcon: tabIcon('chatbubbles-outline'),
+          tabBarBadge: talkUnread > 0 ? (talkUnread > 99 ? '99+' : talkUnread) : undefined,
+          tabBarBadgeStyle: { backgroundColor: theme.danger, color: theme.surface, fontFamily: FontFamily.bold },
+        }}
+      />
     </Tabs>
   );
 }

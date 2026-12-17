@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { IconName } from '@/components/ui';
 
+import { useUserId } from './auth';
 import { supabase } from './supabase';
 
 export type ConversationKind = 'space' | 'dm';
@@ -471,6 +472,56 @@ export function subscribeToConversation(
   return () => {
     supabase.removeChannel(channel);
   };
+}
+
+/**
+ * スペースのトークの未読の数（全部のトークの合計）。下のタブのバッジに使う。
+ * メッセージが届いたとき・自分が読んだときに、自動で数え直す。
+ */
+export function useTalkUnreadCount(spaceId: string): number {
+  const userId = useUserId();
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    if (!spaceId || !userId) return;
+    let active = true;
+    const load = () => {
+      fetchConversations(spaceId)
+        .then((list) => {
+          if (active) setCount(list.reduce((sum, c) => sum + (c.unread_count ?? 0), 0));
+        })
+        // 数えられなくても、アプリはそのまま使える
+        .catch(() => undefined);
+    };
+    load();
+    // 続けて届いたときに何度も数えないよう、少しまとめてから数え直す
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const reload = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(load, 500);
+    };
+    const channel = supabase
+      .channel(channelName('unread', spaceId))
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'messages', filter: `space_id=eq.${spaceId}` },
+        reload,
+      )
+      // 自分がトークを読んだとき（既読の時刻が変わったとき）
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'conversation_members', filter: `user_id=eq.${userId}` },
+        reload,
+      )
+      .subscribe();
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
+  }, [spaceId, userId]);
+
+  return count;
 }
 
 // ---------------------------------------------------------------------

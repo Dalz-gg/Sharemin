@@ -10,6 +10,7 @@ import {
   Pressable,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -721,6 +722,7 @@ function MessageRow({
   const theme = useTheme();
   const userId = useUserId();
   const { memberName } = useSpace();
+  const { width: windowWidth } = useWindowDimensions();
   const { message, showDay, showSender } = row;
   const deleted = message.deleted_at !== null;
   const name = memberName(message.sender_id);
@@ -806,7 +808,8 @@ function MessageRow({
       </View>
     );
   } else if (hasPhoto) {
-    const width = 220;
+    // 横に「既読・時刻」を並べるすき間を残す（狭い画面では写真を小さくする）
+    const width = Math.round(Math.min(220, Math.min(windowWidth, MaxContentWidth) * 0.55));
     const ratio = message.image_width && message.image_height ? message.image_height / message.image_width : 0.75;
     const height = Math.round(Math.min(320, Math.max(120, width * ratio)));
     content = (
@@ -1004,7 +1007,8 @@ const styles = StyleSheet.create({
   bubbleOther: { borderWidth: 1, borderBottomLeftRadius: Radius.small - 4 },
   bubbleDeleted: { borderWidth: 1, borderStyle: 'dashed' },
   deletedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  photoColumn: { gap: Spacing.one, maxWidth: '80%', flexShrink: 1 },
+  // 写真は決まった幅なので縮めない（縮めると写真がはみ出して、横の既読・時刻を隠してしまう）
+  photoColumn: { gap: Spacing.one, flexShrink: 0 },
   photo: {
     borderRadius: Radius.large,
     borderWidth: StyleSheet.hairlineWidth,
