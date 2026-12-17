@@ -1,6 +1,9 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { LinearTransition } from 'react-native-reanimated';
+
+import { exitFade, FadeInView } from '@/components/motion';
 
 import { Button, EmptyState, ErrorText, Loading, SegmentedControl } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -139,15 +142,18 @@ export function WishBoard() {
         )
       ) : (
         <View style={styles.cards}>
-          {shown.map((wish) => (
-            <WishCard
-              key={wish.id}
-              wish={wish}
-              coverUrl={wish.cover_path ? urls[wish.cover_path] : undefined}
-              onPress={() =>
-                router.push({ pathname: '/space/[spaceId]/wish/[wishId]', params: { spaceId, wishId: wish.id } })
-              }
-            />
+          {shown.map((wish, index) => (
+            <Animated.View key={wish.id} exiting={exitFade} layout={LinearTransition.duration(220)}>
+              <FadeInView index={index}>
+                <WishCard
+                  wish={wish}
+                  coverUrl={wish.cover_path ? urls[wish.cover_path] : undefined}
+                  onPress={() =>
+                    router.push({ pathname: '/space/[spaceId]/wish/[wishId]', params: { spaceId, wishId: wish.id } })
+                  }
+                />
+              </FadeInView>
+            </Animated.View>
           ))}
         </View>
       )}

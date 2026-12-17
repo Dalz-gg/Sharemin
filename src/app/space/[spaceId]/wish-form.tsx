@@ -3,10 +3,12 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 
 import { DueEditor, type Due } from '@/components/lists/due-editor';
 import { WishCover } from '@/components/lists/wish-card';
+import { enterPop, exitFade, PopIn, PressableScale } from '@/components/motion';
 import { AppText, Button, Chip, ErrorText, Icon, IconButton, Loading, Screen, TextField } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -237,8 +239,14 @@ export default function WishFormScreen() {
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbs}>
           {photos.map((photo, index) => (
-            <View key={photo.key} style={styles.thumbWrap}>
-              <Pressable
+            <Animated.View
+              key={photo.key}
+              entering={enterPop()}
+              exiting={exitFade}
+              layout={LinearTransition.duration(220)}
+              style={styles.thumbWrap}>
+              <PressableScale
+                scaleTo={0.94}
                 accessibilityRole="button"
                 accessibilityLabel={index === 0 ? '表紙の写真' : `${index + 1}枚目の写真を表紙にする`}
                 onPress={() => index > 0 && makeCover(index)}
@@ -253,13 +261,13 @@ export default function WishFormScreen() {
                   <Image source={{ uri: photoUri(photo) }} style={StyleSheet.absoluteFill} contentFit="cover" />
                 )}
                 {index === 0 && (
-                  <View style={[styles.thumbTag, { backgroundColor: theme.primary }]}>
+                  <PopIn style={[styles.thumbTag, { backgroundColor: theme.primary }]}>
                     <AppText variant="small" color="onPrimary">
                       表紙
                     </AppText>
-                  </View>
+                  </PopIn>
                 )}
-              </Pressable>
+              </PressableScale>
               <View style={[styles.thumbRemove, { backgroundColor: theme.surface }]}>
                 <IconButton
                   name="close"
@@ -269,19 +277,21 @@ export default function WishFormScreen() {
                   onPress={() => removePhoto(index)}
                 />
               </View>
-            </View>
+            </Animated.View>
           ))}
           {photos.length < MAX_WISH_PHOTOS && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="写真を追加"
-              onPress={pickPhotos}
-              style={[styles.thumb, styles.addThumb, { borderColor: theme.border, backgroundColor: theme.surface }]}>
-              <Icon name="images-outline" size={22} color="primary" />
-              <AppText variant="small" color="primary">
-                追加
-              </AppText>
-            </Pressable>
+            <Animated.View layout={LinearTransition.duration(220)}>
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel="写真を追加"
+                onPress={pickPhotos}
+                style={[styles.thumb, styles.addThumb, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+                <Icon name="images-outline" size={22} color="primary" />
+                <AppText variant="small" color="primary">
+                  追加
+                </AppText>
+              </PressableScale>
+            </Animated.View>
           )}
         </ScrollView>
         {photos.length > 1 && (

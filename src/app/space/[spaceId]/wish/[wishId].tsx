@@ -1,11 +1,13 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image } from 'expo-image';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { MapEmbed } from '@/components/lists/map-embed';
 import { WishCover } from '@/components/lists/wish-card';
 import { MemberAvatar } from '@/components/member-avatar';
+import { enterFade, FadeInView, PressableScale } from '@/components/motion';
 import {
   AppText,
   Button,
@@ -125,7 +127,9 @@ export default function WishScreen() {
 
       {/* 写真（1 枚目が表紙。下の小さい写真を押すと大きく見られる） */}
       <View style={styles.hero}>
-        <WishCover wish={{ category: wish.category, cover_path: heroPath }} url={heroUrl} iconSize={56} />
+        <Animated.View key={heroPath ?? 'none'} entering={enterFade()} style={StyleSheet.absoluteFill}>
+          <WishCover wish={{ category: wish.category, cover_path: heroPath }} url={heroUrl} iconSize={56} />
+        </Animated.View>
         {photos.length > 1 && (
           <View style={[styles.count, { backgroundColor: theme.surface }]}>
             <Icon name="images-outline" size={12} color="primary" />
@@ -140,8 +144,9 @@ export default function WishScreen() {
           {photos.map((photo, index) => {
             const active = photo.path === heroPath;
             return (
-              <Pressable
+              <PressableScale
                 key={photo.id}
+                scaleTo={0.94}
                 accessibilityRole="button"
                 accessibilityLabel={`${index + 1}枚目の写真`}
                 accessibilityState={{ selected: active }}
@@ -157,25 +162,26 @@ export default function WishScreen() {
                     contentFit="cover"
                   />
                 )}
-              </Pressable>
+              </PressableScale>
             );
           })}
         </ScrollView>
       )}
 
       {/* ○○たい のタグ・タイトル・メモ */}
-      <View style={styles.headline}>
+      <FadeInView index={0} style={styles.headline}>
         <View style={styles.chips}>
           <Chip icon={category.icon} label={categoryLabel(wish)} selected />
           {wish.done && <Chip icon="checkmark-circle-outline" label="完了" />}
         </View>
         <AppText variant="display">{wish.title}</AppText>
         {wish.note !== '' && <AppText color="textSecondary">{wish.note}</AppText>}
-      </View>
+      </FadeInView>
 
       {/* 期限・通知（・値段） */}
       {facts.length > 0 && (
-        <Card style={styles.facts}>
+        <FadeInView index={1}>
+          <Card style={styles.facts}>
           {facts.map((f) => (
             <View key={f.label} style={styles.fact}>
               <Icon name={f.icon} size={18} color={f.warn ? 'danger' : 'primary'} />
@@ -187,12 +193,14 @@ export default function WishScreen() {
               </AppText>
             </View>
           ))}
-        </Card>
+          </Card>
+        </FadeInView>
       )}
 
       {/* 場所の名前・地図 */}
       {query !== '' && (
-        <Card style={styles.section}>
+        <FadeInView index={2}>
+          <Card style={styles.section}>
           <SectionTitle icon="location-outline" title={wish.place_name || '場所'} />
           {wish.place_address !== '' && (
             <AppText variant="small" color="textSecondary">
@@ -207,11 +215,12 @@ export default function WishScreen() {
             compact
             onPress={() => Linking.openURL(mapOpenUrl(query))}
           />
-        </Card>
+          </Card>
+        </FadeInView>
       )}
 
       {isWebUrl(wish.url) && (
-        <Pressable accessibilityRole="link" onPress={() => Linking.openURL(wish.url.trim())}>
+        <PressableScale accessibilityRole="link" onPress={() => Linking.openURL(wish.url.trim())}>
           <Card style={styles.link}>
             <Icon name="link-outline" size={18} color="primary" />
             <AppText color="primary" numberOfLines={1} style={styles.flex}>
@@ -219,7 +228,7 @@ export default function WishScreen() {
             </AppText>
             <Icon name="open-outline" size={16} color="primary" />
           </Card>
-        </Pressable>
+        </PressableScale>
       )}
 
       <Button

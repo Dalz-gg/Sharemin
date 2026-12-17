@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/motion';
 import { SCRIM } from '@/components/photo-grid';
 import { AppText, Icon, type IconName } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
@@ -31,20 +32,17 @@ export function Dropdown<T extends string>({
 
   return (
     <>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [
-          styles.trigger,
-          { backgroundColor: pressed ? theme.surfaceMuted : theme.surface, borderColor: theme.border },
-        ]}>
+        style={[styles.trigger, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         {current?.icon && <Icon name={current.icon} size={16} color="primary" />}
         <AppText variant="label" numberOfLines={1} style={styles.shrink}>
           {current?.label}
         </AppText>
         <Icon name="chevron-down" size={14} color="textSecondary" />
-      </Pressable>
+      </PressableScale>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel="閉じる">
@@ -62,18 +60,16 @@ export function Dropdown<T extends string>({
               {options.map((option) => {
                 const selected = option.value === value;
                 return (
-                  <Pressable
+                  <PressableScale
                     key={option.value}
+                    scaleTo={0.98}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     onPress={() => {
                       onChange(option.value);
                       setOpen(false);
                     }}
-                    style={({ pressed }) => [
-                      styles.option,
-                      { backgroundColor: selected ? theme.primarySoft : pressed ? theme.surfaceMuted : 'transparent' },
-                    ]}>
+                    style={[styles.option, { backgroundColor: selected ? theme.primarySoft : 'transparent' }]}>
                     {option.icon && (
                       <Icon name={option.icon} size={18} color={selected ? 'primary' : 'textSecondary'} />
                     )}
@@ -86,7 +82,7 @@ export function Dropdown<T extends string>({
                       </AppText>
                     )}
                     {selected && <Icon name="checkmark" size={18} color="primary" />}
-                  </Pressable>
+                  </PressableScale>
                 );
               })}
             </ScrollView>

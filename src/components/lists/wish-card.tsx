@@ -1,5 +1,7 @@
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { PopIn, PressableScale } from '@/components/motion';
 
 import { AppText, Icon, type IconName } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -50,14 +52,15 @@ export function WishCard({ wish, coverUrl, onPress }: { wish: Wish; coverUrl?: s
   if (wish.remind_before !== null && !wish.done) meta.push({ icon: 'notifications-outline', label: '' });
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${categoryLabel(wish)}：${wish.title}`}
       onPress={onPress}
-      style={({ pressed }) => [
+      scaleTo={0.98}
+      style={[
         styles.card,
         {
-          backgroundColor: pressed ? theme.surfaceMuted : theme.surface,
+          backgroundColor: theme.surface,
           borderColor: theme.border,
           opacity: wish.done ? 0.85 : 1,
         },
@@ -65,9 +68,9 @@ export function WishCard({ wish, coverUrl, onPress }: { wish: Wish; coverUrl?: s
       <View style={styles.cover}>
         <WishCover wish={wish} url={coverUrl} />
         {wish.done && (
-          <View style={[styles.doneBadge, { backgroundColor: theme.primary }]}>
+          <PopIn style={[styles.doneBadge, { backgroundColor: theme.primary }]}>
             <Icon name="checkmark" size={14} color="onPrimary" />
-          </View>
+          </PopIn>
         )}
       </View>
 
@@ -103,7 +106,7 @@ export function WishCard({ wish, coverUrl, onPress }: { wish: Wish; coverUrl?: s
       <View style={styles.chevron}>
         <Icon name="chevron-forward" size={16} color="textTertiary" />
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
