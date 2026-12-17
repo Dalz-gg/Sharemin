@@ -5,7 +5,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { AppText } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePhotoUrls, type Photo } from '@/lib/albums';
 
@@ -57,6 +57,7 @@ export function PhotoGrid({
   likeCounts?: Record<string, number>;
   max?: number;
 }) {
+  const theme = useTheme();
   const [width, setWidth] = useState(0);
   const shown = max ? photos.slice(0, max) : photos;
   const urls = usePhotoUrls(shown.map((p) => p.thumb_path));
@@ -77,7 +78,7 @@ export function PhotoGrid({
               <StoredImage
                 path={photo.thumb_path}
                 url={urls[photo.thumb_path]}
-                style={[styles.tile, { width: size, height: size }]}
+                style={[styles.tile, { width: size, height: size, borderColor: theme.line }]}
                 label={photo.caption}
               />
               {!!likeCounts?.[photo.id] && <LikeBadge count={likeCounts[photo.id]} />}
@@ -92,7 +93,7 @@ function LikeBadge({ count }: { count: number }) {
   return (
     <PopIn style={styles.badge}>
       <Ionicons name="heart" size={11} color={ON_SCRIM} />
-      <AppText variant="small" style={[styles.badgeText, { color: ON_SCRIM }]}>
+      <AppText variant="meta" style={{ color: ON_SCRIM }}>
         {count}
       </AppText>
     </PopIn>
@@ -101,7 +102,8 @@ function LikeBadge({ count }: { count: number }) {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  tile: { borderRadius: Radius.small },
+  // 写真は角を丸めず、墨の細い枠で囲む
+  tile: { borderWidth: StyleSheet.hairlineWidth },
   badge: {
     position: 'absolute',
     right: Spacing.one,
@@ -109,10 +111,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: Radius.pill,
+    paddingHorizontal: 5,
     backgroundColor: SCRIM,
   },
-  badgeText: { fontSize: 11, lineHeight: 15 },
 });

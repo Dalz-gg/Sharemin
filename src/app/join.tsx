@@ -1,7 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, ErrorText, Screen, TextField } from '@/components/ui';
+import { AppText, Button, ErrorText, Highlight, Screen, TextField } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
+import { useFontNames } from '@/hooks/use-theme';
 import { toMessage } from '@/lib/errors';
 import { joinSpaceByCode } from '@/lib/spaces';
 
@@ -11,6 +14,7 @@ export default function JoinScreen() {
   const [code, setCode] = useState(params.code ?? '');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const fonts = useFontNames();
 
   async function submit() {
     setError(null);
@@ -28,19 +32,33 @@ export default function JoinScreen() {
 
   return (
     <Screen>
-      <AppText color="textSecondary">友達から届いた 8 文字の招待コードを入力してください。</AppText>
+      <View style={styles.head}>
+        <AppText variant="meta" color="textSecondary">
+          JOIN — INVITE CODE
+        </AppText>
+        <AppText variant="display">
+          <Highlight>招待コード</Highlight>で参加
+        </AppText>
+        <AppText color="textSecondary">友達から届いた 8 文字の招待コードを入力してください。</AppText>
+      </View>
       <TextField
         label="招待コード"
         value={code}
         onChangeText={setCode}
         autoCapitalize="characters"
         autoCorrect={false}
-        placeholder="例：AB12CD34"
+        placeholder="AB12CD34"
         maxLength={12}
         onSubmitEditing={submit}
+        // コードは等幅の書体で、1 文字ずつ見やすく
+        style={{ fontFamily: fonts.mono, fontSize: 20, letterSpacing: 4 }}
       />
       <ErrorText message={error} />
       <Button title="参加する" onPress={submit} loading={loading} />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  head: { gap: Spacing.one, marginTop: Spacing.two },
+});

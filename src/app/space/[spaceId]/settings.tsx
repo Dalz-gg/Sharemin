@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 
+import { MemberAvatar } from '@/components/member-avatar';
 import { FadeInView, PopIn } from '@/components/motion';
 import { SpaceAppearancePicker } from '@/components/space-appearance-picker';
 import {
@@ -10,14 +11,14 @@ import {
   Button,
   Card,
   ErrorText,
-  Icon,
   Screen,
   SectionTitle,
   SegmentedControl,
+  Tape,
   TextField,
 } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Spacing } from '@/constants/theme';
+import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { toMessage } from '@/lib/errors';
@@ -36,6 +37,7 @@ import {
 
 export default function SpaceSettingsScreen() {
   const theme = useTheme();
+  const fonts = useFontNames();
   const userId = useUserId();
   const { spaceId, space, members, reload, reloadMembers } = useSpace();
   const [name, setName] = useState(space?.name ?? '');
@@ -141,6 +143,7 @@ export default function SpaceSettingsScreen() {
       {/* 招待 */}
       <FadeInView index={0}>
         <Card style={styles.card}>
+          <Tape />
           <SectionTitle icon="paper-plane-outline" title={kind === 'pair' ? '相手を招待' : '友達を招待'} />
           <AppText color="textSecondary" variant="small">
             {kind === 'pair'
@@ -152,8 +155,12 @@ export default function SpaceSettingsScreen() {
           ) : invite ? (
             <>
               {/* コードを作り直したときも、ぽんっと出す */}
-              <PopIn key={invite.code} style={[styles.codeBox, { backgroundColor: theme.primarySoft }]}>
-                <AppText variant="display" color="primary" style={styles.code} selectable>
+              <PopIn key={invite.code} style={[styles.codeBox, { backgroundColor: theme.background, borderColor: theme.line }]}>
+                <AppText variant="meta" color="textSecondary" style={styles.codeLabel}>
+                  INVITE CODE
+                </AppText>
+                {/* 読み間違えないよう、等幅の書体で大きく */}
+                <AppText color="primary" style={[styles.code, { fontFamily: fonts.mono }]} selectable>
                   {invite.code}
                 </AppText>
               </PopIn>
@@ -209,18 +216,16 @@ export default function SpaceSettingsScreen() {
                   styles.memberRow,
                   index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
                 ]}>
-                <Icon
-                  name={member.role === 'owner' ? 'ribbon-outline' : 'person-outline'}
-                  size={18}
-                  color="textSecondary"
-                />
-                <AppText style={styles.flex} numberOfLines={1}>
-                  {member.profile?.display_name || '名前なし'}
-                  {member.user_id === userId ? '（自分）' : ''}
-                </AppText>
-                <AppText variant="small" color="textTertiary">
-                  {member.role === 'owner' ? 'オーナー' : 'メンバー'}
-                </AppText>
+                <MemberAvatar userId={member.user_id} name={member.profile?.display_name || '?'} size={32} />
+                <View style={styles.flex}>
+                  <AppText numberOfLines={1}>
+                    {member.profile?.display_name || '名前なし'}
+                    {member.user_id === userId ? '（自分）' : ''}
+                  </AppText>
+                  <AppText variant="meta" color={member.role === 'owner' ? 'primary' : 'textTertiary'}>
+                    {member.role === 'owner' ? 'OWNER' : 'MEMBER'}
+                  </AppText>
+                </View>
                 {isOwner && member.user_id !== userId && (
                   <Pressable accessibilityRole="button" onPress={() => kick(member)} hitSlop={8}>
                     <AppText variant="label" color="danger">
@@ -270,8 +275,9 @@ export default function SpaceSettingsScreen() {
 
 const styles = StyleSheet.create({
   card: { gap: Spacing.three },
-  codeBox: { borderRadius: Radius.medium, paddingVertical: Spacing.three },
-  code: { letterSpacing: 6, textAlign: 'center' },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 48 },
+  codeBox: { borderWidth: 1, borderStyle: 'dashed', paddingVertical: Spacing.three, gap: Spacing.one },
+  codeLabel: { textAlign: 'center' },
+  code: { fontSize: 28, lineHeight: 36, letterSpacing: 6, textAlign: 'center' },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56 },
   flex: { flex: 1 },
 });

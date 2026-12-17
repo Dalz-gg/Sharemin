@@ -28,8 +28,8 @@ import {
   SectionTitle,
   TextField,
 } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing, Typography } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { hardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme, useTypography } from '@/hooks/use-theme';
 import {
   addComment,
   deleteComment,
@@ -40,7 +40,7 @@ import {
   fetchPhoto,
   fetchPhotos,
   formatCommentTime,
-  formatPhotoDate,
+  formatDotDate,
   setLiked,
   subscribeToSpaceAlbums,
   updateAlbum,
@@ -60,6 +60,7 @@ import { useSpace } from '@/lib/space-context';
 export default function PhotoScreen() {
   const { photoId } = useLocalSearchParams<{ photoId: string }>();
   const theme = useTheme();
+  const type = useTypography();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const userId = useUserId();
@@ -236,7 +237,7 @@ export default function PhotoScreen() {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
       <Stack.Screen
         options={{
-          title: index >= 0 ? `${index + 1} / ${siblings.length}` : '',
+          title: index >= 0 ? `${String(index + 1).padStart(2, '0')} / ${String(siblings.length).padStart(2, '0')}` : '',
           headerRight: canDelete
             ? () => <IconButton name="trash-outline" label="写真を削除" color="danger" onPress={remove} />
             : undefined,
@@ -244,7 +245,7 @@ export default function PhotoScreen() {
       />
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
-        <View style={[styles.stage, { height: imageHeight, backgroundColor: theme.surfaceMuted }]}>
+        <View style={[styles.stage, { height: imageHeight, backgroundColor: theme.surfaceMuted, borderBottomColor: theme.line }]}>
           <StoredImage
             path={photo.storage_path}
             url={urls[photo.storage_path]}
@@ -261,10 +262,19 @@ export default function PhotoScreen() {
             <MemberAvatar userId={photo.uploaded_by} name={memberName(photo.uploaded_by)} size={36} />
             <View style={styles.flex}>
               <AppText variant="heading">{memberName(photo.uploaded_by)}</AppText>
-              <AppText variant="small" color="textSecondary">
-                {photo.taken_at ? '撮影' : '追加'}：{formatPhotoDate(shotDate)}
-                {album ? `・${album.title}` : ''}
-              </AppText>
+              <View style={styles.bylineMeta}>
+                <AppText variant="meta" color="primary">
+                  {photo.taken_at ? 'SHOT' : 'ADDED'}
+                </AppText>
+                <AppText variant="meta" color="textSecondary">
+                  {formatDotDate(shotDate)}
+                </AppText>
+                {album && (
+                  <AppText variant="small" color="textSecondary" numberOfLines={1} style={styles.flex}>
+                    {album.title}
+                  </AppText>
+                )}
+              </View>
             </View>
           </View>
 
@@ -317,7 +327,14 @@ export default function PhotoScreen() {
               accessibilityState={{ selected: liked }}
               onPress={toggleLike}
               scaleTo={0.92}
-              style={[styles.likeButton, { backgroundColor: liked ? theme.primarySoft : theme.surfaceMuted }]}>
+              style={[
+                styles.likeButton,
+                {
+                  backgroundColor: liked ? theme.primarySoft : theme.surface,
+                  borderColor: liked ? theme.primary : theme.line,
+                },
+                hardShadow(theme.shadow, 2),
+              ]}>
               {/* いいねしたら、ハートがぽんっと出る（key を変えて動きをやり直す） */}
               {liked ? (
                 <PopIn key="liked">
@@ -326,9 +343,14 @@ export default function PhotoScreen() {
               ) : (
                 <Icon name="heart-outline" size={20} color="textSecondary" />
               )}
-              <AppText variant="label" color={liked ? 'primary' : 'textSecondary'}>
-                いいね{likes.length ? ` ${likes.length}` : ''}
+              <AppText variant="label" color={liked ? 'primary' : 'text'}>
+                いいね
               </AppText>
+              {likes.length > 0 && (
+                <AppText variant="meta" color={liked ? 'primary' : 'textSecondary'}>
+                  {likes.length}
+                </AppText>
+              )}
             </PressableScale>
             {canManageAlbum && album?.cover_photo_id !== photo.id && (
               <Button
@@ -359,10 +381,10 @@ export default function PhotoScreen() {
             return (
               <FadeInView key={comment.id} index={i} style={styles.comment}>
                 <MemberAvatar userId={comment.user_id} name={memberName(comment.user_id)} size={32} />
-                <View style={[styles.commentBody, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <View style={[styles.commentBody, { backgroundColor: theme.surface, borderColor: theme.line }]}>
                   <View style={styles.commentHead}>
                     <AppText variant="label">{mine ? '自分' : memberName(comment.user_id)}</AppText>
-                    <AppText variant="small" color="textTertiary">
+                    <AppText variant="meta" color="textTertiary">
                       {formatCommentTime(comment.created_at)}
                     </AppText>
                     {(mine || isOwner) && (
@@ -389,8 +411,8 @@ export default function PhotoScreen() {
         style={[
           styles.composer,
           {
-            backgroundColor: theme.surface,
-            borderTopColor: theme.border,
+            backgroundColor: theme.background,
+            borderTopColor: theme.line,
             paddingBottom: Math.max(insets.bottom, Spacing.two) + Spacing.one,
           },
         ]}>
@@ -404,7 +426,11 @@ export default function PhotoScreen() {
             submitBehavior="submit"
             returnKeyType="send"
             maxLength={500}
-            style={[styles.composerInput, Typography.body, { color: theme.text, backgroundColor: theme.surfaceMuted }]}
+            style={[
+              styles.composerInput,
+              type.body,
+              { color: theme.text, backgroundColor: theme.surface, borderColor: theme.line },
+            ]}
           />
           <PressableScale
             accessibilityRole="button"
@@ -412,7 +438,10 @@ export default function PhotoScreen() {
             onPress={send}
             disabled={!draft.trim() || sending}
             scaleTo={0.9}
-            style={[styles.sendButton, { backgroundColor: theme.primary, opacity: !draft.trim() || sending ? 0.4 : 1 }]}>
+            style={[
+              styles.sendButton,
+              { backgroundColor: theme.primary, borderColor: theme.line, opacity: !draft.trim() || sending ? 0.4 : 1 },
+            ]}>
             <Icon name="arrow-up" size={20} color="onPrimary" />
           </PressableScale>
         </View>
@@ -438,7 +467,7 @@ function NavButton({ side, onPress }: { side: 'left' | 'right'; onPress: () => v
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   scroll: { paddingBottom: Spacing.four },
-  stage: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
+  stage: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', borderBottomWidth: 1 },
   inner: {
     width: '100%',
     maxWidth: MaxContentWidth,
@@ -447,6 +476,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   byline: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  bylineMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   captionEdit: { gap: Spacing.two },
   addCaption: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
@@ -456,7 +486,7 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     paddingHorizontal: Spacing.three,
     height: 40,
-    borderRadius: Radius.pill,
+    borderWidth: 1,
   },
   comment: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   commentBody: {
@@ -464,8 +494,7 @@ const styles = StyleSheet.create({
     gap: Spacing.half,
     padding: Spacing.two,
     paddingHorizontal: Spacing.three,
-    borderRadius: Radius.medium,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
   commentHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   commentDelete: { marginLeft: 'auto' },
@@ -475,7 +504,6 @@ const styles = StyleSheet.create({
     marginTop: -20,
     width: 40,
     height: 40,
-    borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: SCRIM,
@@ -496,8 +524,8 @@ const styles = StyleSheet.create({
     outlineStyle: 'solid',
     outlineWidth: 0,
     minHeight: 44,
-    borderRadius: Radius.pill,
+    borderWidth: 1,
     paddingHorizontal: Spacing.three,
   },
-  sendButton: { width: 44, height: 44, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  sendButton: { width: 44, height: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

@@ -4,13 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { PhotoGrid } from '@/components/photo-grid';
-import { AppText, Button, Card, EmptyState, ErrorText, IconButton, Loading, Screen } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { AppText, Button, Card, EmptyState, ErrorText, IconButton, Loading, Rule, Screen } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   fetchAlbum,
   fetchLikes,
   fetchPhotos,
+  formatDotDate,
   MAX_PHOTOS_PER_UPLOAD,
   subscribeToSpaceAlbums,
   uploadPhotos,
@@ -121,7 +122,8 @@ export default function AlbumScreen() {
     <Screen>
       <Stack.Screen
         options={{
-          title: album.title,
+          // 大きな題名は画面の中に出すので、上の帯は「アルバム」だけにする
+          title: 'アルバム',
           headerRight: canManage
             ? () => (
                 <IconButton
@@ -137,10 +139,21 @@ export default function AlbumScreen() {
       />
 
       <View style={styles.meta}>
+        {/* 枚数・日付は等幅の英数字で小さく添える */}
+        <View style={styles.metaRow}>
+          <AppText variant="meta" color="primary">
+            {String(photos.length).padStart(2, '0')} PHOTOS
+          </AppText>
+          <AppText variant="meta" color="textSecondary">
+            {formatDotDate(album.created_at)}
+          </AppText>
+        </View>
+        <AppText variant="display">{album.title}</AppText>
         {!!album.description && <AppText color="textSecondary">{album.description}</AppText>}
         <AppText variant="small" color="textTertiary">
-          {photos.length}枚・{memberName(album.created_by)}が作成
+          {memberName(album.created_by)}が作成
         </AppText>
+        <Rule thick />
       </View>
 
       <View style={styles.actions}>
@@ -167,10 +180,15 @@ export default function AlbumScreen() {
 
       {progress && (
         <Card style={styles.progressCard}>
-          <AppText variant="label" color="textSecondary">
-            写真を追加しています… {progress.done} / {progress.total}
-          </AppText>
-          <View style={[styles.track, { backgroundColor: theme.surfaceMuted }]}>
+          <View style={styles.metaRow}>
+            <AppText variant="label" color="textSecondary">
+              写真を追加しています…
+            </AppText>
+            <AppText variant="meta" color="textSecondary">
+              {progress.done} / {progress.total}
+            </AppText>
+          </View>
+          <View style={[styles.track, { backgroundColor: theme.surfaceMuted, borderColor: theme.line }]}>
             <View
               style={[
                 styles.bar,
@@ -207,9 +225,10 @@ export default function AlbumScreen() {
 
 const styles = StyleSheet.create({
   meta: { gap: Spacing.one },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.two },
   actions: { flexDirection: 'row', gap: Spacing.two },
   action: { flex: 1 },
   progressCard: { gap: Spacing.two },
-  track: { height: 6, borderRadius: Radius.pill, overflow: 'hidden' },
-  bar: { height: '100%', borderRadius: Radius.pill },
+  track: { height: 8, borderWidth: 1, overflow: 'hidden' },
+  bar: { height: '100%' },
 });

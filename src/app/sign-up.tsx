@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
 
 import { FadeInView } from '@/components/motion';
-import { AppText, Button, ErrorText, Screen, TextField } from '@/components/ui';
+import { AppText, Button, ErrorText, Highlight, Screen, TextField } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { notify } from '@/lib/confirm';
 import { toMessage } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
@@ -40,7 +42,13 @@ export default function SignUpScreen() {
 
   return (
     <Screen>
-      <FadeInView index={0}>
+      <FadeInView index={0} style={styles.head}>
+        <AppText variant="meta" color="textSecondary">
+          SIGN UP — 01
+        </AppText>
+        <AppText variant="display">
+          <Highlight>はじめまして。</Highlight>
+        </AppText>
         <AppText color="textSecondary">
           表示名は、スペースの友達に見える名前です。あとから変えられます。
         </AppText>
@@ -81,3 +89,7 @@ export default function SignUpScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  head: { gap: Spacing.one, marginTop: Spacing.two },
+});

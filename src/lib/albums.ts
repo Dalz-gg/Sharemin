@@ -399,6 +399,14 @@ export function formatPhotoDate(iso: string | null): string {
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }
 
+/** 「2026.12.17」の形の日付（等幅の英数字で小さく添える用） */
+export function formatDotDate(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+}
+
 /** コメントの時刻（今日なら時刻だけ） */
 export function formatCommentTime(iso: string): string {
   const d = new Date(iso);

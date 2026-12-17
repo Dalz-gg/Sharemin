@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { SpaceAppearancePicker } from '@/components/space-appearance-picker';
-import { AppText, Button, ErrorText, Screen, SegmentedControl, SpaceBadge, TextField } from '@/components/ui';
+import { AppText, Button, Card, ErrorText, Screen, SegmentedControl, SpaceBadge, Tape, TextField } from '@/components/ui';
 import { DEFAULT_SPACE_COLOR, DEFAULT_SPACE_ICON, Spacing } from '@/constants/theme';
 import { toMessage } from '@/lib/errors';
 import { createSpace, SpaceKindOrder, SpaceKinds, type SpaceKind } from '@/lib/spaces';
@@ -31,10 +31,19 @@ export default function NewSpaceScreen() {
 
   return (
     <Screen>
-      <View style={styles.preview}>
-        <SpaceBadge icon={icon} color={color} size={72} />
-        <AppText variant="title">{name.trim() || 'スペースの名前'}</AppText>
-      </View>
+      {/* できあがりの見本（テープで貼った札） */}
+      <Card style={styles.preview}>
+        <Tape />
+        <AppText variant="meta" color="textSecondary">
+          NEW SPACE — {kind === 'pair' ? '2' : 'GROUP'}
+        </AppText>
+        <View style={styles.previewRow}>
+          <SpaceBadge icon={icon} color={color} size={56} />
+          <AppText variant="display" style={styles.flex} numberOfLines={2}>
+            {name.trim() || 'スペースの名前'}
+          </AppText>
+        </View>
+      </Card>
 
       <View style={styles.kind}>
         <AppText variant="label" color="textSecondary">
@@ -71,5 +80,7 @@ export default function NewSpaceScreen() {
 
 const styles = StyleSheet.create({
   kind: { gap: Spacing.two },
-  preview: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
+  preview: { gap: Spacing.two, marginTop: Spacing.two },
+  previewRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  flex: { flex: 1 },
 });

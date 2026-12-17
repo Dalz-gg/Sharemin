@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
 
-import { Radius, SpaceIcons, SpaceTones, Spacing, type SpaceIconKey } from '@/constants/theme';
+import { hardShadow, SpaceIcons, SpaceTones, Spacing, type SpaceIconKey } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { PopIn, PressableScale } from './motion';
 import { AppText } from './ui';
+
+/** スペースの色（中くらいの濃さ）の上にのせるチェックの色。どのテーマでも白 */
+const ON_TONE = '#FFFFFF';
 
 /** スペースのアイコンと色を選ぶ部品 */
 export function SpaceAppearancePicker({
@@ -40,8 +43,9 @@ export function SpaceAppearancePicker({
                 styles.iconChoice,
                 {
                   backgroundColor: selected ? `${color}22` : theme.surface,
-                  borderColor: selected ? color : theme.border,
+                  borderColor: selected ? theme.line : theme.border,
                 },
+                selected && hardShadow(theme.shadow, 2),
               ]}>
               <Ionicons name={SpaceIcons[key]} size={22} color={selected ? color : theme.textSecondary} />
             </PressableScale>
@@ -63,11 +67,11 @@ export function SpaceAppearancePicker({
               accessibilityState={{ selected }}
               onPress={() => onChangeColor(tone.color)}
               scaleTo={0.9}
-              style={[styles.colorRing, { borderColor: selected ? tone.color : 'transparent' }]}>
+              style={[styles.colorRing, { borderColor: selected ? theme.line : 'transparent' }]}>
               <View style={[styles.colorDot, { backgroundColor: tone.color }]}>
                 {selected && (
                   <PopIn>
-                    <Ionicons name="checkmark" size={18} color="#FFFFFF" />
+                    <Ionicons name="checkmark" size={18} color={ON_TONE} />
                   </PopIn>
                 )}
               </View>
@@ -85,16 +89,15 @@ const styles = StyleSheet.create({
   iconChoice: {
     width: 48,
     height: 48,
-    borderRadius: Radius.medium,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  colorRing: { padding: 3, borderRadius: Radius.pill, borderWidth: 2 },
+  // 色は四角い色見本。選んだものは墨の枠で囲む
+  colorRing: { padding: 3, borderWidth: 1.5 },
   colorDot: {
     width: 34,
     height: 34,
-    borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
