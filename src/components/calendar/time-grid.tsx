@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
+import { PressableScale } from '@/components/motion';
 import { AppText, Icon } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -120,13 +121,13 @@ export function TimeGrid({
             return (
               <View key={key} style={styles.allDayCell}>
                 {shown.map((entry) => (
-                  <Pressable
+                  <PressableScale
                     key={entry.key}
                     accessibilityRole="button"
                     accessibilityLabel={entry.title}
                     onPress={() => onPressEntry(entry)}>
                     <EntryPill entry={entry} scale={scale} height={pillHeight} showTime={false} />
-                  </Pressable>
+                  </PressableScale>
                 ))}
                 {hidden > 0 && (
                   <AppText variant="small" color="textSecondary" style={styles.center}>
@@ -203,11 +204,12 @@ export function TimeGrid({
                 const fontSize = (many ? 10 : 12) * scale;
                 const color = ink(entry.color);
                 return (
-                  <Pressable
+                  <PressableScale
                     key={entry.key}
                     accessibilityRole="button"
                     accessibilityLabel={`${toTimeKey(entry.start)} ${entry.title}`}
                     onPress={() => onPressEntry(entry)}
+                    scaleTo={0.96}
                     style={[
                       styles.block,
                       // 重なる予定：列が少ないときは横に並べ、多いとき（せまいとき）は少しずらして重ねる
@@ -237,7 +239,7 @@ export function TimeGrid({
                         )}
                       </View>
                     </View>
-                  </Pressable>
+                  </PressableScale>
                 );
               })}
             </View>

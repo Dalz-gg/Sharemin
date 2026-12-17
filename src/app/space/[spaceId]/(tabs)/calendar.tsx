@@ -1,6 +1,7 @@
 import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import Animated, { FadeInLeft, FadeInRight, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MonthView } from '@/components/calendar/month-view';
@@ -8,6 +9,7 @@ import { EntryRow, GlassPill, openEntry, PillButton } from '@/components/calenda
 import { TimeGrid } from '@/components/calendar/time-grid';
 import { WeekStrip } from '@/components/calendar/week-strip';
 import { YearView } from '@/components/calendar/year-view';
+import { Durations, enterFade, FadeInView } from '@/components/motion';
 import { AppText, Icon, SectionTitle, type IconName } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -25,6 +27,16 @@ import { holidayNameByKey } from '@/lib/holidays';
 import { syncReminders } from '@/lib/reminders';
 import { useSpace } from '@/lib/space-context';
 import { subscribeToWishes } from '@/lib/wishes';
+
+/**
+ * 表示が入れ替わるときの動き
+ * 次へ動いたときは右から、前へ動いたときは左から、表示を変えたときはその場でふわっと出す
+ */
+function enterFor(direction: -1 | 0 | 1) {
+  if (direction === 1) return FadeInRight.duration(Durations.normal).reduceMotion(ReduceMotion.System);
+  if (direction === -1) return FadeInLeft.duration(Durations.normal).reduceMotion(ReduceMotion.System);
+  return enterFade();
+}
 
 /** 下に浮かぶボタンの分、表示の下に空けておく高さ */
 const BOTTOM_RESERVE = 68;
@@ -73,6 +85,8 @@ export default function CalendarTab() {
   const [warning, setWarning] = useState<string | null>(null);
   const [areaHeight, setAreaHeight] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  /** 最後に動いた向き（入れ替わるときの動きに使う） */
+  const [direction, setDirection] = useState<-1 | 0 | 1>(0);
 
   const anchor = fromDateKey(selected);
   const year = anchor.getFullYear();
@@ -138,10 +152,12 @@ export default function CalendarTab() {
   const byDay = useMemo(() => groupByDay(entries ?? []), [entries]);
 
   function setView(next: CalendarView, extra: Partial<{ daysCount: DaysCount; monthList: boolean }> = {}) {
+    setDirection(0);
     updateCalendarSettings({ view: next, ...extra });
   }
 
   function move(diff: number) {
+    setDirection(diff > 0 ? 1 : -1);
     if (view === 'year') {
       setSelected(toDateKey(new Date(year + diff, month, 1)));
     } else if (view === 'month') {
@@ -189,6 +205,12 @@ export default function CalendarTab() {
   const backLabel = view === 'days' ? `${month + 1}月` : view === 'month' ? `${year}年` : (space?.name ?? 'スペース');
   const selectedItems = byDay.get(selected) ?? [];
   const selectedHoliday = settings.showHolidays ? holidayNameByKey(selected) : null;
+  /** いま見ている期間（変わったら、表示を入れ替える動きを出す） */
+  const periodKey = `${view}:${view === 'year' ? year : view === 'month' ? `${year}-${month}` : fromKey}:${daysCount}`;
+  const selectDay = (key: string) => {
+    setDirection(0);
+    setSelected(key);
+  };
   const bigTitle = view === 'year' ? `${year}年` : view === 'month' ? `${month + 1}月` : null;
   const monthHeight = settings.monthList ? Math.round(areaHeight * 0.6) : areaHeight - BOTTOM_RESERVE;
 
@@ -212,9 +234,11 @@ export default function CalendarTab() {
         </View>
 
         {bigTitle && (
-          <AppText variant="display" style={styles.bigTitle}>
-            {bigTitle}
-          </AppText>
+          <Animated.View key={periodKey} entering={enterFor(direction)}>
+            <AppText variant="display" style={styles.bigTitle}>
+              {bigTitle}
+            </AppText>
+          </Animated.View>
         )}
         {view === 'days' && (
           <WeekStrip
@@ -222,7 +246,7 @@ export default function CalendarTab() {
             visibleKeys={visibleDays.map(toDateKey)}
             today={today}
             settings={settings}
-            onSelect={setSelected}
+            onSelect={selectDay}
           />
         )}
 
@@ -238,6 +262,7 @@ export default function CalendarTab() {
           onLayout={(e) => setAreaHeight(e.nativeEvent.layout.height)}
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}>
+          <Animated.View key={periodKey} entering={enterFor(direction)} style={styles.flex}>
           {view === 'year' && (
             <YearView
               year={year}
@@ -279,8 +304,10 @@ export default function CalendarTab() {
                   {entries !== null && selectedItems.length === 0 && (
                     <AppText color="textTertiary">この日の予定はありません。</AppText>
                   )}
-                  {selectedItems.map((entry) => (
-                    <EntryRow key={entry.key} entry={entry} spaceId={spaceId} scale={scale} />
+                  {selectedItems.map((entry, i) => (
+                    <FadeInView key={`${selected}:${entry.key}`} index={i}>
+                      <EntryRow entry={entry} spaceId={spaceId} scale={scale} />
+                    </FadeInView>
                   ))}
                 </ScrollView>
               )}
@@ -298,13 +325,14 @@ export default function CalendarTab() {
               onPressEntry={(entry) => openEntry(entry, spaceId)}
             />
           )}
+          </Animated.View>
         </View>
       </View>
 
       {/* 下に浮かぶボタン：今日 ／ カレンダーの設定・これからの予定 */}
       <View style={styles.bottomBar} pointerEvents="box-none">
         <GlassPill>
-          <PillButton text="今日" label="今日に戻る" onPress={() => setSelected(today)} />
+          <PillButton text="今日" label="今日に戻る" onPress={() => selectDay(today)} />
         </GlassPill>
         <GlassPill>
           <PillButton
@@ -325,7 +353,8 @@ export default function CalendarTab() {
       {/* 表示の切り替えメニュー */}
       <Modal transparent visible={menuOpen} animationType="fade" onRequestClose={() => setMenuOpen(false)}>
         <Pressable style={styles.flex} accessibilityLabel="メニューを閉じる" onPress={() => setMenuOpen(false)}>
-          <View
+          <Animated.View
+            entering={enterFade()}
             style={[styles.menu, { top: insets.top + 60, backgroundColor: theme.surface, borderColor: theme.border }]}>
             {MenuOptions.map((option) => {
               const current =
@@ -367,7 +396,7 @@ export default function CalendarTab() {
               <Icon name="options-outline" size={18} color="textSecondary" />
               <AppText>カレンダーの設定</AppText>
             </Pressable>
-          </View>
+          </Animated.View>
         </Pressable>
       </Modal>
     </View>

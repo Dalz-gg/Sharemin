@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { EventRow } from '@/components/event-row';
+import { FadeInView } from '@/components/motion';
 import { AppText, EmptyState, ErrorText, Screen, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { toMessage } from '@/lib/errors';
@@ -81,8 +82,10 @@ export default function CalendarSearchScreen() {
       )}
 
       <View style={styles.list}>
-        {results?.map((o) => (
-          <EventRow key={o.key} occurrence={o} showDate />
+        {results?.map((o, i) => (
+          <FadeInView key={o.key} index={i}>
+            <EventRow occurrence={o} showDate />
+          </FadeInView>
         ))}
       </View>
     </Screen>

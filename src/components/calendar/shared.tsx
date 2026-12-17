@@ -5,8 +5,9 @@
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { router } from 'expo-router';
 import type { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { PressableScale } from '@/components/motion';
 import { AppText, Card, Icon, type IconName } from '@/components/ui';
 import { mix, Radius, Spacing, ThemeSeeds } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -122,15 +123,17 @@ export function PillButton({
   onPress: () => void;
 }) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={6}
-      style={({ pressed }) => [styles.pillButton, pressed && { opacity: 0.55 }]}>
+      scaleTo={0.88}
+      dimTo={0.6}
+      style={styles.pillButton}>
       {icon && <Icon name={icon} size={22} />}
       {text && <AppText variant="heading">{text}</AppText>}
-    </Pressable>
+    </PressableScale>
   );
 }
 
