@@ -31,8 +31,8 @@ import MemoEditor, {
 import { MemberAvatar, memberTone } from '@/components/member-avatar';
 import { MemoTextColors } from '@/lib/memo-format';
 import { AppText, ErrorText, Icon, Loading, type IconName } from '@/components/ui';
-import { FontFamily, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { hardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { deleteDocument, fetchDocument, formatUpdated, updateDocument, type Document } from '@/lib/documents';
@@ -44,6 +44,7 @@ const SAVE_DELAY = 700;
 
 export default function MemoScreen() {
   const theme = useTheme();
+  const fontNames = useFontNames();
   const insets = useSafeAreaInsets();
   const userId = useUserId();
   const { spaceId, members, memberName } = useSpace();
@@ -253,7 +254,7 @@ export default function MemoScreen() {
           }}
         />
         <View style={styles.flex} />
-        <View style={[styles.pill, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.pill, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow, 3)]}>
           <PillButton icon="people-outline" label="参加者" onPress={() => setSheet('people')} badge={present.length} />
           <PillButton icon="share-outline" label="共有" onPress={shareMemo} />
           <PillButton icon="ellipsis-horizontal" label="その他" onPress={() => setSheet('more')} />
@@ -263,7 +264,7 @@ export default function MemoScreen() {
             accessibilityRole="button"
             accessibilityLabel="完了"
             onPress={done}
-            style={[styles.doneButton, { backgroundColor: theme.primary }]}>
+            style={[styles.doneButton, { backgroundColor: theme.primary, borderColor: theme.line }, hardShadow(theme.shadow, 3)]}>
             <Ionicons name="checkmark" size={28} color={theme.onPrimary} />
           </Pressable>
         )}
@@ -320,9 +321,10 @@ export default function MemoScreen() {
               muted: theme.textTertiary,
               background: theme.background,
               primary: theme.primary,
-              quote: theme.border,
+              quote: theme.line,
               check: theme.primary,
             }}
+            fonts={{ regular: fontNames.regular, bold: fontNames.bold, display: fontNames.display }}
             onChange={onChange}
             onFocusChange={onFocusChange}
             onFormatState={onFormatState}
@@ -341,7 +343,7 @@ export default function MemoScreen() {
                 <FormatPanel format={format} run={run} onClose={() => setPanel(false)} />
               </FadeInView>
             )}
-            <View style={[styles.toolbar, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View style={[styles.toolbar, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow, 3)]}>
               <ToolButton
                 label="Aa"
                 text
@@ -382,8 +384,8 @@ export default function MemoScreen() {
         <FadeInView
           style={[
             styles.toast,
-            { bottom: insets.bottom + Spacing.three, backgroundColor: theme.surface, borderColor: theme.border },
-          ]}>
+            { bottom: insets.bottom + Spacing.three, backgroundColor: theme.surface, borderColor: theme.line },
+          , hardShadow(theme.shadow)]}>
           <MemberAvatar userId={toast.by} name={memberName(toast.by)} size={30} />
           <View style={styles.flex}>
             <AppText variant="label">{`${memberName(toast.by)}さんが編集をしました。`}</AppText>
@@ -567,6 +569,7 @@ function PillButton({
   badge?: number;
 }) {
   const theme = useTheme();
+  const fonts = useFontNames();
   return (
     <Pressable
       accessibilityRole="button"
@@ -577,7 +580,7 @@ function PillButton({
       <Ionicons name={icon} size={23} color={theme.text} />
       {badge ? (
         <View style={[styles.badge, { backgroundColor: theme.primary }]}>
-          <Text style={[styles.badgeText, { color: theme.onPrimary }]}>{badge}</Text>
+          <Text style={[styles.badgeText, { color: theme.onPrimary, fontFamily: fonts.mono }]}>{badge}</Text>
         </View>
       ) : null}
     </Pressable>
@@ -611,6 +614,7 @@ function ToolButton({
   onPress: () => void;
 }) {
   const theme = useTheme();
+  const fonts = useFontNames();
   return (
     <Pressable
       accessibilityRole="button"
@@ -624,7 +628,7 @@ function ToolButton({
         <Text
           style={[
             styles.toolText,
-            { color: active ? theme.primary : theme.text, fontFamily: bold ? FontFamily.bold : FontFamily.regular },
+            { color: active ? theme.primary : theme.text, fontFamily: bold ? fonts.bold : fonts.regular },
           ]}>
           {label}
         </Text>
@@ -646,6 +650,7 @@ function FormatPanel({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const fonts = useFontNames();
   const [colors, setColors] = useState(false);
   const blocks: { key: MemoCommand; label: string; size: number }[] = [
     { key: 'title', label: 'タイトル', size: 22 },
@@ -655,7 +660,7 @@ function FormatPanel({
   ];
   const groupStyle = [styles.group, { backgroundColor: theme.surfaceMuted }];
   return (
-    <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+    <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
       <View style={styles.panelHead}>
         <AppText variant="title" style={styles.flex}>
           フォーマット
@@ -664,7 +669,7 @@ function FormatPanel({
           accessibilityRole="button"
           accessibilityLabel="閉じる"
           onPress={onClose}
-          style={[styles.panelClose, { backgroundColor: theme.surfaceMuted }]}>
+          style={[styles.panelClose, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line }]}>
           <Ionicons name="close" size={22} color={theme.text} />
         </Pressable>
       </View>
@@ -682,7 +687,7 @@ function FormatPanel({
               onPress={() => run(b.key)}
               style={[styles.blockItem, active && { backgroundColor: theme.primary }]}>
               <Text
-                style={{ fontFamily: FontFamily.bold, fontSize: b.size, color: active ? theme.onPrimary : theme.text }}>
+                style={{ fontFamily: fonts.display, fontSize: b.size, color: active ? theme.onPrimary : theme.text }}>
                 {b.label}
               </Text>
             </Pressable>
@@ -693,7 +698,7 @@ function FormatPanel({
       <View style={styles.panelRow}>
         <View style={[groupStyle, styles.flex2]}>
           <GroupButton label="太字" onPress={() => run('bold')} active={format?.bold}>
-            <Text style={[styles.fmtText, { color: theme.text, fontFamily: FontFamily.bold }]}>B</Text>
+            <Text style={[styles.fmtText, { color: theme.text, fontFamily: fonts.bold }]}>B</Text>
           </GroupButton>
           <GroupButton label="斜体" onPress={() => run('italic')} active={format?.italic}>
             <Text style={[styles.fmtText, { color: theme.text, fontStyle: 'italic' }]}>I</Text>
@@ -797,7 +802,7 @@ function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () =
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel="閉じる" style={styles.backdrop} onPress={onClose} />
       <View style={[styles.sheetWrap, { paddingTop: insets.top + 64 }]} pointerEvents="box-none">
-        <View style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.border }]}>
+        <View style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.line }, hardShadow(theme.shadow)]}>
           <ScrollView contentContainerStyle={styles.sheetContent}>{children}</ScrollView>
         </View>
       </View>
@@ -849,7 +854,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
-  circle: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 46, height: 46, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -860,18 +865,18 @@ const styles = StyleSheet.create({
   },
   pillButton: { paddingHorizontal: Spacing.three - 2, height: 46, alignItems: 'center', justifyContent: 'center' },
   badge: {
+    borderRadius: Radius.round,
     position: 'absolute',
     top: 6,
     right: 6,
     minWidth: 16,
     height: 16,
-    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  badgeText: { fontSize: 10, fontFamily: FontFamily.bold },
-  doneButton: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 10 },
+  doneButton: { width: 46, height: 46, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -900,7 +905,6 @@ const styles = StyleSheet.create({
   toolButton: {
     minWidth: 40,
     height: 38,
-    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 6,
@@ -908,16 +912,14 @@ const styles = StyleSheet.create({
   toolText: { fontSize: 18 },
   panel: {
     borderWidth: 1,
-    borderRadius: 28,
     padding: Spacing.three,
     gap: Spacing.three,
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
-    boxShadow: '0px 6px 24px rgba(0,0,0,0.2)',
   },
   panelHead: { flexDirection: 'row', alignItems: 'center' },
-  panelClose: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  panelClose: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   blockRow: { borderRadius: Radius.pill, padding: 4, gap: 2, alignItems: 'center' },
   blockItem: { paddingHorizontal: Spacing.three, height: 44, borderRadius: Radius.pill, justifyContent: 'center' },
   panelRow: { flexDirection: 'row', gap: Spacing.two },
@@ -925,7 +927,7 @@ const styles = StyleSheet.create({
   groupButton: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   fmtText: { fontSize: 20 },
   colorRow: { height: 46 },
-  colorDot: { width: 22, height: 22, borderRadius: 11 },
+  colorDot: { width: 22, height: 22 },
   toast: {
     position: 'absolute',
     left: Spacing.three,
@@ -939,11 +941,10 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two + 2,
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
-    boxShadow: '0px 6px 20px rgba(0,0,0,0.18)',
   },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheetWrap: { flex: 1, alignItems: 'center', paddingHorizontal: Spacing.three },
-  sheet: { width: '100%', maxWidth: 420, maxHeight: '80%', borderRadius: 28, borderWidth: 1, overflow: 'hidden' },
+  sheet: { width: '100%', maxWidth: 420, maxHeight: '80%', borderWidth: 1.5 },
   sheetContent: { padding: Spacing.three, gap: Spacing.three },
   card: { borderWidth: 1, borderRadius: Radius.large, padding: Spacing.three, gap: Spacing.two + 2 },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },

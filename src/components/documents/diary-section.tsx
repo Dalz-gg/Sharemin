@@ -15,8 +15,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MemberAvatar } from '@/components/member-avatar';
 import { MoodMark } from '@/components/mood-mark';
 import { AppText, EmptyState, ErrorText, Icon, type IconName } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing, Typography } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { hardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useTheme, useTypography } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import {
   fetchDiaryBookmarks,
@@ -388,7 +388,7 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
             accessibilityLabel="日記をさがす"
             onPress={() => setPanel('search')}
             scaleTo={0.92}
-            style={[styles.fab, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            style={[styles.fab, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
             <Icon name="search" size={24} />
           </PressableScale>
         </PopIn>
@@ -398,7 +398,7 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
             accessibilityLabel="今日の日記を書く"
             onPress={writeToday}
             scaleTo={0.92}
-            style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.primary }]}>
+            style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.line }, hardShadow(theme.shadow)]}>
             <Icon name="add" size={32} color="onPrimary" />
           </PressableScale>
         </PopIn>
@@ -588,7 +588,7 @@ function MoodCalendar({
                       style={{
                         width: circle,
                         height: circle,
-                        borderRadius: circle / 2,
+                        borderRadius: Radius.round,
                         borderWidth: isToday ? 2.5 : 1.5,
                         borderColor: isToday ? theme.primary : theme.border,
                         opacity: future ? 0.6 : 1,
@@ -601,7 +601,7 @@ function MoodCalendar({
           </View>
         )}
 
-        <View style={[styles.summary, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <View style={[styles.summary, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
           {top ? (
             <MoodMark mood={top.mood} size={34} />
           ) : (
@@ -662,6 +662,7 @@ function ListPanel({
             styles.panel,
             {
               backgroundColor: theme.background,
+              borderColor: theme.line,
               paddingBottom: insets.bottom + Spacing.three,
             },
           ]}>
@@ -712,6 +713,7 @@ function MonthList({ current, onPick }: { current: { y: number; m: number }; onP
 
 function SearchList({ docs, onOpen }: { docs: Document[]; onOpen: (doc: Document) => void }) {
   const theme = useTheme();
+  const type = useTypography();
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
   const results = q ? docs.filter((d) => `${d.title}\n${d.body}`.toLowerCase().includes(q)) : [];
@@ -725,7 +727,7 @@ function SearchList({ docs, onOpen }: { docs: Document[]; onOpen: (doc: Document
           autoFocus
           placeholder="ことばで日記をさがす"
           placeholderTextColor={theme.textTertiary}
-          style={[styles.flex, Typography.body, styles.searchInput, { color: theme.text }]}
+          style={[styles.flex, type.body, styles.searchInput, { color: theme.text }]}
         />
       </View>
       {q ? (
@@ -804,8 +806,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    borderWidth: 1,
-    borderRadius: Radius.large + 8,
+    borderWidth: 1.5,
     padding: Spacing.three + 2,
     marginTop: Spacing.three,
     marginHorizontal: Spacing.two,
@@ -832,16 +833,15 @@ const styles = StyleSheet.create({
     borderTopRightRadius: Radius.medium,
   },
   cell: { alignItems: 'center', justifyContent: 'center', borderRightWidth: 1 },
-  dot: { width: 14, height: 14, borderRadius: 7 },
+  dot: { width: 12, height: 12, borderRadius: Radius.round },
   hint: { textAlign: 'center', marginTop: Spacing.three },
   fab: {
-    width: 64,
-    height: 64,
-    borderRadius: 22,
-    borderWidth: 1,
+    width: 60,
+    height: 60,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0px 4px 14px rgba(0,0,0,0.18)',
+    
   },
   fabLeft: { position: 'absolute', bottom: Spacing.three, left: Spacing.three },
   fabRight: { position: 'absolute', bottom: Spacing.three, right: Spacing.three },
@@ -856,8 +856,7 @@ const styles = StyleSheet.create({
   panelWrap: { flex: 1, justifyContent: 'flex-end' },
   panel: {
     height: '75%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopWidth: 1.5,
     padding: Spacing.four - 4,
     gap: Spacing.three,
     width: '100%',

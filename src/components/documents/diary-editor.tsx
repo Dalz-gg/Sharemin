@@ -10,9 +10,9 @@ import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MoodPicker } from '@/components/mood-mark';
-import { AppText, ErrorText, Icon } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing, Typography } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { AppText, ErrorText, Icon, SectionTitle } from '@/components/ui';
+import { hardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useTheme, useTypography } from '@/hooks/use-theme';
 import { usePhotoUrls } from '@/lib/albums';
 import { useUserId } from '@/lib/auth';
 import { diaryPhotos, MAX_DIARY_PHOTOS } from '@/lib/diary';
@@ -33,6 +33,7 @@ import { useSpace } from '@/lib/space-context';
 
 export function DiaryEditor({ doc, date }: { doc: Document | null; date: string }) {
   const theme = useTheme();
+  const type = useTypography();
   const insets = useSafeAreaInsets();
   const userId = useUserId();
   const { spaceId } = useSpace();
@@ -122,15 +123,15 @@ export function DiaryEditor({ doc, date }: { doc: Document | null; date: string 
       />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.inner}>
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
             <AppText variant="heading" style={styles.center}>
               今日はどんな一日でしたか？
             </AppText>
             <MoodPicker value={mood} onChange={setMood} />
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText variant="heading">日記</AppText>
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+            <SectionTitle title="日記" />
             <TextInput
               value={body}
               onChangeText={setBody}
@@ -138,7 +139,7 @@ export function DiaryEditor({ doc, date }: { doc: Document | null; date: string 
               maxLength={5000}
               placeholder="日記を書く"
               placeholderTextColor={theme.textTertiary}
-              style={[styles.input, Typography.body, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+              style={[styles.input, type.body, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
             />
             <View style={styles.switchRow}>
               <Icon name="lock-closed-outline" size={18} color="textSecondary" />
@@ -155,8 +156,8 @@ export function DiaryEditor({ doc, date }: { doc: Document | null; date: string 
             </AppText>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <AppText variant="heading">写真</AppText>
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+            <SectionTitle title="写真" />
             <View style={styles.photoRow}>
               {photos.map((photo, i) => {
                 const url = urls[photo.thumb ?? photo.path];
@@ -217,7 +218,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.one },
   scroll: { flexGrow: 1 },
   inner: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', padding: Spacing.three, gap: Spacing.three },
-  card: { borderWidth: 1, borderRadius: Radius.large + 8, padding: Spacing.four - 4, gap: Spacing.three },
+  card: { borderWidth: 1.5, padding: Spacing.four - 4, gap: Spacing.three },
   input: {
     minHeight: 110,
     borderWidth: 1.5,
@@ -237,7 +238,6 @@ const styles = StyleSheet.create({
     right: 4,
     width: 22,
     height: 22,
-    borderRadius: 11,
     backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center',
     justifyContent: 'center',

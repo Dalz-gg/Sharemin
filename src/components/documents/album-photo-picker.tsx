@@ -206,7 +206,6 @@ const styles = StyleSheet.create({
     right: 4,
     minWidth: 24,
     height: 24,
-    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

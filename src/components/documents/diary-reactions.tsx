@@ -144,7 +144,6 @@ export function ReactionBadge({ reactions, size = 20 }: { reactions: DiaryReacti
         {
           minWidth: size,
           height: size,
-          borderRadius: size / 2,
           backgroundColor: theme.surface,
           borderColor: theme.border,
         },

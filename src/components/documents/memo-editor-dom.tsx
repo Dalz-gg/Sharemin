@@ -64,6 +64,8 @@ type Props = {
   editable: boolean;
   placeholder: string;
   colors: { text: string; muted: string; background: string; primary: string; quote: string; check: string };
+  /** アプリで選んでいる書体（expo-font の名前。例：ZenKakuGothicNew_400Regular） */
+  fonts: { regular: string; bold: string; display: string };
   onChange: (html: string, text: string) => Promise<void>;
   onFocusChange: (focused: boolean) => Promise<void>;
   onFormatState: (state: MemoFormatState) => Promise<void>;
@@ -120,6 +122,53 @@ function currentBlock(root: HTMLElement): HTMLElement | null {
   return null;
 }
 
+const GOOGLE_FAMILIES: Record<string, string> = {
+  ZenKakuGothicNew: 'Zen Kaku Gothic New',
+  ZenOldMincho: 'Zen Old Mincho',
+  ZenMaruGothic: 'Zen Maru Gothic',
+  KleeOne: 'Klee One',
+  IBMPlexMono: 'IBM Plex Mono',
+};
+
+/** 'ZenOldMincho_900Black' → { family: 'Zen Old Mincho', weight: 900 } */
+function googleFont(name: string): { family: string; weight: number } {
+  const [base, style = ''] = name.split('_');
+  const family = GOOGLE_FAMILIES[base] ?? base.replace(/([a-z])([A-Z])/g, '$1 $2');
+  const weight = Number(style.match(/^\d+/)?.[0] ?? 400);
+  return { family, weight };
+}
+
+/**
+ * 書体の CSS
+ * Web 版ではアプリが読み込んだ書体（expo-font の名前）をそのまま使い、
+ * スマホの中のブラウザでは Google Fonts から同じ書体を読み込む
+ */
+function fontCss(fonts: Props['fonts']): { link: string | null; body: string; heading: string; bold: string } {
+  const inApp = typeof window !== 'undefined' && Boolean((window as unknown as { ReactNativeWebView?: unknown }).ReactNativeWebView);
+  if (!inApp) {
+    return {
+      link: null,
+      body: `font-family: '${fonts.regular}', sans-serif; font-weight: normal;`,
+      heading: `font-family: '${fonts.display}', serif; font-weight: normal;`,
+      bold: `font-family: '${fonts.bold}', sans-serif; font-weight: normal;`,
+    };
+  }
+  const r = googleFont(fonts.regular);
+  const b = googleFont(fonts.bold);
+  const d = googleFont(fonts.display);
+  const byFamily = new Map<string, Set<number>>();
+  for (const f of [r, b, d]) byFamily.set(f.family, (byFamily.get(f.family) ?? new Set()).add(f.weight));
+  const query = [...byFamily.entries()]
+    .map(([family, weights]) => `family=${family.replace(/ /g, '+')}:wght@${[...weights].sort((x, y) => x - y).join(';')}`)
+    .join('&');
+  return {
+    link: `https://fonts.googleapis.com/css2?${query}&display=swap`,
+    body: `font-family: '${r.family}', sans-serif; font-weight: ${r.weight};`,
+    heading: `font-family: '${d.family}', serif; font-weight: ${d.weight};`,
+    bold: `font-family: '${b.family}', sans-serif; font-weight: ${b.weight};`,
+  };
+}
+
 export default function MemoEditor({
   ref,
   initialHtml,
@@ -131,6 +180,7 @@ export default function MemoEditor({
   editable,
   placeholder,
   colors,
+  fonts,
   onChange,
   onFocusChange,
   onFormatState,
@@ -358,6 +408,7 @@ export default function MemoEditor({
   );
 
   const c = colors;
+  const f = fontCss(fonts);
   const highlightCss = showHighlights
     ? people
         .filter((p) => p.id !== userId)
@@ -371,15 +422,17 @@ export default function MemoEditor({
 
   return (
     <div style={{ minHeight: '100%', background: c.background }}>
+      {f.link && <link rel="stylesheet" href={f.link} />}
       <style>{`
         html, body { margin: 0; background: ${c.background}; -webkit-text-size-adjust: 100%; }
         .memo { outline: none; min-height: 70vh; padding: 8px 20px 160px; color: ${c.text};
-          font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif; font-size: 17px; line-height: 1.6;
+          ${f.body} font-size: 17px; line-height: 1.7;
           caret-color: ${c.primary}; word-break: break-word; -webkit-user-select: text; user-select: text; }
         .memo:empty::before { content: attr(data-placeholder); color: ${c.muted}; }
-        .memo h1 { font-size: 28px; line-height: 1.3; margin: 6px 0 10px; font-weight: 800; }
-        .memo h2 { font-size: 22px; line-height: 1.35; margin: 10px 0 4px; font-weight: 700; }
-        .memo h3 { font-size: 18px; line-height: 1.4; margin: 8px 0 2px; font-weight: 700; }
+        .memo h1 { ${f.heading} font-size: 28px; line-height: 1.3; margin: 6px 0 10px; padding-bottom: 6px; border-bottom: 2px solid ${c.quote}; }
+        .memo h2 { ${f.heading} font-size: 22px; line-height: 1.35; margin: 10px 0 4px; }
+        .memo h3 { ${f.bold} font-size: 18px; line-height: 1.4; margin: 8px 0 2px; }
+        .memo b, .memo strong { ${f.bold} }
         .memo div, .memo p { margin: 0; }
         .memo ul, .memo ol { margin: 0; padding-left: 26px; }
         .memo ul.dash { list-style: none; }

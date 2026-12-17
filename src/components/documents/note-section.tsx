@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { FadeInView, PressableScale } from '@/components/motion';
-import { AppText, Button, EmptyState, Icon } from '@/components/ui';
+import { AppText, Button, EmptyState, Icon, Tape } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePhotoUrls } from '@/lib/albums';
@@ -76,6 +76,8 @@ function NoteCover({
       style={[styles.card, { width }]}>
       <View>
         <NotePageView page={page} width={width} urls={urls} thumbs showEmpty={false} />
+        {/* マスキングテープで留めたように */}
+        <Tape width={Math.min(64, width * 0.38)} style={{ left: width * 0.3 }} />
         {/* 本の背のような帯 */}
         <View style={[styles.spine, { backgroundColor: theme.primary }]} />
         {pageCount > 1 && (
@@ -110,8 +112,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: 5,
     opacity: 0.75,
-    borderTopLeftRadius: 4,
-    borderBottomLeftRadius: 4,
   },
   pages: {
     position: 'absolute',

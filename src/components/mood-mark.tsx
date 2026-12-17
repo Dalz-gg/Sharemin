@@ -5,7 +5,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { Moods, MoodOrder, type MoodKey } from '@/lib/documents';
 
@@ -91,7 +91,7 @@ export function MoodPlaceholder({ size = 40, highlight }: { size?: number; highl
   return (
     <View style={[styles.badge, { width: size, height: size }]}>
       <View
-        style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: highlight ? theme.primary : theme.border, opacity: highlight ? 0.45 : 1 }}
+        style={{ width: dot, height: dot, borderRadius: Radius.round, backgroundColor: highlight ? theme.primary : theme.border, opacity: highlight ? 0.45 : 1 }}
       />
     </View>
   );

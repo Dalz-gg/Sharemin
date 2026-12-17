@@ -67,7 +67,7 @@ export function NoteReader({
       />
 
       <View style={styles.header}>
-        <AppText variant="title">{doc.title}</AppText>
+        <AppText variant="display">{doc.title}</AppText>
         <View style={styles.meta}>
           <Icon name="person-outline" size={14} color="textTertiary" />
           <AppText variant="small" color="textSecondary">
@@ -121,10 +121,10 @@ export function NoteReader({
                 ref={(view) => {
                   pageRefs.current[i] = view as PageNode | null;
                 }}>
-                <NotePageView page={page} width={width} urls={urls} showEmpty={false} rounded={false} />
+                <NotePageView page={page} width={width} urls={urls} showEmpty={false} />
               </View>
-              <AppText variant="small" color="textTertiary" style={styles.pageNumber}>
-                {i + 1} / {pages.length}
+              <AppText variant="meta" color="textTertiary" style={styles.pageNumber}>
+                {`${String(i + 1).padStart(2, '0')} / ${String(pages.length).padStart(2, '0')}`}
               </AppText>
             </View>
           ))

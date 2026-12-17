@@ -9,15 +9,16 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 
 import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { MemberAvatar } from '@/components/member-avatar';
-import { AppText, EmptyState, Icon } from '@/components/ui';
-import { Radius, Spacing, Typography } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { AppText, Card, EmptyState, Icon, SectionTitle } from '@/components/ui';
+import { hardShadow, Radius, Spacing } from '@/constants/theme';
+import { useTheme, useTypography } from '@/hooks/use-theme';
 import { DocumentKinds, formatUpdated, type Document } from '@/lib/documents';
 import { memoLastEditor, splitMemoText } from '@/lib/memos';
 import { useSpace } from '@/lib/space-context';
 
 export function MemoSection({ docs }: { docs: Document[] }) {
   const theme = useTheme();
+  const type = useTypography();
   const { spaceId } = useSpace();
   const [query, setQuery] = useState('');
 
@@ -32,14 +33,14 @@ export function MemoSection({ docs }: { docs: Document[] }) {
   return (
     <View style={styles.root}>
       <ScrollView style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={[styles.search, { backgroundColor: theme.surfaceMuted }]}>
+        <View style={[styles.search, { backgroundColor: theme.surface, borderColor: theme.line }]}>
           <Icon name="search" size={18} color="textTertiary" />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="メモをさがす"
             placeholderTextColor={theme.textTertiary}
-            style={[styles.searchInput, Typography.body, { color: theme.text }]}
+            style={[styles.searchInput, type.body, { color: theme.text }]}
           />
         </View>
 
@@ -78,7 +79,7 @@ export function MemoSection({ docs }: { docs: Document[] }) {
           accessibilityLabel="新しいメモ"
           onPress={() => open('new')}
           scaleTo={0.92}
-          style={[styles.fab, { backgroundColor: theme.primary }]}>
+          style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.line }, hardShadow(theme.shadow)]}>
           <Icon name="create-outline" size={28} color="onPrimary" />
         </PressableScale>
       </PopIn>
@@ -97,27 +98,19 @@ function MemoGroup({
   docs: Document[];
   onOpen: (id: string) => void;
 }) {
-  const theme = useTheme();
   return (
     <View style={styles.group}>
-      {title !== '' && (
-        <View style={styles.groupTitle}>
-          {icon && <Icon name={icon} size={14} color="textSecondary" />}
-          <AppText variant="heading" color="textSecondary">
-            {title}
-          </AppText>
-        </View>
-      )}
-      <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      {title !== '' && <SectionTitle icon={icon} title={title} right={<AppText variant="meta" color="textTertiary">{String(docs.length).padStart(2, '0')}</AppText>} />}
+      <Card style={styles.card}>
         {docs.map((doc, i) => (
-          <MemoRow key={doc.id} doc={doc} last={i === docs.length - 1} onPress={() => onOpen(doc.id)} />
+          <MemoRow key={doc.id} doc={doc} index={i} last={i === docs.length - 1} onPress={() => onOpen(doc.id)} />
         ))}
-      </View>
+      </Card>
     </View>
   );
 }
 
-function MemoRow({ doc, last, onPress }: { doc: Document; last: boolean; onPress: () => void }) {
+function MemoRow({ doc, index, last, onPress }: { doc: Document; index: number; last: boolean; onPress: () => void }) {
   const theme = useTheme();
   const { memberName } = useSpace();
   const { title, rest } = splitMemoText(doc.body);
@@ -129,6 +122,9 @@ function MemoRow({ doc, last, onPress }: { doc: Document; last: boolean; onPress
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.surfaceMuted }]}>
       <View
         style={[styles.rowInner, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
+        <AppText variant="meta" color="textTertiary" style={styles.index}>
+          {String(index + 1).padStart(2, '0')}
+        </AppText>
         <View style={styles.flex}>
           <AppText variant="heading" numberOfLines={1}>
             {doc.title.trim() || title || '新規メモ'}
@@ -170,7 +166,9 @@ const styles = StyleSheet.create({
   scroll: { gap: Spacing.three, paddingBottom: 110 },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
+  index: { width: 22 },
   search: {
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
@@ -179,8 +177,7 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, paddingVertical: Spacing.two + 2, outlineStyle: 'solid', outlineWidth: 0 },
   group: { gap: Spacing.two },
-  groupTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.one },
-  card: { borderWidth: 1, borderRadius: Radius.large, overflow: 'hidden' },
+  card: { padding: 0 },
   row: { paddingLeft: Spacing.three },
   rowInner: {
     flexDirection: 'row',
@@ -192,11 +189,11 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: 2 },
   fabWrap: { position: 'absolute', right: 0, bottom: Spacing.three },
   fab: {
-    width: 60,
-    height: 60,
-    borderRadius: 22,
+    width: 58,
+    height: 58,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0px 4px 14px rgba(0,0,0,0.2)',
+    
   },
 });

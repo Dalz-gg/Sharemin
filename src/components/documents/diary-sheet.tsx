@@ -20,8 +20,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MemberAvatar } from '@/components/member-avatar';
 import { MoodMark } from '@/components/mood-mark';
 import { AppText, ErrorText, Icon } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing, Typography } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useTheme, useTypography } from '@/hooks/use-theme';
 import { usePhotoUrls } from '@/lib/albums';
 import { useUserId } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
@@ -71,6 +71,7 @@ export function DiarySheet({
   onReacted?: () => void;
 }) {
   const theme = useTheme();
+  const type = useTypography();
   const insets = useSafeAreaInsets();
   const userId = useUserId();
   const { spaceId, members, memberName } = useSpace();
@@ -215,6 +216,7 @@ export function DiarySheet({
             styles.sheet,
             {
               backgroundColor: theme.background,
+              borderColor: theme.line,
               paddingBottom: insets.bottom + Spacing.two,
             },
           ]}>
@@ -372,7 +374,7 @@ export function DiarySheet({
                 placeholderTextColor={theme.textTertiary}
                 maxLength={500}
                 multiline
-                style={[styles.input, Typography.body, { color: theme.text, backgroundColor: theme.surfaceMuted }]}
+                style={[styles.input, type.body, { color: theme.text, backgroundColor: theme.surfaceMuted }]}
               />
               <Pressable
                 accessibilityRole="button"
@@ -404,8 +406,7 @@ const styles = StyleSheet.create({
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     height: '80%',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopWidth: 1.5,
     overflow: 'hidden',
     width: '100%',
     maxWidth: MaxContentWidth + 40,

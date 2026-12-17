@@ -12,8 +12,8 @@ import { AlbumPhotoPicker } from '@/components/documents/album-photo-picker';
 import { NotePageView } from '@/components/documents/note-page';
 import { ShapeSticker } from '@/components/documents/note-shapes';
 import { AppText, Button, Chip, ErrorText, Icon, SegmentedControl, TextField, type IconName } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing, Typography } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { useTheme, useTypography } from '@/hooks/use-theme';
 import { usePhotoUrls, type Photo } from '@/lib/albums';
 import { useUserId } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
@@ -353,7 +353,7 @@ export function NoteEditor({
               accessibilityLabel={`${i + 1} ページ目`}
               onPress={() => goTo(i)}
               style={[styles.thumb, { borderColor: i === pageIndex ? theme.primary : 'transparent' }]}>
-              <NotePageView page={p} width={48} urls={urls} thumbs rounded={false} />
+              <NotePageView page={p} width={48} urls={urls} thumbs />
               <AppText variant="small" color={i === pageIndex ? 'primary' : 'textTertiary'} style={styles.center}>
                 {i + 1}
               </AppText>
@@ -650,6 +650,7 @@ function ItemTools({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const type = useTypography();
   const step = item.type === 'text' ? 0.006 : 0.03;
   const min = item.type === 'text' ? 0.02 : 0.04;
   const max = item.type === 'text' ? 0.16 : 1;
@@ -669,7 +670,7 @@ function ItemTools({
             maxLength={ITEM_TEXT_MAX}
             placeholder="文字を入力"
             placeholderTextColor={theme.textTertiary}
-            style={[styles.inlineInput, Typography.body, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+            style={[styles.inlineInput, type.body, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
           />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
             {TextStyleOrder.map((key) => (
@@ -741,6 +742,7 @@ function CellTools({
 
 function PageTextTools({ page, onChange, onClose }: { page: NotePage; onChange: (update: (p: NotePage) => NotePage) => void; onClose: () => void }) {
   const theme = useTheme();
+  const type = useTypography();
   return (
     <View style={[styles.tools, { backgroundColor: theme.surface, borderColor: theme.primary }]}>
       <View style={styles.toolsHeader}>
@@ -757,7 +759,7 @@ function PageTextTools({ page, onChange, onClose }: { page: NotePage; onChange: 
         autoFocus
         placeholder="思い出を書きましょう"
         placeholderTextColor={theme.textTertiary}
-        style={[styles.inlineInput, styles.multiline, Typography.body, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+        style={[styles.inlineInput, styles.multiline, type.body, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
       />
       <View style={styles.toolRow}>
         {(Object.keys(PageTextSizes) as TextSize[]).map((size) => (
@@ -790,7 +792,7 @@ function TemplatePanel({ page, urls, onPick }: { page: NotePage; urls: Record<st
               onPress={() => onPick(t)}
               style={({ pressed }) => [styles.templateCell, { opacity: pressed ? 0.7 : 1 }]}>
               <View style={[styles.templateFrame, { borderColor: selected ? theme.primary : 'transparent' }]}>
-                <NotePageView page={withTemplate({ ...page, text: '' }, t)} width={84} urls={urls} thumbs rounded={false} />
+                <NotePageView page={withTemplate({ ...page, text: '' }, t)} width={84} urls={urls} thumbs />
               </View>
               <AppText variant="small" color={selected ? 'primary' : 'textSecondary'} numberOfLines={1} style={styles.center}>
                 {t.label}
@@ -1019,6 +1021,7 @@ function StickerPanel({ ink, onInk, onAdd }: { ink: InkKey; onInk: (ink: InkKey)
 
 function TextPanel({ ink, onInk, onAdd }: { ink: InkKey; onInk: (ink: InkKey) => void; onAdd: (seed: Omit<DecoItem, 'id' | 'x' | 'y'>) => void }) {
   const theme = useTheme();
+  const type = useTypography();
   const [value, setValue] = useState('');
   const [style, setStyle] = useState<TextStyleKey>('label');
   return (
@@ -1030,7 +1033,7 @@ function TextPanel({ ink, onInk, onAdd }: { ink: InkKey; onInk: (ink: InkKey) =>
         maxLength={ITEM_TEXT_MAX}
         placeholder={`例：${TextStyles[style].sample}`}
         placeholderTextColor={theme.textTertiary}
-        style={[styles.inlineInput, Typography.body, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+        style={[styles.inlineInput, type.body, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
       />
       <PanelTitle>スタイル</PanelTitle>
       <View style={styles.wrapTight}>
@@ -1074,11 +1077,10 @@ const styles = StyleSheet.create({
   headerSave: { paddingHorizontal: Spacing.two, paddingVertical: Spacing.one },
   pagesRow: { marginHorizontal: -Spacing.one },
   pageStrip: { gap: Spacing.two, paddingHorizontal: Spacing.one, alignItems: 'flex-start' },
-  thumb: { borderWidth: 2, borderRadius: 6, padding: 2, gap: 2 },
+  thumb: { borderWidth: 2, padding: 2, gap: 2 },
   addPage: {
     width: 54,
     height: 68,
-    borderRadius: 6,
     borderWidth: 1,
     borderStyle: 'dashed',
     alignItems: 'center',
@@ -1114,12 +1116,12 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two + 2 },
   wrapTight: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   swatches: { gap: Spacing.two, paddingVertical: 2 },
-  swatch: { width: 32, height: 32, borderRadius: 16 },
+  swatch: { width: 30, height: 30 },
   autoSwatch: { width: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   paperOption: { alignItems: 'center', gap: 2, width: 52 },
   paperSwatch: { width: 40, height: 40, borderRadius: Radius.small },
   templateCell: { width: 90, gap: 2 },
-  templateFrame: { borderWidth: 2, borderRadius: 6, padding: 1 },
+  templateFrame: { borderWidth: 2, padding: 1 },
   layoutCell: { width: 64, alignItems: 'center', gap: 2 },
   stickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   stickerCell: { width: 52, height: 52, borderRadius: Radius.medium, alignItems: 'center', justifyContent: 'center' },

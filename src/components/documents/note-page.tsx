@@ -8,7 +8,8 @@ import { memo, useId, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Polygon, Rect, Stop } from 'react-native-svg';
 
-import { FontFamily, mix } from '@/constants/theme';
+import { hardShadow, mix } from '@/constants/theme';
+import { useFontNames, useTheme } from '@/hooks/use-theme';
 import {
   findLayout,
   inkColor,
@@ -268,6 +269,7 @@ function PhotoCell({
   selectColor: string;
   onPress?: () => void;
 }) {
+  const fonts = useFontNames();
   const width = rect.w * W;
   const height = rect.h * H;
   const look = frameLook(frame, W, width, height);
@@ -294,7 +296,7 @@ function PhotoCell({
     <View style={[styles.flex, styles.empty, { borderRadius: look.inner, borderWidth: Math.max(1, W * 0.003) }]}>
       <Ionicons name="image-outline" size={Math.min(width, height) * 0.3} color="rgba(90, 100, 120, 0.55)" />
       {onPress && width > 40 && (
-        <Text style={[styles.emptyNumber, { fontSize: Math.max(9, W * 0.026) }]}>{index + 1}</Text>
+        <Text style={[styles.emptyNumber, { fontSize: Math.max(9, W * 0.026), fontFamily: fonts.bold }]}>{index + 1}</Text>
       )}
     </View>
   );
@@ -357,11 +359,12 @@ function readable(color: string): string {
 }
 
 function TextDeco({ item, W, paper }: { item: DecoItem; W: number; paper: string }) {
+  const fonts = useFontNames();
   const color = inkColor(item.color);
   const fontSize = Math.max(1.5, item.s * W);
   const value = item.text?.trim() ? item.text : '…';
-  const base = { fontFamily: FontFamily.regular, fontSize, lineHeight: fontSize * 1.35, textAlign: 'center' as const };
-  const bold = { ...base, fontFamily: FontFamily.bold };
+  const base = { fontFamily: fonts.regular, fontSize, lineHeight: fontSize * 1.35, textAlign: 'center' as const };
+  const bold = { ...base, fontFamily: fonts.bold };
   const pad = fontSize * 0.45;
   switch (item.key) {
     case 'bold':
@@ -595,7 +598,6 @@ export function NotePageView({
   thumbs = false,
   showEmpty = true,
   editor,
-  rounded = true,
 }: {
   page: NotePage;
   width: number;
@@ -605,8 +607,9 @@ export function NotePageView({
   /** 写真が入っていない枠も描くか */
   showEmpty?: boolean;
   editor?: PageEditorProps;
-  rounded?: boolean;
 }) {
+  const theme = useTheme();
+  const fonts = useFontNames();
   const W = width;
   const H = width * PAGE_RATIO;
   const layout = findLayout(page.layout);
@@ -644,7 +647,7 @@ export function NotePageView({
           ]}>
           <Text
             style={{
-              fontFamily: FontFamily.regular,
+              fontFamily: fonts.regular,
               fontSize,
               lineHeight: fontSize * 1.65,
               color: page.text.trim() ? pageTextColor(page) : 'rgba(110, 110, 120, 0.7)',
@@ -689,7 +692,8 @@ export function NotePageView({
 
   const frameStyle = [
     styles.page,
-    { width: W, height: H, borderRadius: rounded ? Math.max(4, W * 0.02) : 0, backgroundColor: paper },
+    { width: W, height: H, backgroundColor: paper, borderColor: theme.line },
+    hardShadow(theme.shadow, W > 160 ? 4 : 2),
   ];
 
   return <View style={frameStyle}>{body}</View>;
@@ -699,7 +703,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   abs: { position: 'absolute' },
   row: { flexDirection: 'row', alignItems: 'flex-start' },
-  page: { overflow: 'hidden', boxShadow: '0px 2px 10px rgba(30, 30, 40, 0.14)' },
+  page: { overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
   empty: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -707,10 +711,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(110, 120, 140, 0.45)',
     borderStyle: 'dashed',
   },
-  emptyNumber: { position: 'absolute', top: 4, left: 6, color: 'rgba(90, 100, 120, 0.75)', fontFamily: FontFamily.bold },
+  emptyNumber: { position: 'absolute', top: 4, left: 6, color: 'rgba(90, 100, 120, 0.75)' },
   selectedRing: { borderWidth: 2, borderStyle: 'solid' },
-  selectedDeco: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 4 },
-  textPlaceholder: { borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(110, 120, 140, 0.45)', borderRadius: 4, padding: 4 },
+  selectedDeco: { borderWidth: 1.5, borderStyle: 'dashed' },
+  textPlaceholder: { borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(110, 120, 140, 0.45)', padding: 4 },
   decoBox: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   marker: { position: 'absolute', left: -2, right: -2, opacity: 0.45, borderRadius: 2 },
   badge: { alignItems: 'center', justifyContent: 'center' },
