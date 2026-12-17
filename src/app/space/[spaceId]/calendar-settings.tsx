@@ -21,6 +21,7 @@ import {
   type CalendarColorKey,
   type CalendarTextSize,
   type CalendarView,
+  type DaysCount,
   type HourHeight,
   resetCalendarSettings,
   resolveCalendarColor,
@@ -54,15 +55,27 @@ export default function CalendarSettingsScreen() {
       {/* 表示 */}
       <Card style={styles.card}>
         <SectionTitle icon="grid-outline" title="表示" />
-        <Field label="最初に開く表示">
+        <Field label="開いたときの表示">
           <SegmentedControl<CalendarView>
             options={[
+              { value: 'year', label: '年' },
               { value: 'month', label: '月' },
-              { value: 'week', label: '週' },
-              { value: 'day', label: '日' },
+              { value: 'days', label: '日ごと' },
             ]}
             value={settings.view}
             onChange={(view) => updateCalendarSettings({ view })}
+          />
+        </Field>
+        <Field label="日ごとの表示で並べる日数">
+          <SegmentedControl
+            options={[
+              { value: '1', label: '1日' },
+              { value: '2', label: '2日' },
+              { value: '3', label: '3日' },
+              { value: '7', label: '週' },
+            ]}
+            value={String(settings.daysCount)}
+            onChange={(v) => updateCalendarSettings({ daysCount: Number(v) as DaysCount })}
           />
         </Field>
         <Field label="週の始まり">
@@ -76,13 +89,13 @@ export default function CalendarSettingsScreen() {
           />
         </Field>
         <Field label="月の表示で日付を押したとき">
-          <SegmentedControl<'day' | 'list'>
+          <SegmentedControl
             options={[
               { value: 'day', label: 'その日を開く' },
               { value: 'list', label: '下に一覧を出す' },
             ]}
-            value={settings.monthTap}
-            onChange={(monthTap) => updateCalendarSettings({ monthTap })}
+            value={settings.monthList ? 'list' : 'day'}
+            onChange={(v) => updateCalendarSettings({ monthList: v === 'list' })}
           />
         </Field>
       </Card>
@@ -110,33 +123,17 @@ export default function CalendarSettingsScreen() {
           onChange={(showAnniversaries) => updateCalendarSettings({ showAnniversaries })}
         />
         <ToggleRow
-          icon="checkbox-outline"
-          title="TODO の期限を表示"
-          hint="期限を入れた TODO が、その日に出ます"
-          value={settings.showTodos}
-          onChange={(showTodos) => updateCalendarSettings({ showTodos })}
-        />
-        {settings.showTodos && (
-          <ToggleRow
-            icon="person-outline"
-            title="自分の TODO だけ表示"
-            hint="オフにすると、メンバーの TODO（自分だけのものを除く）も出ます"
-            value={settings.onlyMyTodos}
-            onChange={(onlyMyTodos) => updateCalendarSettings({ onlyMyTodos })}
-          />
-        )}
-        <ToggleRow
           icon="sparkles-outline"
           title="やりたいことの期限を表示"
           value={settings.showWishes}
           onChange={(showWishes) => updateCalendarSettings({ showWishes })}
         />
-        {(settings.showTodos || settings.showWishes) && (
+        {settings.showWishes && (
           <ToggleRow
             icon="checkmark-done-outline"
-            title="完了したものも表示"
-            value={settings.showDoneTodos}
-            onChange={(showDoneTodos) => updateCalendarSettings({ showDoneTodos })}
+            title="完了したやりたいことも表示"
+            value={settings.showDone}
+            onChange={(showDone) => updateCalendarSettings({ showDone })}
           />
         )}
       </Card>
@@ -153,11 +150,6 @@ export default function CalendarSettingsScreen() {
           label="記念日"
           value={settings.anniversaryColor}
           onChange={(anniversaryColor) => updateCalendarSettings({ anniversaryColor })}
-        />
-        <ColorField
-          label="TODO"
-          value={settings.todoColor}
-          onChange={(todoColor) => updateCalendarSettings({ todoColor })}
         />
         <ColorField
           label="やりたいこと"
@@ -187,7 +179,7 @@ export default function CalendarSettingsScreen() {
           {[
             { day: 13, color: settings.colorWeekends ? weekend.saturday : theme.text, key: settings.eventColor, title: '映画' },
             { day: 14, color: settings.colorWeekends ? weekend.sunday : theme.text, key: settings.anniversaryColor, title: '誕生日' },
-            { day: 15, color: theme.text, key: settings.todoColor, title: '買い出し' },
+            { day: 15, color: theme.text, key: settings.wishColor, title: 'キャンプ' },
           ].map((sample) => {
             const color = resolveCalendarColor(sample.key as CalendarColorKey, theme.primary);
             return (
@@ -206,9 +198,9 @@ export default function CalendarSettingsScreen() {
         </View>
       </Card>
 
-      {/* 週・日の表示 */}
+      {/* 日ごとの表示 */}
       <Card style={styles.card}>
-        <SectionTitle icon="time-outline" title="週・日の表示" />
+        <SectionTitle icon="time-outline" title="日ごとの表示" />
         <Field label="最初に見せる時刻">
           <View style={styles.chips}>
             {[0, 6, 7, 8, 9, 10, 12].map((hour) => (

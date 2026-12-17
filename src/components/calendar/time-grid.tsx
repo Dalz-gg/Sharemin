@@ -1,10 +1,10 @@
 /**
- * 週・日の表示：上に終日の予定、下に 0 時〜24 時の時間の欄を並べ、予定を時刻の位置に置く
+ * 日ごとの表示：日付の見出し、終日の予定、0 時〜24 時の時間の欄を並べ、予定を時刻の位置に置く
  */
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
-import { AppText } from '@/components/ui';
+import { AppText, Icon } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { type CalendarEntry, isTimedSingleDay } from '@/lib/calendar-entries';
@@ -12,48 +12,46 @@ import { type CalendarSettings, HourHeights, TextScale } from '@/lib/calendar-se
 import { toDateKey, toTimeKey, Weekdays } from '@/lib/events';
 import { holidayName } from '@/lib/holidays';
 
-import { EntryChip, Tint, useDayColor } from './shared';
+import { EntryPill, Tint, useDayColor, useEntryInk } from './shared';
 
-const GUTTER = 44;
+const GUTTER = 46;
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
-/** 週の表示で、終日の欄に並べる最大の数 */
+/** 終日の欄に並べる最大の数（それより多いときは「+◯」） */
 const MAX_ALL_DAY = 3;
 
 export function TimeGrid({
   days,
   today,
-  selected,
   byDay,
   settings,
-  onPressDay,
+  bottomInset,
   onPressSlot,
   onPressEntry,
 }: {
   days: Date[];
   today: string;
-  selected: string;
   byDay: Map<string, CalendarEntry[]>;
   settings: CalendarSettings;
-  /** 日付の見出しを押したとき（週の表示から日の表示へ） */
-  onPressDay?: (dateKey: string) => void;
+  /** 下に浮かぶボタンの分の余白 */
+  bottomInset: number;
   /** 空いている時間を押したとき（その時刻で予定を作る） */
   onPressSlot: (dateKey: string, hour: number) => void;
   onPressEntry: (entry: CalendarEntry) => void;
 }) {
   const theme = useTheme();
+  const ink = useEntryInk();
   const dayColor = useDayColor(settings);
   const scale = TextScale[settings.textSize];
   const hourHeight = Math.round(HourHeights[settings.hourHeight] * Math.max(1, scale));
-  const isWeek = days.length > 1;
+  const many = days.length >= 4;
   const scrollRef = useRef<ScrollViewInstance>(null);
 
-  // 最初に見せる時刻までスクロールする
-  const firstKey = toDateKey(days[0]);
+  // 最初に見せる時刻までスクロールする（日を変えても、同じ時刻の位置を保つ）
   useEffect(() => {
     const y = settings.dayStartHour * hourHeight;
     const timer = setTimeout(() => scrollRef.current?.scrollTo({ y, animated: false }), 0);
     return () => clearTimeout(timer);
-  }, [firstKey, settings.dayStartHour, hourHeight]);
+  }, [settings.dayStartHour, hourHeight]);
 
   // 今の時刻の線（1 分ごとに動かす）
   const [now, setNow] = useState(() => new Date());
@@ -62,6 +60,7 @@ export function TimeGrid({
     return () => clearInterval(timer);
   }, []);
   const nowTop = (now.getHours() + now.getMinutes() / 60) * hourHeight;
+  const showsToday = days.some((d) => toDateKey(d) === today);
 
   const columns = days.map((day) => {
     const key = toDateKey(day);
@@ -74,60 +73,40 @@ export function TimeGrid({
     };
   });
   const hasAllDay = columns.some((c) => c.allDay.length > 0);
+  const allDayLimit = many ? MAX_ALL_DAY : 6;
   const labelSize = 11 * scale;
+  const pillHeight = Math.round(17 * scale) + 2;
 
   return (
     <View style={styles.flex}>
-      {/* 日付の見出し（日の表示では、上のタイトルに日付が出るので省く） */}
-      {isWeek && (
-      <View style={[styles.headRow, { borderColor: theme.border }]}>
-        <View style={{ width: GUTTER }} />
-        {columns.map(({ day, key }) => {
-          const color = dayColor(day);
-          const isToday = key === today;
-          const holiday = settings.showHolidays ? holidayName(day) : null;
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              accessibilityLabel={`${day.getMonth() + 1}月${day.getDate()}日${holiday ? `、${holiday}` : ''}`}
-              disabled={!onPressDay}
-              onPress={() => onPressDay?.(key)}
-              style={[styles.headCell, isWeek && key === selected && { backgroundColor: theme.primarySoft }]}>
-              <AppText
-                variant="small"
-                color="textTertiary"
-                style={[{ fontSize: labelSize, lineHeight: labelSize * 1.4 }, color ? { color } : null]}>
-                {Weekdays[day.getDay()]}
-              </AppText>
-              <View
-                style={[
-                  styles.headDate,
-                  { width: 30 * scale, height: 30 * scale },
-                  isToday && { backgroundColor: theme.primary },
-                ]}>
+      {/* 日付の見出し（7 日のときは上の週の帯で分かるので省く） */}
+      {!many && (
+        <View style={styles.headRow}>
+          <View style={{ width: GUTTER }} />
+          {columns.map(({ day, key }) => {
+            const isToday = key === today;
+            const holiday = settings.showHolidays ? holidayName(day) : null;
+            const color = isToday ? theme.danger : dayColor(day);
+            return (
+              <View key={key} style={styles.headCell}>
                 <AppText
-                  variant="heading"
-                  style={[
-                    { fontSize: 16 * scale, lineHeight: 22 * scale, color: theme.text },
-                    color ? { color } : null,
-                    isToday && { color: theme.onPrimary },
-                  ]}>
-                  {day.getDate()}
+                  variant="label"
+                  numberOfLines={1}
+                  style={[{ fontSize: 13 * scale, lineHeight: 18 * scale, color: theme.textSecondary }, color ? { color } : null]}>
+                  {`${day.getMonth() + 1}月${day.getDate()}日・${Weekdays[day.getDay()]}`}
                 </AppText>
+                {holiday && (
+                  <AppText variant="small" numberOfLines={1} style={{ color: color ?? theme.danger, fontSize: labelSize }}>
+                    {holiday}
+                  </AppText>
+                )}
               </View>
-              {!isWeek && holiday && (
-                <AppText variant="small" style={{ color: color ?? theme.danger, fontSize: labelSize }}>
-                  {holiday}
-                </AppText>
-              )}
-            </Pressable>
-          );
-        })}
-      </View>
+            );
+          })}
+        </View>
       )}
 
-      {/* 終日の予定・記念日・TODO */}
+      {/* 終日の予定・記念日・やりたいこと */}
       {hasAllDay && (
         <View style={[styles.allDayRow, { borderColor: theme.border }]}>
           <View style={[styles.gutterLabel, { width: GUTTER }]}>
@@ -136,26 +115,23 @@ export function TimeGrid({
             </AppText>
           </View>
           {columns.map(({ key, allDay }) => {
-            const limit = isWeek ? MAX_ALL_DAY : allDay.length;
-            const shown = allDay.length > limit ? allDay.slice(0, limit - 1) : allDay;
+            const shown = allDay.length > allDayLimit ? allDay.slice(0, allDayLimit - 1) : allDay;
             const hidden = allDay.length - shown.length;
             return (
-              <View key={key} style={[styles.allDayCell, { borderColor: theme.border }]}>
+              <View key={key} style={styles.allDayCell}>
                 {shown.map((entry) => (
                   <Pressable
                     key={entry.key}
                     accessibilityRole="button"
                     accessibilityLabel={entry.title}
                     onPress={() => onPressEntry(entry)}>
-                    <EntryChip entry={entry} scale={isWeek ? scale : scale * 1.2} />
+                    <EntryPill entry={entry} scale={scale} height={pillHeight} showTime={false} />
                   </Pressable>
                 ))}
                 {hidden > 0 && (
-                  <Pressable onPress={() => onPressDay?.(key)} accessibilityRole="button">
-                    <AppText variant="small" color="textSecondary" style={styles.center}>
-                      +{hidden}
-                    </AppText>
-                  </Pressable>
+                  <AppText variant="small" color="textSecondary" style={styles.center}>
+                    +{hidden}
+                  </AppText>
                 )}
               </View>
             );
@@ -168,20 +144,30 @@ export function TimeGrid({
         ref={scrollRef}
         style={styles.flex}
         contentOffset={Platform.OS === 'ios' ? { x: 0, y: settings.dayStartHour * hourHeight } : undefined}>
-        <View style={[styles.hoursRow, { height: hourHeight * 24 + Spacing.three }]}>
+        <View style={[styles.hoursRow, { height: hourHeight * 24 + Spacing.three + bottomInset }]}>
           <View style={{ width: GUTTER }}>
             {HOURS.map((h) => (
               <View key={h} style={{ height: hourHeight }}>
-                {h > 0 && (
-                  <AppText
-                    variant="small"
-                    color="textTertiary"
-                    style={[styles.hourLabel, { fontSize: 10 * scale, lineHeight: 12 * scale, top: -6 * scale }]}>
-                    {`${h}:00`}
-                  </AppText>
-                )}
+                <AppText
+                  variant="small"
+                  color="textTertiary"
+                  style={[
+                    styles.hourLabel,
+                    { fontSize: 10 * scale, lineHeight: 12 * scale, top: -6 * scale },
+                    // 今の時刻の札と重なる時刻は隠す
+                    showsToday && Math.abs(h * hourHeight - nowTop) < 12 * scale && styles.hiddenLabel,
+                  ]}>
+                  {`${h}:00`}
+                </AppText>
               </View>
             ))}
+            {showsToday && (
+              <View style={[styles.nowBadge, { top: nowTop - 9 * scale, backgroundColor: theme.danger }]}>
+                <AppText variant="label" style={{ color: theme.background, fontSize: 10 * scale, lineHeight: 16 * scale }}>
+                  {toTimeKey(now)}
+                </AppText>
+              </View>
+            )}
           </View>
 
           {columns.map(({ key, timed }) => (
@@ -200,13 +186,22 @@ export function TimeGrid({
                 />
               ))}
 
+              {/* 今の時刻の線（今日の列は濃く、ほかの列はうすく） */}
+              {showsToday && (
+                <View
+                  pointerEvents="none"
+                  style={[styles.nowLine, { top: nowTop, backgroundColor: theme.danger, opacity: key === today ? 1 : 0.35 }]}
+                />
+              )}
+
               {timed.map(({ entry, lane, lanes }) => {
                 const startMin = entry.start.getHours() * 60 + entry.start.getMinutes();
                 const endMin = entry.end ? Math.max(startMin + 30, minutesOf(entry.end, entry.start)) : startMin + 60;
                 const top = (startMin / 60) * hourHeight;
-                const blockHeight = Math.max(((endMin - startMin) / 60) * hourHeight - 2, 18);
-                const showTime = blockHeight >= 34 * scale;
-                const fontSize = (isWeek ? 10 : 12) * scale;
+                const blockHeight = Math.max(((endMin - startMin) / 60) * hourHeight - 2, 20);
+                const showTime = blockHeight >= 38 * scale;
+                const fontSize = (many ? 10 : 12) * scale;
+                const color = ink(entry.color);
                 return (
                   <Pressable
                     key={entry.key}
@@ -215,43 +210,36 @@ export function TimeGrid({
                     onPress={() => onPressEntry(entry)}
                     style={[
                       styles.block,
-                      {
-                        top,
-                        height: blockHeight,
-                        left: `${(lane / lanes) * 100}%`,
-                        width: `${100 / lanes}%`,
-                      },
+                      // 重なる予定：列が少ないときは横に並べ、多いとき（せまいとき）は少しずらして重ねる
+                      many
+                        ? { top, height: blockHeight, left: `${(lane / lanes) * 50}%`, right: 0 }
+                        : { top, height: blockHeight, left: `${(lane / lanes) * 100}%`, width: `${100 / lanes}%` },
                     ]}>
-                    <View style={[styles.blockInner, { backgroundColor: theme.surface }]}>
-                      <Tint color={entry.color} opacity={0.22} />
+                    <View style={[styles.blockInner, { backgroundColor: theme.background, borderColor: theme.background }]}>
+                      <Tint color={entry.color} opacity={0.3} />
                       <View style={[styles.blockBar, { backgroundColor: entry.color }]} />
                       <View style={styles.blockText}>
                         <AppText
                           variant="label"
-                          numberOfLines={showTime ? 2 : 1}
-                          style={{ fontSize, lineHeight: fontSize * 1.3, color: theme.text }}>
+                          numberOfLines={showTime ? 3 : 1}
+                          style={{ fontSize, lineHeight: fontSize * 1.3, color }}>
                           {entry.title}
                         </AppText>
                         {showTime && (
-                          <AppText
-                            variant="small"
-                            color="textSecondary"
-                            numberOfLines={1}
-                            style={{ fontSize: fontSize * 0.9, lineHeight: fontSize * 1.2 }}>
-                            {entry.end ? `${toTimeKey(entry.start)}〜${toTimeKey(entry.end)}` : toTimeKey(entry.start)}
-                          </AppText>
+                          <View style={styles.timeRow}>
+                            {!many && <Icon name="time-outline" size={fontSize} color="textSecondary" />}
+                            <AppText
+                              numberOfLines={1}
+                              style={{ fontSize: fontSize * 0.9, lineHeight: fontSize * 1.2, color, opacity: 0.85 }}>
+                              {entry.end ? `${toTimeKey(entry.start)}〜${toTimeKey(entry.end)}` : toTimeKey(entry.start)}
+                            </AppText>
+                          </View>
                         )}
                       </View>
                     </View>
                   </Pressable>
                 );
               })}
-
-              {key === today && (
-                <View pointerEvents="none" style={[styles.nowLine, { top: nowTop, backgroundColor: theme.danger }]}>
-                  <View style={[styles.nowDot, { backgroundColor: theme.danger }]} />
-                </View>
-              )}
             </View>
           ))}
         </View>
@@ -302,20 +290,26 @@ function layoutTimed(entries: CalendarEntry[]) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  headRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: Spacing.one },
-  headCell: { flex: 1, alignItems: 'center', gap: 1, paddingVertical: 2, borderRadius: Radius.small },
-  headDate: { alignItems: 'center', justifyContent: 'center', borderRadius: Radius.pill },
+  headRow: { flexDirection: 'row', paddingVertical: Spacing.one },
+  headCell: { flex: 1, minWidth: 0, alignItems: 'center' },
   allDayRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 3 },
   gutterLabel: { alignItems: 'center', paddingTop: 2 },
-  allDayCell: { flex: 1, gap: 2, paddingHorizontal: 1 },
+  allDayCell: { flex: 1, minWidth: 0, gap: 2, paddingHorizontal: 1.5 },
   hoursRow: { flexDirection: 'row', paddingTop: Spacing.two },
   hourLabel: { position: 'absolute', right: 6 },
-  dayColumn: { flex: 1, borderLeftWidth: StyleSheet.hairlineWidth },
+  hiddenLabel: { opacity: 0 },
+  nowBadge: {
+    position: 'absolute',
+    right: 2,
+    paddingHorizontal: 5,
+    borderRadius: Radius.pill,
+  },
+  dayColumn: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
   hourCell: { borderTopWidth: StyleSheet.hairlineWidth },
-  block: { position: 'absolute', paddingHorizontal: 1, paddingTop: 1 },
-  blockInner: { flex: 1, borderRadius: 5, overflow: 'hidden', flexDirection: 'row' },
+  block: { position: 'absolute', paddingHorizontal: 1.5, paddingTop: 1 },
+  blockInner: { flex: 1, borderRadius: 6, overflow: 'hidden', flexDirection: 'row', borderWidth: 1 },
   blockBar: { width: 3 },
-  blockText: { flex: 1, paddingHorizontal: 3, paddingVertical: 1 },
-  nowLine: { position: 'absolute', left: 0, right: 0, height: 2 },
-  nowDot: { position: 'absolute', left: -4, top: -3, width: 8, height: 8, borderRadius: Radius.pill },
+  blockText: { flex: 1, paddingHorizontal: 4, paddingVertical: 2, gap: 1 },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  nowLine: { position: 'absolute', left: 0, right: 0, height: 1.5 },
 });

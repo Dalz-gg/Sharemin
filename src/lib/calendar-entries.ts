@@ -1,5 +1,5 @@
 /**
- * カレンダーに並べるもの（予定・記念日・TODO の期限・端末のカレンダーの予定）を
+ * カレンダーに並べるもの（予定・記念日・やりたいことの期限・端末のカレンダーの予定）を
  * 1 つの形にそろえて、まとめて読み込む
  */
 import { type CalendarSettings, resolveCalendarColor } from './calendar-settings';
@@ -16,18 +16,16 @@ import {
 } from './events';
 import { supabase } from './supabase';
 
-export type CalendarEntryKind = 'event' | 'anniversary' | 'todo' | 'wish' | 'device';
+export type CalendarEntryKind = 'event' | 'anniversary' | 'wish' | 'device';
 
-/** TODO・やりたいことのうち、期限があるもの */
-export type DueItem = {
+/** やりたいことのうち、期限があるもの */
+type DueWish = {
   id: string;
   title: string;
   due_date: string;
   /** 'HH:MM:SS'（時刻なしは null） */
   due_time: string | null;
   done: boolean;
-  /** TODO の持ち主（やりたいことは null） */
-  owner_id: string | null;
 };
 
 export type CalendarEntry = {
@@ -42,31 +40,25 @@ export type CalendarEntry = {
   detail: string;
   done: boolean;
   occurrence?: Occurrence;
-  /** TODO・やりたいことの id */
+  /** やりたいことの id */
   itemId?: string;
   device?: DeviceEvent;
 };
 
-/** 期限が from 〜 to（to は含まない）に入る TODO・やりたいこと */
-async function fetchDueItems(
-  table: 'todos' | 'wishes',
-  spaceId: string,
-  from: Date,
-  to: Date,
-): Promise<DueItem[]> {
-  const columns = table === 'todos' ? 'id, title, due_date, due_time, done, owner_id' : 'id, title, due_date, due_time, done';
+/** 期限が from 〜 to（to は含まない）に入る、やりたいこと */
+async function fetchDueWishes(spaceId: string, from: Date, to: Date): Promise<DueWish[]> {
   const { data, error } = await supabase
-    .from(table)
-    .select(columns)
+    .from('wishes')
+    .select('id, title, due_date, due_time, done')
     .eq('space_id', spaceId)
     .gte('due_date', toDateKey(from))
     .lt('due_date', toDateKey(to));
   if (error) throw error;
-  return ((data ?? []) as unknown as DueItem[]).map((item) => ({ ...item, owner_id: item.owner_id ?? null }));
+  return (data ?? []) as DueWish[];
 }
 
 /** 期限の日付と時刻 → Date */
-function dueStart(item: DueItem): Date {
+function dueStart(item: DueWish): Date {
   const date = fromDateKey(item.due_date);
   if (item.due_time) {
     const [h, m] = item.due_time.split(':').map(Number);
@@ -85,13 +77,10 @@ export async function fetchCalendarEntries(
   to: Date,
   settings: CalendarSettings,
   themeColor: string,
-  userId: string,
 ): Promise<{ entries: CalendarEntry[]; warning: string | null }> {
-  const [occurrences, todos, wishes, device] = await Promise.all([
+  const [occurrences, wishes, device] = await Promise.all([
     fetchOccurrences(spaceId, from, to),
-    // TODO の機能はなくなったので読まない（リスト担当）
-    Promise.resolve([] as Awaited<ReturnType<typeof fetchDueItems>>),
-    settings.showWishes ? fetchDueItems('wishes', spaceId, from, to) : Promise.resolve([]),
+    settings.showWishes ? fetchDueWishes(spaceId, from, to) : Promise.resolve([]),
     settings.showDeviceEvents
       ? fetchDeviceEvents(settings.deviceCalendarIds, from, to).then(
           (events) => ({ events, warning: null as string | null }),
@@ -102,7 +91,6 @@ export async function fetchCalendarEntries(
 
   const eventColor = resolveCalendarColor(settings.eventColor, themeColor);
   const anniversaryColor = resolveCalendarColor(settings.anniversaryColor, themeColor);
-  const todoColor = resolveCalendarColor(settings.todoColor, themeColor);
   const wishColor = resolveCalendarColor(settings.wishColor, themeColor);
   const entries: CalendarEntry[] = [];
 
@@ -122,24 +110,17 @@ export async function fetchCalendarEntries(
     });
   }
 
-  const dueEntries = [
-    ...todos
-      .filter((t) => !settings.onlyMyTodos || t.owner_id === userId)
-      .map((item) => ({ item, kind: 'todo' as const, color: todoColor, label: 'TODO' })),
-    ...wishes.map((item) => ({ item, kind: 'wish' as const, color: wishColor, label: 'やりたいこと' })),
-  ];
-  for (const { item, kind, color, label } of dueEntries) {
-    if (item.done && !settings.showDoneTodos) continue;
-    const start = dueStart(item);
+  for (const item of wishes) {
+    if (item.done && !settings.showDone) continue;
     entries.push({
-      key: `${kind}:${item.id}`,
-      kind,
+      key: `wish:${item.id}`,
+      kind: 'wish',
       title: item.title,
-      start,
+      start: dueStart(item),
       end: null,
       allDay: !item.due_time,
-      color,
-      detail: [item.due_time ? `${item.due_time.slice(0, 5)}まで` : null, item.done ? `${label}・完了` : `${label}の期限`]
+      color: wishColor,
+      detail: [item.due_time ? `${item.due_time.slice(0, 5)}まで` : null, item.done ? 'やりたいこと・完了' : 'やりたいことの期限']
         .filter(Boolean)
         .join('・'),
       done: item.done,
@@ -165,10 +146,13 @@ export async function fetchCalendarEntries(
   return { entries: entries.sort(compareEntries), warning: device.warning };
 }
 
-/** 並べる順：終日のもの → 時刻の早い順 → 名前順 */
+/** 並べる順：何日かにまたがるもの → 終日のもの → 時刻の早い順 → 名前順 */
 export function compareEntries(a: CalendarEntry, b: CalendarEntry): number {
+  const spanA = entryDayKeys(a).length;
+  const spanB = entryDayKeys(b).length;
+  if ((spanA > 1) !== (spanB > 1)) return spanA > 1 ? -1 : 1;
   if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
-  return a.start.getTime() - b.start.getTime() || a.title.localeCompare(b.title);
+  return a.start.getTime() - b.start.getTime() || spanB - spanA || a.title.localeCompare(b.title);
 }
 
 /** その予定が出る日の 'YYYY-MM-DD'（何日かにまたがる予定は、すべての日） */
@@ -195,7 +179,7 @@ export function groupByDay(entries: CalendarEntry[]): Map<string, CalendarEntry[
   return map;
 }
 
-/** 時刻つきで、何日かにまたがらない予定か（週・日の表示で時間の欄に置けるもの） */
+/** 時刻つきで、何日かにまたがらない予定か（日ごとの表示で時間の欄に置けるもの） */
 export function isTimedSingleDay(entry: CalendarEntry): boolean {
   return !entry.allDay && entryDayKeys(entry).length === 1;
 }

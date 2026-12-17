@@ -8,7 +8,9 @@ import { SpaceTones } from '@/constants/theme';
 
 import { readPreference, writePreference } from './preferences';
 
-export type CalendarView = 'month' | 'week' | 'day';
+export type CalendarView = 'year' | 'month' | 'days';
+/** 日ごとの表示で、横に並べる日の数 */
+export type DaysCount = 1 | 2 | 3 | 7;
 export type CalendarTextSize = 'small' | 'medium' | 'large' | 'xlarge';
 export type HourHeight = 'compact' | 'normal' | 'roomy';
 
@@ -18,55 +20,50 @@ export type CalendarColorKey = 'theme' | (typeof SpaceTones)[number]['key'];
 export type CalendarSettings = {
   /** 最後に見ていた表示（次に開いたときもこの表示） */
   view: CalendarView;
+  /** 日ごとの表示で並べる日の数 */
+  daysCount: DaysCount;
+  /** 月の表示：表だけ / 下に選んだ日の一覧も出す */
+  monthList: boolean;
   /** 週の始まり（1：月曜 / 0：日曜） */
   weekStart: 0 | 1;
   /** 土曜を青、日曜を赤にする */
   colorWeekends: boolean;
   /** 日本の祝日を赤くして、名前を出す */
   showHolidays: boolean;
-  /** TODO の期限を出す */
-  showTodos: boolean;
-  /** 自分の TODO だけ出す（オフならメンバーみんなの、見られる TODO） */
-  onlyMyTodos: boolean;
   /** やりたいことの期限を出す */
   showWishes: boolean;
-  /** 完了した TODO・やりたいことも出す */
-  showDoneTodos: boolean;
+  /** 完了したやりたいことも出す */
+  showDone: boolean;
   /** 記念日を出す */
   showAnniversaries: boolean;
   /** 端末のカレンダー（iPhone なら iCloud など）の予定を出す */
   showDeviceEvents: boolean;
   /** 出す端末のカレンダーの id（null：すべて） */
   deviceCalendarIds: string[] | null;
-  /** 月の表示で日付を押したとき：日の表示を開く / 下に一覧を出す */
-  monthTap: 'day' | 'list';
   textSize: CalendarTextSize;
   eventColor: CalendarColorKey;
   anniversaryColor: CalendarColorKey;
-  todoColor: CalendarColorKey;
   wishColor: CalendarColorKey;
-  /** 週・日の表示で、最初に見せる時刻 */
+  /** 日ごとの表示で、最初に見せる時刻 */
   dayStartHour: number;
   hourHeight: HourHeight;
 };
 
 export const DefaultCalendarSettings: CalendarSettings = {
   view: 'month',
+  daysCount: 2,
+  monthList: false,
   weekStart: 1,
   colorWeekends: true,
   showHolidays: true,
-  showTodos: true,
-  onlyMyTodos: false,
   showWishes: true,
-  showDoneTodos: false,
+  showDone: false,
   showAnniversaries: true,
   showDeviceEvents: false,
   deviceCalendarIds: null,
-  monthTap: 'day',
   textSize: 'medium',
   eventColor: 'theme',
   anniversaryColor: 'rose',
-  todoColor: 'teal',
   wishColor: 'sand',
   dayStartHour: 8,
   hourHeight: 'normal',
@@ -109,7 +106,13 @@ function load(): CalendarSettings {
   if (!saved) return DefaultCalendarSettings;
   try {
     // 新しく増えた設定は初期値で埋める
-    return { ...DefaultCalendarSettings, ...(JSON.parse(saved) as Partial<CalendarSettings>) };
+    const parsed = JSON.parse(saved) as Omit<Partial<CalendarSettings>, 'view'> & { view?: string };
+    const merged = { ...DefaultCalendarSettings, ...parsed } as CalendarSettings;
+    // 前の版の「週」「日」の表示を、日ごとの表示に読みかえる
+    if (parsed.view === 'week') return { ...merged, view: 'days', daysCount: 7 };
+    if (parsed.view === 'day') return { ...merged, view: 'days', daysCount: 1 };
+    if (!['year', 'month', 'days'].includes(merged.view)) return { ...merged, view: 'month' };
+    return merged;
   } catch {
     return DefaultCalendarSettings;
   }

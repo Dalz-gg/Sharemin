@@ -117,6 +117,24 @@ export async function deleteEvent(eventId: string) {
   if (!data?.length) throw new Error('event_not_editable');
 }
 
+/** 予定を名前・場所・メモでさがす（新しい順に 50 件まで） */
+export async function searchEvents(spaceId: string, query: string): Promise<Occurrence[]> {
+  // 検索の書き方で特別な意味をもつ記号は、空白にしておく
+  const q = query.trim().replace(/[%_,()*\\]/g, ' ');
+  if (!q) return [];
+  const { data, error } = await supabase
+    .from('events')
+    .select(EVENT_COLUMNS)
+    .eq('space_id', spaceId)
+    .or(`title.ilike.%${q}%,location.ilike.%${q}%,note.ilike.%${q}%`)
+    .order('starts_at', { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return ((data ?? []) as SpaceEvent[]).map((event) =>
+    makeOccurrence(event, new Date(event.starts_at), event.ends_at ? new Date(event.ends_at) : null, null),
+  );
+}
+
 /** リマインダーを予約するための、見られる予定すべて（どのスペースでも。通知がある予定だけ） */
 export async function fetchEventsWithReminders(): Promise<SpaceEvent[]> {
   const { data, error } = await supabase

@@ -1,28 +1,37 @@
 /**
- * 月の表示：画面の高さいっぱいに表を広げ、日付のマスの中に予定の名前を並べる
+ * 月の表示：大きな日付の数字と、その下に予定の札を並べる
+ * - 何日かにまたがる予定は、横に伸びる帯で出す
+ * - 時刻つきの予定は、名前と時刻の 2 行で出す（場所が足りないときは 1 行）
+ * - ほかの月の日は空けておく
+ * 表は渡された高さにぴったり収め、縦にはスクロールしません。
  */
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { CalendarEntry } from '@/lib/calendar-entries';
+import { type CalendarEntry, entryDayKeys } from '@/lib/calendar-entries';
 import { type CalendarSettings, TextScale } from '@/lib/calendar-settings';
 import { monthGrid, toDateKey, weekdayOrder, Weekdays } from '@/lib/events';
 import { holidayName } from '@/lib/holidays';
 
-import { EntryChip, useDayColor, useWeekdayColor } from './shared';
+import { EntryPill, useDayColor, useWeekdayColor } from './shared';
 
-const HEADER_HEIGHT = 26;
+const WEEKDAY_ROW = 22;
+
+type Placed =
+  | { type: 'entry'; entry: CalendarEntry; start: number; span: number; lane: number; lanes: number }
+  | { type: 'holiday'; name: string; color: string; start: number; lane: number };
 
 export function MonthView({
   year,
   month,
   today,
   selected,
-  byDay,
+  entries,
   settings,
   height,
+  showSelection,
   onPressDay,
   onLongPressDay,
 }: {
@@ -30,10 +39,13 @@ export function MonthView({
   month: number;
   today: string;
   selected: string;
-  byDay: Map<string, CalendarEntry[]>;
+  /** その月の表に入る予定（日ごとに分ける前のもの） */
+  entries: CalendarEntry[];
   settings: CalendarSettings;
   /** 表の高さ（曜日の見出しを含む） */
   height: number;
+  /** 選んだ日に丸を付ける（下に一覧を出すとき） */
+  showSelection: boolean;
   onPressDay: (dateKey: string) => void;
   onLongPressDay: (dateKey: string) => void;
 }) {
@@ -43,29 +55,29 @@ export function MonthView({
   const scale = TextScale[settings.textSize];
 
   const days = monthGrid(year, month, settings.weekStart);
-  const rows = days.length / 7;
-  // 画面に収まるよう、残りの高さを週の数で等しく分ける（縦にスクロールしない）
-  const rowHeight = Math.max(40, Math.floor((height - HEADER_HEIGHT) / rows));
   // 7 日ずつの行に分ける（% の幅で折り返すと、iPhone で端数がたまって 1 マスずれることがあるため）
-  const weeks = Array.from({ length: rows }, (_, i) => days.slice(i * 7, i * 7 + 7));
+  const weeks = Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7));
+  const rowHeight = Math.max(48, Math.floor((height - WEEKDAY_ROW) / weeks.length));
 
-  const dateSize = Math.round(13 * scale);
-  const dateBox = Math.round(dateSize * 1.75);
-  const chipHeight = Math.round(Math.round(10 * scale) * 1.5) + 2;
-  // マスに入る札の数（日付の下の残りの高さから決める）
-  const slots = Math.max(1, Math.floor((rowHeight - dateBox - 6) / chipHeight));
+  const dateSize = Math.round(19 * scale);
+  const dateRow = Math.round(dateSize * 1.75);
+  const laneHeight = Math.round(17 * scale) + 2;
+  const lanes = Math.max(0, Math.floor((rowHeight - dateRow - 4) / laneHeight));
+
+  // 予定の key → その予定が出る日
+  const dayKeysOf = new Map(entries.map((e) => [e.key, new Set(entryDayKeys(e))]));
 
   return (
     <View>
-      <View style={[styles.header, { borderColor: theme.border }]}>
+      <View style={styles.weekdays}>
         {weekdayOrder(settings.weekStart).map((w) => {
           const color = weekdayColor(w);
           return (
-            <View key={w} style={styles.headerCell}>
+            <View key={w} style={styles.flexCell}>
               <AppText
-                variant="label"
-                color="textTertiary"
-                style={[{ fontSize: 12 * scale, lineHeight: 16 * scale }, color ? { color } : null]}>
+                variant="small"
+                color="textSecondary"
+                style={[{ fontSize: 11 * scale, lineHeight: 15 * scale }, color ? { color } : null]}>
                 {Weekdays[w]}
               </AppText>
             </View>
@@ -73,107 +85,213 @@ export function MonthView({
         })}
       </View>
 
-      {weeks.map((week) => (
-      <View key={toDateKey(week[0])} style={styles.week}>
-        {week.map((day) => {
-          const key = toDateKey(day);
-          const inMonth = day.getMonth() === month;
-          const isToday = key === today;
-          const isSelected = key === selected;
-          const items = byDay.get(key) ?? [];
-          const holiday = settings.showHolidays ? holidayName(day) : null;
-          const color = dayColor(day);
+      {weeks.map((week) => {
+        const keys = week.map(toDateKey);
+        const inMonth = week.map((d) => d.getMonth() === month);
+        const placed = layoutWeek(week, keys, inMonth, entries, dayKeysOf, lanes, settings, theme.danger);
+        const firstIn = inMonth.indexOf(true);
+        const lastIn = inMonth.lastIndexOf(true);
 
-          // 祝日の名前も 1 行使う
-          const available = holiday ? slots - 1 : slots;
-          const overflow = items.length > available;
-          const shown = overflow ? items.slice(0, Math.max(0, available - 1)) : items;
-          const hidden = items.length - shown.length;
-
-          const label = `${day.getMonth() + 1}月${day.getDate()}日${holiday ? `、${holiday}` : ''}${
-            items.length ? `、予定${items.length}件` : ''
-          }`;
-
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: isSelected }}
-              onPress={() => onPressDay(key)}
-              onLongPress={() => onLongPressDay(key)}
-              style={({ pressed }) => [
-                styles.cell,
+        return (
+          <View key={keys[0]} style={{ height: rowHeight }}>
+            {/* 週の上の線（その月の日の上だけ） */}
+            <View
+              style={[
+                styles.line,
                 {
-                  height: rowHeight,
-                  borderColor: theme.border,
-                  backgroundColor: isSelected ? theme.primarySoft : pressed ? theme.surfaceMuted : 'transparent',
+                  backgroundColor: theme.border,
+                  left: `${(firstIn / 7) * 100}%`,
+                  right: `${((6 - lastIn) / 7) * 100}%`,
                 },
-              ]}>
-              <View style={[styles.cellInner, !inMonth && styles.outside]}>
-                <View
-                  style={[
-                    styles.date,
-                    { width: dateBox, height: dateBox },
-                    isToday && { backgroundColor: theme.primary },
-                  ]}>
-                  <AppText
-                    variant={isToday ? 'label' : 'body'}
-                    style={[
-                      { fontSize: dateSize, lineHeight: Math.round(dateSize * 1.3), color: theme.text },
-                      color ? { color } : null,
-                      isToday && { color: theme.onPrimary },
-                    ]}>
-                    {day.getDate()}
-                  </AppText>
-                </View>
-                {holiday && (
-                  <AppText
-                    numberOfLines={1}
-                    style={[
-                      styles.holiday,
-                      { color: color ?? theme.danger, fontSize: 9 * scale, lineHeight: chipHeight },
-                    ]}>
-                    {holiday}
-                  </AppText>
-                )}
-                <View style={styles.chips}>
-                  {shown.map((entry) => (
-                    <EntryChip key={entry.key} entry={entry} scale={scale} />
-                  ))}
-                  {hidden > 0 && (
+              ]}
+            />
+
+            {/* 押せる日のマスと、日付の数字 */}
+            <View style={styles.week}>
+              {week.map((day, col) => {
+                if (!inMonth[col]) return <View key={keys[col]} style={styles.flexCell} />;
+                const key = keys[col];
+                const isToday = key === today;
+                const isSelected = showSelection && key === selected;
+                const color = dayColor(day);
+                const hidden = placed.hidden[col];
+                const holiday = settings.showHolidays ? holidayName(day) : null;
+                return (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${day.getMonth() + 1}月${day.getDate()}日${holiday ? `、${holiday}` : ''}${
+                      placed.count[col] ? `、予定${placed.count[col]}件` : ''
+                    }`}
+                    onPress={() => onPressDay(key)}
+                    onLongPress={() => onLongPressDay(key)}
+                    style={({ pressed }) => [styles.flexCell, styles.cell, pressed && { backgroundColor: theme.surfaceMuted }]}>
+                    <View style={[styles.dateRow, { height: dateRow }]}>
+                      <View
+                        style={[
+                          styles.dateCircle,
+                          { width: dateRow - 4, height: dateRow - 4 },
+                          isToday && { backgroundColor: theme.danger },
+                          isSelected && !isToday && { backgroundColor: theme.text },
+                        ]}>
+                        <AppText
+                          variant="heading"
+                          style={[
+                            { fontSize: dateSize, lineHeight: Math.round(dateSize * 1.25), color: theme.text },
+                            color ? { color } : null,
+                            (isToday || isSelected) && { color: theme.background },
+                          ]}>
+                          {day.getDate()}
+                        </AppText>
+                      </View>
+                    </View>
+                    {hidden > 0 && (
+                      <AppText
+                        variant="small"
+                        color="textTertiary"
+                        style={[styles.more, { fontSize: 10 * scale, lineHeight: 12 * scale }]}>
+                        +{hidden}
+                      </AppText>
+                    )}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* 予定の札（押すと、その日を開く） */}
+            {placed.items.map((item) => {
+              const top = dateRow + item.lane * laneHeight;
+              if (item.type === 'holiday') {
+                return (
+                  <View
+                    key={`h:${item.start}`}
+                    pointerEvents="none"
+                    style={[styles.item, { top, height: laneHeight - 2, left: `${(item.start / 7) * 100}%`, width: `${100 / 7}%` }]}>
                     <AppText
-                      variant="small"
-                      color="textSecondary"
-                      style={[styles.more, { fontSize: 10 * scale, lineHeight: chipHeight - 2 }]}>
-                      +{hidden}
+                      variant="label"
+                      numberOfLines={1}
+                      ellipsizeMode="clip"
+                      style={{ color: item.color, fontSize: 10 * scale, lineHeight: laneHeight - 2, textAlign: 'center' }}>
+                      {item.name}
                     </AppText>
-                  )}
+                  </View>
+                );
+              }
+              const { entry, start, span } = item;
+              const keysOfEntry = dayKeysOf.get(entry.key);
+              return (
+                <View
+                  key={`${entry.key}:${keys[0]}`}
+                  pointerEvents="none"
+                  style={[
+                    styles.item,
+                    {
+                      top,
+                      height: item.lanes * laneHeight - 2,
+                      left: `${(start / 7) * 100}%`,
+                      width: `${(span / 7) * 100}%`,
+                    },
+                  ]}>
+                  <EntryPill
+                    entry={entry}
+                    scale={scale}
+                    height={item.lanes * laneHeight - 2}
+                    showTime={item.lanes > 1}
+                    // 前の週・次の週から続く帯は、端を四角くする
+                    roundLeft={!keysOfEntry?.has(toDateKey(addDay(week[start], -1)))}
+                    roundRight={!keysOfEntry?.has(toDateKey(addDay(week[start + span - 1], 1)))}
+                  />
                 </View>
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-      ))}
+              );
+            })}
+          </View>
+        );
+      })}
     </View>
   );
 }
 
+function addDay(date: Date, diff: number) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + diff);
+}
+
+/**
+ * 1 週間分の札の置き場所を決める
+ * 上の段から順に、空いているところへ置く。置けなかった数は hidden に数える
+ */
+function layoutWeek(
+  week: Date[],
+  keys: string[],
+  inMonth: boolean[],
+  entries: CalendarEntry[],
+  dayKeysOf: Map<string, Set<string>>,
+  lanes: number,
+  settings: CalendarSettings,
+  holidayColor: string,
+) {
+  const used: boolean[][] = Array.from({ length: lanes }, () => Array(7).fill(false));
+  const items: Placed[] = [];
+  const hidden = Array(7).fill(0);
+  const count = Array(7).fill(0);
+
+  const fits = (lane: number, height: number, start: number, span: number) => {
+    if (lane + height > lanes) return false;
+    for (let l = lane; l < lane + height; l++) {
+      for (let c = start; c < start + span; c++) if (used[l][c]) return false;
+    }
+    return true;
+  };
+  const take = (lane: number, height: number, start: number, span: number) => {
+    for (let l = lane; l < lane + height; l++) for (let c = start; c < start + span; c++) used[l][c] = true;
+  };
+
+  // 祝日の名前は、いちばん上の段
+  if (settings.showHolidays && lanes > 1) {
+    week.forEach((day, col) => {
+      const name = inMonth[col] ? holidayName(day) : null;
+      if (!name) return;
+      take(0, 1, col, 1);
+      items.push({ type: 'holiday', name, color: holidayColor, start: col, lane: 0 });
+    });
+  }
+
+  for (const entry of entries) {
+    const days = dayKeysOf.get(entry.key);
+    if (!days) continue;
+    const cols = keys.map((k, i) => (inMonth[i] && days.has(k) ? i : -1)).filter((i) => i >= 0);
+    if (cols.length === 0) continue;
+    const start = cols[0];
+    const span = cols[cols.length - 1] - start + 1;
+    for (const c of cols) count[c]++;
+    // 時刻つきの 1 日だけの予定は、場所があれば 2 段使って時刻も出す
+    const tall = span === 1 && !entry.allDay && lanes >= 4 ? 2 : 1;
+
+    let placedLane = -1;
+    for (const height of tall === 2 ? [2, 1] : [1]) {
+      for (let lane = 0; lane < lanes; lane++) {
+        if (fits(lane, height, start, span)) {
+          take(lane, height, start, span);
+          items.push({ type: 'entry', entry, start, span, lane, lanes: height });
+          placedLane = lane;
+          break;
+        }
+      }
+      if (placedLane >= 0) break;
+    }
+    if (placedLane < 0) for (const c of cols) hidden[c]++;
+  }
+
+  return { items, hidden, count };
+}
+
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', height: HEADER_HEIGHT, alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
-  headerCell: { flex: 1, alignItems: 'center' },
-  week: { flexDirection: 'row' },
-  cell: {
-    flex: 1,
-    minWidth: 0,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  cellInner: { flex: 1, paddingTop: 2 },
-  outside: { opacity: 0.4 },
-  date: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', borderRadius: Radius.pill },
-  holiday: { textAlign: 'center', paddingHorizontal: 1 },
-  chips: { gap: 2 },
-  more: { textAlign: 'center' },
+  weekdays: { flexDirection: 'row', height: WEEKDAY_ROW, alignItems: 'center' },
+  week: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row' },
+  flexCell: { flex: 1, minWidth: 0, alignItems: 'center' },
+  cell: { borderRadius: Radius.small },
+  line: { position: 'absolute', top: 0, height: StyleSheet.hairlineWidth },
+  dateRow: { alignItems: 'center', justifyContent: 'center' },
+  dateCircle: { alignItems: 'center', justifyContent: 'center', borderRadius: Radius.pill },
+  more: { position: 'absolute', right: 3, top: 2 },
+  item: { position: 'absolute', paddingHorizontal: 1.5 },
 });
