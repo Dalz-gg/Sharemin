@@ -22,7 +22,7 @@ README.md・AGENTS.md を読んでから作業してください。
 | **リスト** | `(tabs)/lists.tsx`、`wish/`、`wish-form.tsx`、`components/lists/`、`lib/lists.ts`・`lib/wishes.ts`・`lib/list-reminders*.ts`、`date-field` |
 | **カレンダー** | `(tabs)/calendar.tsx`、`event-form.tsx`、`calendar-settings.tsx`、`calendar-search.tsx`、`lib/events.ts`、`lib/reminders*.ts`、`lib/calendar-*.ts`、`lib/device-calendar*.ts`、`lib/holidays.ts`、`components/calendar/`、`time-field`、`event-row.tsx` |
 | **ノート** | `(tabs)/notes.tsx`、`doc/`、`lib/documents.ts`・`lib/note-design.ts`・`lib/note-photos.ts`・`lib/board.ts`、`components/documents/`、`diary-form.tsx`、`lib/diary.ts`、`mood-mark.tsx` |
-| **トーク** | `(tabs)/talk.tsx`、`chat/`、`talk-new.tsx`、`lib/talk.ts`、`member-avatar.tsx` |
+| **トーク** | `(tabs)/talk.tsx`、`chat/`、`talk-new.tsx`、`lib/talk.ts`、`member-avatar.tsx`、`components/talk/` |
 
 - 自分の担当のファイルを中心に変えます。
 - 他の担当のファイルを変える必要があるときは、ユーザーに伝えてから**最小限**にします。
@@ -40,7 +40,7 @@ README.md・AGENTS.md を読んでから作業してください。
 ## データベース（Supabase）
 
 - SQL は `supabase/migrations/` に **番号順**。
-  - いまあるもの：0001 土台、0002 リスト、0003 予定、0004 メモ・ノート・日記、0005 トーク、0006 アルバム、0007 リストの作り直し（やりたいこと・TODO）、0008 ノートのデコレーション・メモのホワイトボード・みんなの気分、0009 スペースの種類（2人用・グループ）、0010 やりたいことの写真（複数枚）、0011 日記のコメント・ブックマーク。
+  - いまあるもの：0001 土台、0002 リスト、0003 予定、0004 メモ・ノート・日記、0005 トーク、0006 アルバム、0007 リストの作り直し（やりたいこと・TODO）、0008 ノートのデコレーション・メモのホワイトボード・みんなの気分、0009 スペースの種類（2人用・グループ）、0010 やりたいことの写真（複数枚）、0011 日記のコメント・ブックマーク、0012 トークの写真・返信・リアクション。
   - **一度ユーザーが実行した SQL は書き換えない**。変更は新しい番号のファイルで行う（例：`0007_lists_order.sql`）。
 - 新しい番号を決めるのは、**コミットの直前に `git pull` してから**。
   - 他のセッションと番号がぶつかったら、後から来た方が番号を上げる。

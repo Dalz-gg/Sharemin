@@ -3,7 +3,18 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { MemberAvatar } from '@/components/member-avatar';
-import { AppText, Button, Card, ErrorText, Loading, Screen, SectionTitle, SpaceBadge } from '@/components/ui';
+import { ChatView } from '@/components/talk/chat-view';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  ErrorText,
+  Loading,
+  Screen,
+  SectionTitle,
+  SpaceBadge,
+} from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
@@ -12,12 +23,88 @@ import { useSpace } from '@/lib/space-context';
 import {
   fetchConversations,
   formatListTime,
+  getOrCreateDm,
   subscribeToSpaceMessages,
   type ConversationSummary,
 } from '@/lib/talk';
 
-/** トークのタブ：スペースのみんなのトークと、メンバーとの DM の一覧 */
+/**
+ * トークのタブ
+ * ・2人用のスペース：相手とのトークをそのまま開く
+ * ・グループのスペース：スペースのみんなのトークと、メンバーとの DM の一覧
+ */
 export default function TalkTab() {
+  const { space } = useSpace();
+  if (space?.kind === 'pair') return <PairTalk />;
+  return <GroupTalkList />;
+}
+
+/** 2人用のスペース：相手との 1 対 1 のトークをすぐに表示する */
+function PairTalk() {
+  const userId = useUserId();
+  const { spaceId, members, reloadMembers } = useSpace();
+  const partnerId = members.find((m) => m.user_id !== userId)?.user_id ?? null;
+  // 用意できたトーク（または失敗の理由）。相手が変わったら作り直す
+  const [result, setResult] = useState<{ partnerId: string; id: string | null; error: string | null } | null>(
+    null,
+  );
+
+  // 相手がまだいないときは、開くたびにメンバーを読み直す（招待した相手が入ったらすぐ始められるように）
+  useFocusEffect(
+    useCallback(() => {
+      if (!partnerId) reloadMembers();
+    }, [partnerId, reloadMembers]),
+  );
+
+  // 相手とのトークを用意する（はじめて開いたときに作られる）
+  useEffect(() => {
+    if (!partnerId) return;
+    let active = true;
+    getOrCreateDm(spaceId, partnerId)
+      .then((c) => {
+        if (active) setResult({ partnerId, id: c.id, error: null });
+      })
+      .catch((e) => {
+        if (active) setResult({ partnerId, id: null, error: toMessage(e) });
+      });
+    return () => {
+      active = false;
+    };
+  }, [spaceId, partnerId]);
+
+  if (!partnerId) {
+    return (
+      <Screen>
+        <EmptyState
+          icon="chatbubbles-outline"
+          title="相手を待っています"
+          message="スペース設定の招待コードを相手に送ってください。相手が参加すると、ここで 2 人のトークができます。"
+          action={
+            <Button
+              title="招待する"
+              icon="person-add-outline"
+              onPress={() => router.push({ pathname: '/space/[spaceId]/settings', params: { spaceId } })}
+            />
+          }
+        />
+      </Screen>
+    );
+  }
+
+  if (!result || result.partnerId !== partnerId) return <Loading />;
+
+  if (!result.id) {
+    return (
+      <Screen>
+        <ErrorText message={result.error} />
+      </Screen>
+    );
+  }
+
+  return <ChatView key={result.id} conversationId={result.id} inTab />;
+}
+
+function GroupTalkList() {
   const { spaceId } = useSpace();
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +174,9 @@ function usePreview() {
     if (!summary.last_message_id) return 'まだメッセージはありません';
     const who =
       summary.last_sender_id === userId ? 'あなた' : withName ? memberName(summary.last_sender_id) : '';
-    const text = summary.last_deleted ? 'メッセージを取り消しました' : (summary.last_body ?? '');
+    const text = summary.last_deleted
+      ? 'メッセージを取り消しました'
+      : summary.last_body || (summary.last_has_image ? '写真を送りました' : '');
     return who ? `${who}：${text}` : text;
   };
 }
