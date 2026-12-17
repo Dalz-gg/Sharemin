@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { AppText } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -65,21 +66,23 @@ export function PhotoGrid({
   return (
     <View style={[styles.grid, { gap }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {size > 0 &&
-        shown.map((photo) => (
-          <Pressable
-            key={photo.id}
-            accessibilityRole="imagebutton"
-            accessibilityLabel={photo.caption || '写真を開く'}
-            onPress={() => onPress(photo)}
-            style={({ pressed }) => [pressed && { opacity: 0.75 }]}>
-            <StoredImage
-              path={photo.thumb_path}
-              url={urls[photo.thumb_path]}
-              style={[styles.tile, { width: size, height: size }]}
-              label={photo.caption}
-            />
-            {!!likeCounts?.[photo.id] && <LikeBadge count={likeCounts[photo.id]} />}
-          </Pressable>
+        shown.map((photo, i) => (
+          // 写真は順番にふわっと出し、押すと少しへこむ
+          <FadeInView key={photo.id} index={i}>
+            <PressableScale
+              accessibilityRole="imagebutton"
+              accessibilityLabel={photo.caption || '写真を開く'}
+              onPress={() => onPress(photo)}
+              scaleTo={0.95}>
+              <StoredImage
+                path={photo.thumb_path}
+                url={urls[photo.thumb_path]}
+                style={[styles.tile, { width: size, height: size }]}
+                label={photo.caption}
+              />
+              {!!likeCounts?.[photo.id] && <LikeBadge count={likeCounts[photo.id]} />}
+            </PressableScale>
+          </FadeInView>
         ))}
     </View>
   );
@@ -87,12 +90,12 @@ export function PhotoGrid({
 
 function LikeBadge({ count }: { count: number }) {
   return (
-    <View style={styles.badge}>
+    <PopIn style={styles.badge}>
       <Ionicons name="heart" size={11} color={ON_SCRIM} />
       <AppText variant="small" style={[styles.badgeText, { color: ON_SCRIM }]}>
         {count}
       </AppText>
-    </View>
+    </PopIn>
   );
 }
 

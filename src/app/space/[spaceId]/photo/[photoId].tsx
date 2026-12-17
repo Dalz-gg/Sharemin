@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MemberAvatar } from '@/components/member-avatar';
+import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { ON_SCRIM, SCRIM, StoredImage } from '@/components/photo-grid';
 import {
   AppText,
@@ -310,21 +311,25 @@ export default function PhotoScreen() {
           ) : null}
 
           <View style={styles.row}>
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel={liked ? 'いいねを取り消す' : 'いいね'}
               accessibilityState={{ selected: liked }}
               onPress={toggleLike}
-              style={({ pressed }) => [
-                styles.likeButton,
-                { backgroundColor: liked ? theme.primarySoft : theme.surfaceMuted },
-                pressed && { opacity: 0.7 },
-              ]}>
-              <Icon name={liked ? 'heart' : 'heart-outline'} size={20} color={liked ? 'primary' : 'textSecondary'} />
+              scaleTo={0.92}
+              style={[styles.likeButton, { backgroundColor: liked ? theme.primarySoft : theme.surfaceMuted }]}>
+              {/* いいねしたら、ハートがぽんっと出る（key を変えて動きをやり直す） */}
+              {liked ? (
+                <PopIn key="liked">
+                  <Icon name="heart" size={20} color="primary" />
+                </PopIn>
+              ) : (
+                <Icon name="heart-outline" size={20} color="textSecondary" />
+              )}
               <AppText variant="label" color={liked ? 'primary' : 'textSecondary'}>
                 いいね{likes.length ? ` ${likes.length}` : ''}
               </AppText>
-            </Pressable>
+            </PressableScale>
             {canManageAlbum && album?.cover_photo_id !== photo.id && (
               <Button
                 title="表紙にする"
@@ -349,10 +354,10 @@ export default function PhotoScreen() {
           {comments.length === 0 && (
             <AppText color="textTertiary">最初のコメントを書いてみましょう。</AppText>
           )}
-          {comments.map((comment) => {
+          {comments.map((comment, i) => {
             const mine = comment.user_id === userId;
             return (
-              <View key={comment.id} style={styles.comment}>
+              <FadeInView key={comment.id} index={i} style={styles.comment}>
                 <MemberAvatar userId={comment.user_id} name={memberName(comment.user_id)} size={32} />
                 <View style={[styles.commentBody, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.commentHead}>
@@ -374,7 +379,7 @@ export default function PhotoScreen() {
                   </View>
                   <AppText>{comment.body}</AppText>
                 </View>
-              </View>
+              </FadeInView>
             );
           })}
         </View>
@@ -401,14 +406,15 @@ export default function PhotoScreen() {
             maxLength={500}
             style={[styles.composerInput, Typography.body, { color: theme.text, backgroundColor: theme.surfaceMuted }]}
           />
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="コメントを送る"
             onPress={send}
             disabled={!draft.trim() || sending}
+            scaleTo={0.9}
             style={[styles.sendButton, { backgroundColor: theme.primary, opacity: !draft.trim() || sending ? 0.4 : 1 }]}>
             <Icon name="arrow-up" size={20} color="onPrimary" />
-          </Pressable>
+          </PressableScale>
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -417,14 +423,15 @@ export default function PhotoScreen() {
 
 function NavButton({ side, onPress }: { side: 'left' | 'right'; onPress: () => void }) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={side === 'left' ? '前の写真' : '次の写真'}
       onPress={onPress}
       hitSlop={8}
-      style={({ pressed }) => [styles.nav, side === 'left' ? styles.navLeft : styles.navRight, pressed && { opacity: 0.6 }]}>
+      scaleTo={0.88}
+      style={[styles.nav, side === 'left' ? styles.navLeft : styles.navRight]}>
       <Ionicons name={side === 'left' ? 'chevron-back' : 'chevron-forward'} size={22} color={ON_SCRIM} />
-    </Pressable>
+    </PressableScale>
   );
 }
 

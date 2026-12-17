@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 
+import { FadeInView, PopIn } from '@/components/motion';
 import { SpaceAppearancePicker } from '@/components/space-appearance-picker';
 import {
   AppText,
@@ -138,102 +139,111 @@ export default function SpaceSettingsScreen() {
       <ErrorText message={error} />
 
       {/* 招待 */}
-      <Card style={styles.card}>
-        <SectionTitle icon="paper-plane-outline" title={kind === 'pair' ? '相手を招待' : '友達を招待'} />
-        <AppText color="textSecondary" variant="small">
-          {kind === 'pair'
-            ? '2人用のスペースです。招待コードで相手 1 人が参加できます（7 日間有効）。'
-            : '招待コードは 7 日間、20 人まで使えます。'}
-        </AppText>
-        {pairFull ? (
-          <AppText color="textTertiary">メンバーが 2 人そろっているので、これ以上は招待できません。</AppText>
-        ) : invite ? (
-          <>
-            <View style={[styles.codeBox, { backgroundColor: theme.primarySoft }]}>
-              <AppText variant="display" color="primary" style={styles.code} selectable>
-                {invite.code}
-              </AppText>
-            </View>
-            <Button title="友達に送る" icon="share-outline" onPress={shareInvite} />
-            <Button
-              title="別のコードを作る"
-              variant="ghost"
-              onPress={makeInvite}
-              loading={busy === 'invite'}
-            />
-          </>
-        ) : (
-          <Button title="招待コードを作る" onPress={makeInvite} loading={busy === 'invite'} />
-        )}
-      </Card>
+      <FadeInView index={0}>
+        <Card style={styles.card}>
+          <SectionTitle icon="paper-plane-outline" title={kind === 'pair' ? '相手を招待' : '友達を招待'} />
+          <AppText color="textSecondary" variant="small">
+            {kind === 'pair'
+              ? '2人用のスペースです。招待コードで相手 1 人が参加できます（7 日間有効）。'
+              : '招待コードは 7 日間、20 人まで使えます。'}
+          </AppText>
+          {pairFull ? (
+            <AppText color="textTertiary">メンバーが 2 人そろっているので、これ以上は招待できません。</AppText>
+          ) : invite ? (
+            <>
+              {/* コードを作り直したときも、ぽんっと出す */}
+              <PopIn key={invite.code} style={[styles.codeBox, { backgroundColor: theme.primarySoft }]}>
+                <AppText variant="display" color="primary" style={styles.code} selectable>
+                  {invite.code}
+                </AppText>
+              </PopIn>
+              <Button title="友達に送る" icon="share-outline" onPress={shareInvite} />
+              <Button
+                title="別のコードを作る"
+                variant="ghost"
+                onPress={makeInvite}
+                loading={busy === 'invite'}
+              />
+            </>
+          ) : (
+            <Button title="招待コードを作る" onPress={makeInvite} loading={busy === 'invite'} />
+          )}
+        </Card>
+      </FadeInView>
 
       {/* 種類（2人用・グループ） */}
-      <Card style={styles.card}>
-        <SectionTitle icon={SpaceKinds[kind].icon} title={`スペースの種類：${SpaceKinds[kind].label}`} />
-        <AppText color="textSecondary" variant="small">
-          {SpaceKinds[kind].description}
-        </AppText>
-        {isOwner && (
-          <SegmentedControl<SpaceKind>
-            value={kind}
-            onChange={changeKind}
-            options={SpaceKindOrder.map((value) => ({
-              value,
-              label: SpaceKinds[value].label,
-              icon: SpaceKinds[value].icon,
-            }))}
-          />
-        )}
-        {isOwner && members.length > 2 && (
-          <AppText color="textTertiary" variant="small">
-            3 人以上いるので、2人用にはできません。
+      <FadeInView index={1}>
+        <Card style={styles.card}>
+          <SectionTitle icon={SpaceKinds[kind].icon} title={`スペースの種類：${SpaceKinds[kind].label}`} />
+          <AppText color="textSecondary" variant="small">
+            {SpaceKinds[kind].description}
           </AppText>
-        )}
-      </Card>
+          {isOwner && (
+            <SegmentedControl<SpaceKind>
+              value={kind}
+              onChange={changeKind}
+              options={SpaceKindOrder.map((value) => ({
+                value,
+                label: SpaceKinds[value].label,
+                icon: SpaceKinds[value].icon,
+              }))}
+            />
+          )}
+          {isOwner && members.length > 2 && (
+            <AppText color="textTertiary" variant="small">
+              3 人以上いるので、2人用にはできません。
+            </AppText>
+          )}
+        </Card>
+      </FadeInView>
 
       {/* メンバー */}
-      <Card style={styles.card}>
-        <SectionTitle icon="people-outline" title={`メンバー ${members.length}人`} />
-        <View>
-          {members.map((member, index) => (
-            <View
-              key={member.user_id}
-              style={[
-                styles.memberRow,
-                index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
-              ]}>
-              <Icon
-                name={member.role === 'owner' ? 'ribbon-outline' : 'person-outline'}
-                size={18}
-                color="textSecondary"
-              />
-              <AppText style={styles.flex} numberOfLines={1}>
-                {member.profile?.display_name || '名前なし'}
-                {member.user_id === userId ? '（自分）' : ''}
-              </AppText>
-              <AppText variant="small" color="textTertiary">
-                {member.role === 'owner' ? 'オーナー' : 'メンバー'}
-              </AppText>
-              {isOwner && member.user_id !== userId && (
-                <Pressable accessibilityRole="button" onPress={() => kick(member)} hitSlop={8}>
-                  <AppText variant="label" color="danger">
-                    外す
-                  </AppText>
-                </Pressable>
-              )}
-            </View>
-          ))}
-        </View>
-      </Card>
+      <FadeInView index={2}>
+        <Card style={styles.card}>
+          <SectionTitle icon="people-outline" title={`メンバー ${members.length}人`} />
+          <View>
+            {members.map((member, index) => (
+              <View
+                key={member.user_id}
+                style={[
+                  styles.memberRow,
+                  index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
+                ]}>
+                <Icon
+                  name={member.role === 'owner' ? 'ribbon-outline' : 'person-outline'}
+                  size={18}
+                  color="textSecondary"
+                />
+                <AppText style={styles.flex} numberOfLines={1}>
+                  {member.profile?.display_name || '名前なし'}
+                  {member.user_id === userId ? '（自分）' : ''}
+                </AppText>
+                <AppText variant="small" color="textTertiary">
+                  {member.role === 'owner' ? 'オーナー' : 'メンバー'}
+                </AppText>
+                {isOwner && member.user_id !== userId && (
+                  <Pressable accessibilityRole="button" onPress={() => kick(member)} hitSlop={8}>
+                    <AppText variant="label" color="danger">
+                      外す
+                    </AppText>
+                  </Pressable>
+                )}
+              </View>
+            ))}
+          </View>
+        </Card>
+      </FadeInView>
 
       {/* 見た目（オーナーだけ） */}
       {isOwner && (
-        <Card style={styles.card}>
-          <SectionTitle icon="brush-outline" title="スペースの名前と見た目" />
-          <TextField label="名前" value={name} onChangeText={setName} maxLength={30} />
-          <SpaceAppearancePicker icon={icon} color={color} onChangeIcon={setIcon} onChangeColor={setColor} />
-          <Button title="保存する" variant="secondary" onPress={saveAppearance} loading={busy === 'save'} />
-        </Card>
+        <FadeInView index={3}>
+          <Card style={styles.card}>
+            <SectionTitle icon="brush-outline" title="スペースの名前と見た目" />
+            <TextField label="名前" value={name} onChangeText={setName} maxLength={30} />
+            <SpaceAppearancePicker icon={icon} color={color} onChangeIcon={setIcon} onChangeColor={setColor} />
+            <Button title="保存する" variant="secondary" onPress={saveAppearance} loading={busy === 'save'} />
+          </Card>
+        </FadeInView>
       )}
 
       {/* 抜ける・削除 */}

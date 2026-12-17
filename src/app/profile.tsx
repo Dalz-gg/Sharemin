@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import {
   AppText,
   Button,
@@ -65,25 +66,31 @@ export default function SettingsScreen() {
     <Screen>
       <ErrorText message={error} />
 
-      <Card style={styles.card}>
-        <SectionTitle icon="person-outline" title="プロフィール" />
-        <TextField
-          label="表示名"
-          hint="スペースの友達に見える名前です。"
-          value={displayName}
-          onChangeText={setDisplayName}
-          maxLength={30}
-        />
-        <Button title="保存する" variant="secondary" onPress={save} loading={saving} />
-      </Card>
+      <FadeInView index={0}>
+        <Card style={styles.card}>
+          <SectionTitle icon="person-outline" title="プロフィール" />
+          <TextField
+            label="表示名"
+            hint="スペースの友達に見える名前です。"
+            value={displayName}
+            onChangeText={setDisplayName}
+            maxLength={30}
+          />
+          <Button title="保存する" variant="secondary" onPress={save} loading={saving} />
+        </Card>
+      </FadeInView>
 
-      <ThemeSettings />
+      <FadeInView index={1}>
+        <ThemeSettings />
+      </FadeInView>
 
-      <Card style={styles.card}>
-        <SectionTitle icon="mail-outline" title="アカウント" />
-        <AppText color="textSecondary">{session?.user.email}</AppText>
-        <Button title="ログアウト" variant="danger" icon="log-out-outline" onPress={signOut} />
-      </Card>
+      <FadeInView index={2}>
+        <Card style={styles.card}>
+          <SectionTitle icon="mail-outline" title="アカウント" />
+          <AppText color="textSecondary">{session?.user.email}</AppText>
+          <Button title="ログアウト" variant="danger" icon="log-out-outline" onPress={signOut} />
+        </Card>
+      </FadeInView>
     </Screen>
   );
 }
@@ -104,22 +111,27 @@ function ThemeSettings() {
           const color = scheme === 'dark' ? seed.dark : seed.light;
           const selected = name === current;
           return (
-            <Pressable
+            <PressableScale
               key={name}
               accessibilityRole="button"
               accessibilityLabel={`テーマ ${seed.label}`}
               accessibilityState={{ selected }}
               onPress={() => setTheme(name)}
+              scaleTo={0.9}
               style={styles.swatch}>
               <View style={[styles.ring, { borderColor: selected ? color : 'transparent' }]}>
                 <View style={[styles.dot, { backgroundColor: color }]}>
-                  {selected && <Ionicons name="checkmark" size={20} color={theme.onPrimary} />}
+                  {selected && (
+                    <PopIn>
+                      <Ionicons name="checkmark" size={20} color={theme.onPrimary} />
+                    </PopIn>
+                  )}
                 </View>
               </View>
               <AppText variant="small" color={selected ? 'text' : 'textSecondary'}>
                 {seed.label}
               </AppText>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Radius, SpaceIcons, SpaceTones, Spacing, type SpaceIconKey } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import { PopIn, PressableScale } from './motion';
 import { AppText } from './ui';
 
 /** スペースのアイコンと色を選ぶ部品 */
@@ -28,12 +29,13 @@ export function SpaceAppearancePicker({
         {(Object.keys(SpaceIcons) as SpaceIconKey[]).map((key) => {
           const selected = key === icon;
           return (
-            <Pressable
+            <PressableScale
               key={key}
               accessibilityRole="button"
               accessibilityLabel={`アイコン ${key}`}
               accessibilityState={{ selected }}
               onPress={() => onChangeIcon(key)}
+              scaleTo={0.9}
               style={[
                 styles.iconChoice,
                 {
@@ -42,7 +44,7 @@ export function SpaceAppearancePicker({
                 },
               ]}>
               <Ionicons name={SpaceIcons[key]} size={22} color={selected ? color : theme.textSecondary} />
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>
@@ -54,17 +56,22 @@ export function SpaceAppearancePicker({
         {SpaceTones.map((tone) => {
           const selected = tone.color === color;
           return (
-            <Pressable
+            <PressableScale
               key={tone.key}
               accessibilityRole="button"
               accessibilityLabel={`色 ${tone.label}`}
               accessibilityState={{ selected }}
               onPress={() => onChangeColor(tone.color)}
+              scaleTo={0.9}
               style={[styles.colorRing, { borderColor: selected ? tone.color : 'transparent' }]}>
               <View style={[styles.colorDot, { backgroundColor: tone.color }]}>
-                {selected && <Ionicons name="checkmark" size={18} color="#FFFFFF" />}
+                {selected && (
+                  <PopIn>
+                    <Ionicons name="checkmark" size={18} color="#FFFFFF" />
+                  </PopIn>
+                )}
               </View>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

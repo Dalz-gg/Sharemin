@@ -1,7 +1,8 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { FadeInView, PressableScale } from '@/components/motion';
 import { StoredImage } from '@/components/photo-grid';
 import { AppText, Button, EmptyState, ErrorText, Icon, IconButton, Loading, Screen } from '@/components/ui';
 import { Radius, Spacing } from '@/constants/theme';
@@ -59,16 +60,17 @@ export default function AlbumsScreen() {
       ) : (
         <View style={styles.grid} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
           {cardWidth > 0 &&
-            albums.map((album) => (
-              <AlbumCard
-                key={album.id}
-                album={album}
-                width={cardWidth}
-                url={album.cover_thumb_path ? urls[album.cover_thumb_path] : undefined}
-                onPress={() =>
-                  router.push({ pathname: '/space/[spaceId]/album/[albumId]', params: { spaceId, albumId: album.id } })
-                }
-              />
+            albums.map((album, i) => (
+              <FadeInView key={album.id} index={i}>
+                <AlbumCard
+                  album={album}
+                  width={cardWidth}
+                  url={album.cover_thumb_path ? urls[album.cover_thumb_path] : undefined}
+                  onPress={() =>
+                    router.push({ pathname: '/space/[spaceId]/album/[albumId]', params: { spaceId, albumId: album.id } })
+                  }
+                />
+              </FadeInView>
             ))}
         </View>
       )}
@@ -89,11 +91,11 @@ function AlbumCard({
 }) {
   const theme = useTheme();
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={`${album.title}、${album.photo_count}枚`}
       onPress={onPress}
-      style={({ pressed }) => [{ width }, pressed && { opacity: 0.75 }]}>
+      style={{ width }}>
       {album.cover_thumb_path ? (
         <StoredImage path={album.cover_thumb_path} url={url} style={[styles.cover, { height: width }]} />
       ) : (
@@ -110,7 +112,7 @@ function AlbumCard({
           {album.last_photo_at ? `・${formatPhotoDate(album.last_photo_at)}` : ''}
         </AppText>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

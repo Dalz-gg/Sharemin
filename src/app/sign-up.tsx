@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { FadeInView } from '@/components/motion';
 import { AppText, Button, ErrorText, Screen, TextField } from '@/components/ui';
 import { notify } from '@/lib/confirm';
 import { toMessage } from '@/lib/errors';
@@ -39,34 +40,44 @@ export default function SignUpScreen() {
 
   return (
     <Screen>
-      <AppText color="textSecondary">
-        表示名は、スペースの友達に見える名前です。あとから変えられます。
-      </AppText>
-      <TextField
-        label="表示名"
-        value={displayName}
-        onChangeText={setDisplayName}
-        placeholder="例：ゆうき"
-        maxLength={30}
-      />
-      <TextField
-        label="メールアドレス"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        placeholder="you@example.com"
-      />
-      <TextField
-        label="パスワード（6 文字以上）"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="new-password"
-      />
+      <FadeInView index={0}>
+        <AppText color="textSecondary">
+          表示名は、スペースの友達に見える名前です。あとから変えられます。
+        </AppText>
+      </FadeInView>
+      <FadeInView index={1}>
+        <TextField
+          label="表示名"
+          value={displayName}
+          onChangeText={setDisplayName}
+          placeholder="例：ゆうき"
+          maxLength={30}
+        />
+      </FadeInView>
+      <FadeInView index={2}>
+        <TextField
+          label="メールアドレス"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          placeholder="you@example.com"
+        />
+      </FadeInView>
+      <FadeInView index={3}>
+        <TextField
+          label="パスワード（6 文字以上）"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete="new-password"
+        />
+      </FadeInView>
       <ErrorText message={error} />
-      <Button title="登録する" onPress={signUp} loading={loading} />
+      <FadeInView index={4}>
+        <Button title="登録する" onPress={signUp} loading={loading} />
+      </FadeInView>
     </Screen>
   );
 }

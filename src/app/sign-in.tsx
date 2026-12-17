@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Logo } from '@/components/logo';
+import { FadeInView, PopIn } from '@/components/motion';
 import { AppText, Button, ErrorText, Screen, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { toMessage } from '@/lib/errors';
@@ -30,33 +31,43 @@ export default function SignInScreen() {
   return (
     <Screen style={styles.container}>
       <View style={styles.hero}>
-        <Logo size={64} />
-        <AppText color="textSecondary" style={styles.tagline}>
-          友達と、やりたいことも予定も思い出も。
-        </AppText>
+        <PopIn>
+          <Logo size={64} />
+        </PopIn>
+        <FadeInView index={1}>
+          <AppText color="textSecondary" style={styles.tagline}>
+            友達と、やりたいことも予定も思い出も。
+          </AppText>
+        </FadeInView>
       </View>
 
-      <TextField
-        label="メールアドレス"
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        placeholder="you@example.com"
-      />
-      <TextField
-        label="パスワード"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="current-password"
-        onSubmitEditing={signIn}
-      />
+      <FadeInView index={2}>
+        <TextField
+          label="メールアドレス"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          placeholder="you@example.com"
+        />
+      </FadeInView>
+      <FadeInView index={3}>
+        <TextField
+          label="パスワード"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete="current-password"
+          onSubmitEditing={signIn}
+        />
+      </FadeInView>
       <ErrorText message={error} />
-      <Button title="ログイン" onPress={signIn} loading={loading} />
+      <FadeInView index={4}>
+        <Button title="ログイン" onPress={signIn} loading={loading} />
+      </FadeInView>
 
-      <View style={styles.footer}>
+      <FadeInView index={5} style={styles.footer}>
         <AppText color="textSecondary" variant="small">
           はじめての方は
         </AppText>
@@ -65,7 +76,7 @@ export default function SignInScreen() {
             新規登録
           </AppText>
         </Link>
-      </View>
+      </FadeInView>
     </Screen>
   );
 }
