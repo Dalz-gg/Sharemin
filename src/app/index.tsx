@@ -1,52 +1,48 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { FadeInView } from '@/components/motion';
-import {
-  AppText,
-  Button,
-  Card,
-  EmptyState,
-  ErrorText,
-  Icon,
-  IconButton,
-  PaperBackground,
-  SpaceBadge,
-} from '@/components/ui';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { AppText, Button, EmptyState, ErrorText, IconButton, Loading, Screen } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { toMessage } from '@/lib/errors';
-import { fetchMySpaces, SpaceKindOrder, SpaceKinds, type Space } from '@/lib/spaces';
+import { readLastSpaceId } from '@/lib/last-space';
+import { fetchMySpaces } from '@/lib/spaces';
 
-/** スペース一覧（ログイン後に最初に出る画面） */
-export default function SpaceListScreen() {
-  const theme = useTheme();
-  const [spaces, setSpaces] = useState<Space[] | null>(null);
+/**
+ * アプリを開いたときの最初の画面。
+ * 前回開いていたスペース（なければ最初のスペース）へそのまま進む。
+ * スペースが 1 つもないときだけ、作る・参加するの案内を出す。
+ * スペースの切り替えは「設定」の中にある。
+ */
+export default function StartScreen() {
+  const [empty, setEmpty] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setError(null);
-      setSpaces(await fetchMySpaces());
+      const spaces = await fetchMySpaces();
+      if (!spaces.length) {
+        setEmpty(true);
+        return;
+      }
+      const last = readLastSpaceId();
+      const target = spaces.find((s) => s.id === last) ?? spaces[0];
+      router.replace({ pathname: '/space/[spaceId]', params: { spaceId: target.id } });
     } catch (e) {
       setError(toMessage(e));
     }
   }, []);
 
-  // この画面に戻ってくるたびに読み直す
+  // この画面に戻ってくるたびに確かめ直す
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load]),
   );
 
-  async function refresh() {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  }
+  if (!empty && !error) return <Loading />;
 
   return (
     <>
@@ -57,62 +53,17 @@ export default function SpaceListScreen() {
           ),
         }}
       />
-      <View style={[styles.flex, { backgroundColor: theme.background }]}>
-        <PaperBackground />
-        <ScrollView
-          contentContainerStyle={styles.content}
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.primary} />
-          }>
-          <View style={styles.inner}>
-            <AppText variant="display">スペース</AppText>
-            <ErrorText message={error} />
-
-            {spaces?.length === 0 && (
-              <EmptyState
-                icon="people-outline"
-                title="まだスペースがありません"
-                message="スペースを作って友達を招待するか、もらった招待コードで参加しましょう。"
-              />
-            )}
-
-            {/* 2人用とグループ用で分けて並べる */}
-            {SpaceKindOrder.map((kind, sectionIndex) => {
-              const group = (spaces ?? []).filter((space) => (space.kind ?? 'group') === kind);
-              if (!group.length) return null;
-              return (
-                <View key={kind} style={styles.section}>
-                  <View style={styles.sectionHead}>
-                    <Icon name={SpaceKinds[kind].icon} size={16} color="textSecondary" />
-                    <AppText variant="label" color="textSecondary">
-                      {SpaceKinds[kind].section}
-                    </AppText>
-                    <AppText variant="small" color="textTertiary">
-                      {group.length}
-                    </AppText>
-                  </View>
-                  <View style={styles.list}>
-                    {group.map((space, i) => (
-                      <FadeInView key={space.id} index={sectionIndex * 3 + i}>
-                        <Card
-                          onPress={() =>
-                            router.push({ pathname: '/space/[spaceId]', params: { spaceId: space.id } })
-                          }>
-                          <View style={styles.row}>
-                            <SpaceBadge icon={space.icon} color={space.color} />
-                            <AppText variant="heading" style={styles.flex} numberOfLines={1}>
-                              {space.name}
-                            </AppText>
-                            <Icon name="chevron-forward" size={18} color="textTertiary" />
-                          </View>
-                        </Card>
-                      </FadeInView>
-                    ))}
-                  </View>
-                </View>
-              );
-            })}
-
+      <Screen>
+        <ErrorText message={error} />
+        {error && <Button title="もう一度読み込む" variant="secondary" onPress={load} />}
+        {empty && (
+          <FadeInView style={styles.welcome}>
+            <AppText variant="display">ようこそ</AppText>
+            <EmptyState
+              icon="people-outline"
+              title="まだスペースがありません"
+              message="スペースを作って友達を招待するか、もらった招待コードで参加しましょう。"
+            />
             <View style={styles.actions}>
               <Button title="スペースを作る" icon="add" onPress={() => router.push('/new-space')} />
               <Button
@@ -122,26 +73,14 @@ export default function SpaceListScreen() {
                 onPress={() => router.push('/join')}
               />
             </View>
-          </View>
-        </ScrollView>
-      </View>
+          </FadeInView>
+        )}
+      </Screen>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1 },
-  inner: {
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
-  section: { gap: Spacing.two },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingHorizontal: Spacing.one },
-  list: { gap: Spacing.two },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  flex: { flex: 1 },
-  actions: { gap: Spacing.two, marginTop: Spacing.two },
+  welcome: { gap: Spacing.three },
+  actions: { gap: Spacing.two },
 });

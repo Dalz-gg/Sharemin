@@ -1,7 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 
 import { Button, EmptyState, ErrorText, Loading, Screen } from '@/components/ui';
 import { modalScreenOptions, useStackScreenOptions } from '@/hooks/use-screen-options';
+import { clearLastSpaceId, writeLastSpaceId } from '@/lib/last-space';
 import { SpaceProvider, useSpace } from '@/lib/space-context';
 
 export default function SpaceLayout() {
@@ -14,8 +16,15 @@ export default function SpaceLayout() {
 }
 
 function SpaceStack() {
-  const { space, isLoading, error } = useSpace();
+  const { space, spaceId, isLoading, error } = useSpace();
   const screenOptions = useStackScreenOptions();
+
+  // 開けたスペースを覚えておく（次にアプリを開いたとき、ここから始める）。開けなかったら忘れる
+  useEffect(() => {
+    if (isLoading) return;
+    if (space) writeLastSpaceId(space.id);
+    else clearLastSpaceId(spaceId);
+  }, [isLoading, space, spaceId]);
 
   if (isLoading) return <Loading />;
 
@@ -28,7 +37,7 @@ function SpaceStack() {
           icon="search-outline"
           title="スペースが見つかりません"
           message="削除されたか、メンバーから外れた可能性があります。"
-          action={<Button title="スペース一覧へ" onPress={() => router.dismissTo('/')} />}
+          action={<Button title="ほかのスペースへ" onPress={() => router.dismissTo('/')} />}
         />
       </Screen>
     );

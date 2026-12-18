@@ -337,20 +337,37 @@ export const Spacing = {
 } as const;
 
 /**
- * 角の丸み。デザインの方針で、角は丸めない（どの部品も 0）。
- * 名前は以前のコードのために残しています。丸いものが本当に必要なとき（写真の再生ボタンなど）だけ round を使う。
+ * 角の丸み。何でも丸くはしない：機能に合わせて使い分ける。
+ * ・small  … 札・バッジ・入力欄の内側など小さいもの
+ * ・medium … ボタン・入力欄・アイコンの台
+ * ・large  … カード・シート
+ * ・bubble … トークの吹き出しなど、やわらかく見せたいもの
+ * ・pill   … チップ・下のタブバーなど、両端が丸いもの
+ * ・round  … 丸（アバターなど）
+ * ハンコ（Stamp）やテープ（Tape）は角のあるままにして、紙の手ざわりを残す。
  */
 export const Radius = {
-  small: 0,
-  medium: 0,
-  large: 0,
-  pill: 0,
+  small: 6,
+  medium: 10,
+  large: 14,
+  bubble: 18,
+  pill: 999,
   round: 999,
 } as const;
 
-/** カードなどのずらした影（紙に置いた札のように） */
-export function hardShadow(color: string, offset = 4) {
-  return { boxShadow: `${offset}px ${offset}px 0px ${color}` } as const;
+/** カードなどの、やわらかい影（color はテーマの shadow） */
+export function softShadow(color: string, strength: 1 | 2 = 1) {
+  return {
+    boxShadow:
+      strength === 1
+        ? `0px 1px 2px ${color}, 0px 4px 14px ${color}66`
+        : `0px 2px 6px ${color}, 0px 12px 32px ${color}88`,
+  } as const;
+}
+
+/** 以前の名前（ずらした影）。今はやわらかい影になる */
+export function hardShadow(color: string, _offset = 4) {
+  return softShadow(color);
 }
 
 export const MaxContentWidth = 640;

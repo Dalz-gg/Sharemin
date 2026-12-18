@@ -26,7 +26,6 @@ import {
   ErrorText,
   Icon,
   Loading,
-  PaperBackground,
   Rule,
   SpaceBadge,
   type IconName,
@@ -488,7 +487,6 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 100 : 0}>
       {/* 方眼の点を打った紙 */}
-      <PaperBackground />
       <FlatList
         ref={listRef}
         inverted

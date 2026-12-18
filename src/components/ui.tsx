@@ -1,6 +1,7 @@
 /**
  * アプリ全体で使う見た目の部品（デザインの方針「紙と墨」）
- * ・角は丸めない。カードは墨の細い枠と、ずらした影
+ * ・背景はテーマの一色。カードは細い枠とやわらかい影
+ * ・角の丸みは機能に合わせて Radius から選ぶ（何でも丸くはしない。ハンコやテープは角のまま）
  * ・見出しは見出し用の書体、日付や番号は meta（等幅の英数字）
  * 色は useTheme()、文字は useTypography()、余白は Spacing だけを使い、統一感を保ちます。
  */
@@ -21,12 +22,12 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Pattern, Rect } from 'react-native-svg';
 
 import { Durations, enterFade, enterUp, PopIn, PressableScale, Spring } from '@/components/motion';
 import {
-  hardShadow,
   MaxContentWidth,
+  Radius,
+  softShadow,
   Spacing,
   spaceIconName,
   type Palette,
@@ -81,6 +82,7 @@ export function IconBadge({
         width: size,
         height: size,
         backgroundColor: tint ? `${tint}1F` : theme.primarySoft,
+        borderRadius: size >= 56 ? Radius.large : Radius.medium,
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: tint ? `${tint}66` : theme.border,
         alignItems: 'center',
@@ -99,20 +101,12 @@ export function SpaceBadge({ icon, color, size = 44 }: { icon: string; color: st
 // ---------------------------------------------------------------------
 // 紙・飾り
 // ---------------------------------------------------------------------
-/** 方眼の点を打った紙（画面の後ろに敷く） */
+/**
+ * 以前の「方眼の点の紙」。背景はテーマの一色にしたので、今は何も描かない。
+ * 古い画面がまだ置いていても困らないように残している（新しく使わないこと）
+ */
 export function PaperBackground() {
-  const theme = useTheme();
-  return (
-    // Web では幅と高さを書かないと 300×150 の大きさになるので、100% を指定する
-    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
-      <Defs>
-        <Pattern id="paper-dots" width={20} height={20} patternUnits="userSpaceOnUse">
-          <Circle cx={10} cy={10} r={1} fill={theme.grid} />
-        </Pattern>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#paper-dots)" />
-    </Svg>
-  );
+  return null;
 }
 
 /** マスキングテープ（カードの上のふちに貼る飾り） */
@@ -178,7 +172,14 @@ export function Screen({
   scroll = true,
   style,
   footer,
-}: PropsWithChildren<{ scroll?: boolean; style?: StyleProp<ViewStyle>; footer?: ReactNode }>) {
+  bottomInset = 0,
+}: PropsWithChildren<{
+  scroll?: boolean;
+  style?: StyleProp<ViewStyle>;
+  footer?: ReactNode;
+  /** 下に空ける高さ（中身を浮いたタブバーの下まで流すとき、最後が隠れないように） */
+  bottomInset?: number;
+}>) {
   const theme = useTheme();
   // 画面を開いたとき、中身をふわっと出す
   const inner = (
@@ -188,9 +189,10 @@ export function Screen({
   );
   return (
     <View style={[styles.flex, { backgroundColor: theme.background }]}>
-      <PaperBackground />
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[styles.scrollContent, bottomInset > 0 && { paddingBottom: bottomInset }]}
+          keyboardShouldPersistTaps="handled">
           {inner}
         </ScrollView>
       ) : (
@@ -219,8 +221,8 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
   const type = useTypography();
   const isDisabled = disabled || loading;
   const look = {
-    primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.line, shadow: theme.line },
-    secondary: { bg: theme.surface, fg: theme.text, border: theme.line, shadow: theme.shadow },
+    primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary, shadow: theme.shadow },
+    secondary: { bg: theme.surface, fg: theme.text, border: theme.border, shadow: theme.shadow },
     ghost: { bg: 'transparent', fg: theme.text, border: theme.border, shadow: null },
     danger: { bg: 'transparent', fg: theme.danger, border: theme.danger, shadow: null },
   }[variant];
@@ -235,7 +237,7 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
         styles.button,
         compact && styles.buttonCompact,
         { backgroundColor: look.bg, borderColor: look.border },
-        look.shadow && !isDisabled ? hardShadow(look.shadow, compact ? 2 : 3) : null,
+        look.shadow && !isDisabled ? softShadow(look.shadow) : null,
         isDisabled && styles.disabled,
       ]}>
       {loading ? (
@@ -292,10 +294,10 @@ export function TextField({
 }: TextInputProps & { label: string; hint?: string }) {
   const theme = useTheme();
   const type = useTypography();
-  // 書いている間は、枠の色をなめらかに墨の色へ
+  // 書いている間は、枠の色をなめらかにテーマの色へ
   const focus = useSharedValue(0);
   const border = theme.border;
-  const line = theme.line;
+  const line = theme.primary;
   const borderStyle = useAnimatedStyle(() => ({
     borderColor: interpolateColor(focus.get(), [0, 1], [border, line]),
   }));
@@ -335,7 +337,7 @@ export function TextField({
 }
 
 // ---------------------------------------------------------------------
-// カード（紙の札：墨の細い枠とずらした影）
+// カード（細い枠と、やわらかい影）
 // ---------------------------------------------------------------------
 export function Card({
   children,
@@ -345,8 +347,8 @@ export function Card({
   const theme = useTheme();
   const cardStyle = [
     styles.card,
-    { backgroundColor: theme.surface, borderColor: theme.line },
-    hardShadow(theme.shadow),
+    { backgroundColor: theme.surface, borderColor: theme.border },
+    softShadow(theme.shadow),
     style,
   ];
   if (!onPress) return <View style={cardStyle}>{children}</View>;
@@ -357,11 +359,11 @@ export function Card({
   );
 }
 
-/** 見出し（見出しの書体と、下に太い墨の線） */
+/** 見出し（見出しの書体と、下に細い線） */
 export function SectionTitle({ icon, title, right }: { icon?: IconName; title: string; right?: ReactNode }) {
   const theme = useTheme();
   return (
-    <View style={[styles.sectionTitle, { borderBottomColor: theme.line }]}>
+    <View style={[styles.sectionTitle, { borderBottomColor: theme.border }]}>
       {icon && <Icon name={icon} size={17} color="primary" />}
       <AppText variant="title" style={[styles.flex, styles.sectionTitleText]} numberOfLines={1}>
         {title}
@@ -387,14 +389,14 @@ export function Chip({
 }) {
   const theme = useTheme();
   const type = useTypography();
-  const fg = selected ? theme.text : theme.textSecondary;
+  const fg = selected ? theme.primary : theme.textSecondary;
   const content = (
     <View
       style={[
         styles.chip,
         {
-          backgroundColor: selected ? theme.marker : theme.surface,
-          borderColor: selected ? theme.line : theme.border,
+          backgroundColor: selected ? theme.primarySoft : theme.surface,
+          borderColor: selected ? theme.primary : theme.border,
         },
       ]}>
       {icon && <Ionicons name={icon} size={13} color={fg} />}
@@ -541,6 +543,8 @@ const styles = StyleSheet.create({
   },
   button: {
     minHeight: 50,
+    borderRadius: Radius.medium,
+    borderCurve: 'continuous',
     borderWidth: 1,
     paddingHorizontal: Spacing.four,
     flexDirection: 'row',
@@ -553,6 +557,8 @@ const styles = StyleSheet.create({
   field: { gap: Spacing.one + 2 },
   input: {
     minHeight: 50,
+    borderRadius: Radius.medium,
+    borderCurve: 'continuous',
     borderWidth: 1,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 4,
@@ -562,7 +568,9 @@ const styles = StyleSheet.create({
   } as TextStyle,
   inputMultiline: { minHeight: 110, textAlignVertical: 'top' },
   card: {
-    borderWidth: 1,
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.three,
   },
   sectionTitle: {
@@ -570,7 +578,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
     paddingBottom: Spacing.two,
-    borderBottomWidth: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   sectionTitleText: { fontSize: 19, lineHeight: 27 },
   chip: {
@@ -578,7 +586,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: Spacing.two + 2,
-    paddingVertical: 3,
+    paddingVertical: 4,
+    borderRadius: Radius.pill,
     borderWidth: 1,
     maxWidth: 220,
   },
@@ -598,6 +607,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     alignItems: 'flex-start',
     padding: Spacing.two + 2,
+    borderRadius: Radius.medium,
     borderWidth: 1,
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },

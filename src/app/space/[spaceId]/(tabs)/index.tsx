@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useTabBarInset } from '@/components/glass-tab-bar';
 import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { StoredImage } from '@/components/photo-grid';
 import { MemberAvatar } from '@/components/member-avatar';
@@ -18,7 +19,7 @@ import {
   Tape,
   type IconName,
 } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Radius, softShadow, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchRecentPhotos, subscribeToSpaceAlbums, usePhotoUrls, type Photo } from '@/lib/albums';
 import { useUserId } from '@/lib/auth';
@@ -50,9 +51,11 @@ export default function SpaceHomeTab() {
   const openSettings = () => router.push({ pathname: '/space/[spaceId]/settings', params: { spaceId } });
   const isPair = space?.kind === 'pair';
   const alone = members.length <= 1;
+  // 中身は浮いたタブバーの下まで流し、最後だけ隠れないよう空ける
+  const tabInset = useTabBarInset();
 
   return (
-    <Screen>
+    <Screen bottomInset={tabInset}>
       {/* 上から順に、少しずつずれてふわっと出てくる */}
       <FadeInView index={0}>
         <GreetingCard
@@ -178,7 +181,7 @@ function Shortcuts({ spaceId }: { spaceId: string }) {
     },
   ];
   return (
-    <View style={[styles.shortcuts, { borderColor: theme.line, backgroundColor: theme.surface }]}>
+    <View style={[styles.shortcuts, { borderColor: theme.border, backgroundColor: theme.surface }, softShadow(theme.shadow)]}>
       {items.map((item, i) => (
         <PressableScale
           key={item.label}
@@ -186,7 +189,7 @@ function Shortcuts({ spaceId }: { spaceId: string }) {
           accessibilityLabel={item.label}
           onPress={item.onPress}
           scaleTo={0.94}
-          style={[styles.shortcut, i > 0 && { borderLeftWidth: 1, borderLeftColor: theme.line }]}>
+          style={[styles.shortcut, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: theme.border }]}>
           <View style={styles.shortcutTop}>
             <AppText variant="meta" color="primary">
               {String(i + 1).padStart(2, '0')}
@@ -340,7 +343,8 @@ function AlbumCard({ spaceId }: { spaceId: string }) {
               scaleTo={0.95}
               style={[
                 styles.polaroid,
-                { backgroundColor: theme.surface, borderColor: theme.line, transform: [{ rotate: TILTS[i % 3] }] },
+                { backgroundColor: theme.surface, borderColor: theme.border, transform: [{ rotate: TILTS[i % 3] }] },
+                softShadow(theme.shadow),
               ]}>
               <StoredImage path={photo.thumb_path} url={urls[photo.thumb_path]} style={styles.polaroidImage} label={photo.caption} />
               <AppText variant="small" numberOfLines={1} style={styles.polaroidCaption}>
@@ -370,7 +374,12 @@ const styles = StyleSheet.create({
   avatars: { flexDirection: 'row', gap: 4 },
   invite: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   inviteBody: { flex: 1, gap: Spacing.half },
-  shortcuts: { flexDirection: 'row', borderWidth: 1 },
+  shortcuts: {
+    flexDirection: 'row',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
+  },
   shortcut: { flex: 1, paddingHorizontal: Spacing.two + 2, paddingVertical: Spacing.two + 2, gap: Spacing.three },
   shortcutTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   section: { gap: Spacing.one },
@@ -382,7 +391,7 @@ const styles = StyleSheet.create({
   upcomingBody: { flex: 1, gap: 2 },
   upcomingTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one + 2 },
   polaroids: { flexDirection: 'row', gap: Spacing.three, paddingTop: Spacing.three },
-  polaroid: { flex: 1, borderWidth: 1, padding: 4, paddingBottom: 6, gap: 4 },
-  polaroidImage: { width: '100%', aspectRatio: 1 },
+  polaroid: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: Radius.small, padding: 4, paddingBottom: 6, gap: 4 },
+  polaroidImage: { width: '100%', aspectRatio: 1, borderRadius: 3 },
   polaroidCaption: { fontSize: 11, lineHeight: 15 },
 });

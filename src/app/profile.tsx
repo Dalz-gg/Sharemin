@@ -18,7 +18,7 @@ import {
 import {
   FontSetOrder,
   FontSets,
-  hardShadow,
+  Radius,
   Spacing,
   ThemeOrder,
   Themes,
@@ -33,8 +33,9 @@ import { fetchMyProfile, updateMyProfile } from '@/lib/spaces';
 import { supabase } from '@/lib/supabase';
 import { loadAllFontSets } from '@/lib/fonts';
 import { useAppTheme } from '@/lib/theme-context';
+import { SpaceSwitcher } from '@/components/space-switcher';
 
-/** 設定（プロフィール・テーマ・アカウント） */
+/** 設定（スペースの切り替え・プロフィール・テーマ・アカウント） */
 export default function SettingsScreen() {
   const userId = useUserId();
   const { session } = useAuth();
@@ -76,6 +77,10 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <ErrorText message={error} />
+
+      <FadeInView index={0}>
+        <SpaceSwitcher />
+      </FadeInView>
 
       <FadeInView index={0}>
         <Card style={styles.card}>
@@ -131,11 +136,11 @@ function ThemeSettings() {
               scaleTo={0.96}
               style={[
                 styles.themeTile,
-                { backgroundColor: p.background, borderColor: selected ? p.line : p.border },
-                selected && hardShadow(p.line, 3),
+                { backgroundColor: p.background, borderColor: selected ? p.primary : p.border },
+                selected && styles.themeTileSelected,
               ]}>
               {/* 小さな見本：紙の上の札・マーカー・アクセント・差し色 */}
-              <View style={[styles.themeCard, { backgroundColor: p.surface, borderColor: p.line }]}>
+              <View style={[styles.themeCard, { backgroundColor: p.surface, borderColor: p.border }]}>
                 <View style={[styles.themeTape, { backgroundColor: p.marker }]} />
                 <View style={[styles.themeLine, { backgroundColor: p.text, width: '70%' }]} />
                 <View style={[styles.themeLine, { backgroundColor: p.textTertiary, width: '45%' }]} />
@@ -209,7 +214,7 @@ function FontSettings() {
   return (
     <Card style={styles.card}>
       <SectionTitle icon="text-outline" title="書体" />
-      <View style={[styles.fonts, { borderColor: theme.line }]}>
+      <View style={[styles.fonts, { borderColor: theme.border }]}>
         {FontSetOrder.map((name, i) => {
           const def = FontSets[name];
           const selected = name === fontSet;
@@ -224,7 +229,7 @@ function FontSettings() {
               style={[
                 styles.fontRow,
                 i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
-                selected && { backgroundColor: theme.marker },
+                selected && { backgroundColor: theme.primarySoft },
               ]}>
               <View style={styles.flex}>
                 <AppText
@@ -247,7 +252,7 @@ function FontSettings() {
                   読み込み中…
                 </AppText>
               ) : selected ? (
-                <Ionicons name="checkmark" size={22} color={theme.text} />
+                <Ionicons name="checkmark" size={22} color={theme.primary} />
               ) : null}
             </PressableScale>
           );
@@ -265,17 +270,20 @@ const styles = StyleSheet.create({
     width: '47%',
     flexGrow: 1,
     borderWidth: 1,
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
     padding: Spacing.two + 2,
     gap: Spacing.one,
   },
-  themeCard: { borderWidth: 1, padding: Spacing.two, paddingTop: Spacing.three, gap: 5, marginBottom: Spacing.one },
+  themeTileSelected: { borderWidth: 2, margin: -1 },
+  themeCard: { borderWidth: StyleSheet.hairlineWidth, borderRadius: Radius.medium, padding: Spacing.two, paddingTop: Spacing.three, gap: 5, marginBottom: Spacing.one },
   themeTape: { position: 'absolute', top: -5, left: 10, width: 34, height: 10, opacity: 0.9, transform: [{ rotate: '-3deg' }] },
-  themeLine: { height: 5 },
+  themeLine: { height: 5, borderRadius: 3 },
   themeChips: { flexDirection: 'row', gap: 4, marginTop: 3 },
-  themeChip: { width: 16, height: 16 },
+  themeChip: { width: 16, height: 16, borderRadius: Radius.round },
   themeText: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   themeCheck: { position: 'absolute', top: 6, right: 6 },
-  fonts: { borderWidth: 1 },
+  fonts: { borderWidth: StyleSheet.hairlineWidth, borderRadius: Radius.medium, overflow: 'hidden' },
   fontRow: {
     flexDirection: 'row',
     alignItems: 'center',

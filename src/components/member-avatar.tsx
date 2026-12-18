@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { SpaceTones } from '@/constants/theme';
+import { Radius, SpaceTones } from '@/constants/theme';
 import { useFontNames } from '@/hooks/use-theme';
 
 /** ユーザーごとに決まった色（いつも同じ人は同じ色になる） */
@@ -11,7 +11,7 @@ export function memberTone(userId: string | null): string {
   return SpaceTones[hash % SpaceTones.length].color;
 }
 
-/** メンバーのアイコン（四角の中に名前の 1 文字目を、その人の色で表示する） */
+/** メンバーのアイコン（丸の中に名前の 1 文字目を、その人の色で表示する） */
 export function MemberAvatar({ userId, name, size = 44 }: { userId: string | null; name: string; size?: number }) {
   const tone = memberTone(userId);
   const fonts = useFontNames();
@@ -31,5 +31,5 @@ export function MemberAvatar({ userId, name, size = 44 }: { userId: string | nul
 }
 
 const styles = StyleSheet.create({
-  box: { alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  box: { alignItems: 'center', justifyContent: 'center', borderRadius: Radius.round, borderWidth: StyleSheet.hairlineWidth },
 });

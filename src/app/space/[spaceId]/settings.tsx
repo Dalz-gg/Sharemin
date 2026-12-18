@@ -22,6 +22,7 @@ import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { toMessage } from '@/lib/errors';
+import { clearLastSpaceId } from '@/lib/last-space';
 import { useSpace } from '@/lib/space-context';
 import {
   createInvite,
@@ -119,6 +120,7 @@ export default function SpaceSettingsScreen() {
     if (!(await confirm('スペースから抜ける', `「${space?.name}」から抜けますか？`, '抜ける'))) return;
     await run('leave', async () => {
       await removeMember(spaceId, userId);
+      clearLastSpaceId(spaceId);
       router.dismissTo('/');
     });
   }
@@ -132,6 +134,7 @@ export default function SpaceSettingsScreen() {
     if (!ok) return;
     await run('delete', async () => {
       await deleteSpace(spaceId);
+      clearLastSpaceId(spaceId);
       router.dismissTo('/');
     });
   }

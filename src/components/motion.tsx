@@ -5,7 +5,7 @@
  *
  * ・PressableScale … 押すと少しへこむボタンの土台
  * ・FadeInView     … 表示されるときに、下からふわっと出てくる（index で順番にずらす）
- * ・PopIn          … 小さい状態からぽんっと出てくる（アイコンやバッジ向け）
+ * ・PopIn          … その場ですっと出てくる（アイコンやバッジ向け。大きさは変えない）
  */
 import { type PropsWithChildren, type ReactNode } from 'react';
 import { Pressable, StyleSheet, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
@@ -17,17 +17,16 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  ZoomIn,
 } from 'react-native-reanimated';
 
 /** はね方（押したとき・切り替え） */
 export const Spring = { damping: 18, stiffness: 320, mass: 0.6, reduceMotion: ReduceMotion.System } as const;
 
 /** 表示するときの長さ（ミリ秒） */
-export const Durations = { fast: 160, normal: 280 } as const;
+export const Durations = { fast: 140, normal: 220 } as const;
 
 /** 順番に出すときの 1 つあたりのずれ（多いときは途中で打ち止め） */
-const STAGGER = 45;
+const STAGGER = 35;
 const MAX_STAGGER_INDEX = 8;
 
 export function staggerDelay(index = 0) {
@@ -49,9 +48,9 @@ export function enterFade(delay = 0) {
 /** その場でふわっと消える */
 export const exitFade = FadeOut.duration(Durations.fast).reduceMotion(ReduceMotion.System);
 
-/** 小さい状態からぽんっと出てくる */
+/** その場ですっと出てくる（以前は大きくなってから縮む動きだったが、もっさりするのでやめた） */
 export function enterPop(delay = 0) {
-  return ZoomIn.springify().damping(14).stiffness(220).delay(delay).reduceMotion(ReduceMotion.System);
+  return FadeIn.duration(Durations.fast).delay(delay).reduceMotion(ReduceMotion.System);
 }
 
 // ---------------------------------------------------------------------
@@ -122,7 +121,7 @@ export function FadeInView({
   );
 }
 
-/** 小さい状態からぽんっと出てくる */
+/** その場ですっと出てくる */
 export function PopIn({ delay = 0, style, children }: PropsWithChildren<{ delay?: number; style?: StyleProp<ViewStyle> }>) {
   return (
     <Animated.View entering={enterPop(delay)} style={style}>

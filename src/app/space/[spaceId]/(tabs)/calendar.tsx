@@ -10,7 +10,7 @@ import { TimeGrid } from '@/components/calendar/time-grid';
 import { WeekStrip } from '@/components/calendar/week-strip';
 import { YearView } from '@/components/calendar/year-view';
 import { Durations, enterFade, FadeInView } from '@/components/motion';
-import { AppText, Icon, PaperBackground, SectionTitle, type IconName } from '@/components/ui';
+import { AppText, Icon, SectionTitle, type IconName } from '@/components/ui';
 import { hardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { type CalendarEntry, fetchCalendarEntries, groupByDay } from '@/lib/calendar-entries';
@@ -219,7 +219,6 @@ export default function CalendarTab() {
 
   return (
     <View style={[styles.flex, { backgroundColor: theme.background, paddingTop: insets.top }]}>
-      <PaperBackground />
       <View style={styles.inner}>
         {/* 上のボタン：1 つ前に戻る ／ 表示の切り替え・検索・追加 */}
         <View style={styles.topBar}>

@@ -33,15 +33,22 @@ README.md・AGENTS.md を読んでから作業してください。
 ## デザインのルール（ユーザーの強い希望）
 
 - **カラフルな絵文字は使わない**（画面にもデータの初期値にも）。アイコンは Ionicons の outline を `Icon` / `IconBadge`（`ui.tsx`）で使う。
-- **動きは `src/components/motion.tsx` の部品でそろえる**。押せる物は `PressableScale`（押すと少しへこむ）、一覧の項目は `FadeInView index={何番目か}`（順に下からふわっと出る）、アイコンやバッジは `PopIn`。`Button`・`Card`・`Chip`・`IconButton`・`SegmentedControl`・`Screen` などの `ui.tsx` の部品には、最初から動きが入っている。Web で位置がずれる不具合があるため、Reanimated の動きに `withInitialValues` は使わない。
-- **デザインの方針は「紙と墨」**（ユーザーが選んだ A×D 案。見本：https://claude.ai/artifact/X9pqWHrB7ZhpknMvUsqXfC ）
-  - **角は丸めない**。`Radius` はすべて 0。`borderRadius` に数字を直接書かない（丸い再生ボタンなど、本当に丸が必要なときだけ `Radius.round`）。アバターも四角。
-  - カード・札は `Card`：墨の細い枠（`theme.line`）と、ずらした影（`hardShadow(theme.shadow)`）。グラデーションやぼかした影、左だけ太い線のカードは使わない。
-  - 見出しは `SectionTitle`（見出しの書体と下の太い線）。大きな見出しは `AppText variant="display"`/`"title"`。
+- **動きは `src/components/motion.tsx` の部品でそろえる**。押せる物は `PressableScale`（押すと少しへこむ）、一覧の項目は `FadeInView index={何番目か}`（順に下からすっと出る）、アイコンやバッジは `PopIn`（その場ですっと出る）。`Button`・`Card`・`Chip`・`IconButton`・`SegmentedControl`・`Screen` などの `ui.tsx` の部品には、最初から動きが入っている。
+  - **大きくなってから縮む（ぽよんと弾む）動きは使わない**（ユーザーの要望：ださくて遅い）。`ZoomIn`・`BounceIn`・`withSequence` で拡大してから戻す動きは禁止。動きは短く（`Durations`：140〜220ms）。
+  - Web で位置がずれる不具合があるため、Reanimated の動きに `withInitialValues` は使わない。
+- **デザインの方針は「紙と墨」**（見出しの書体・meta の英数字・蛍光ペン・ハンコ・テープで手ざわりを出し、形は機能に合わせる）
+  - **背景はテーマの一色**（`theme.background`）。方眼の点（`PaperBackground`）はやめた（今は何も描かない部品として残っているだけ。使わない）。
+  - **角の丸みは機能に合わせて `Radius` から選ぶ**。何でも丸くも、何でも四角にもしない。`borderRadius` に数字を直接書かない。
+    - `small`(6) 小さな札・タグ・写真の内側 / `medium`(10) ボタン・入力欄・アイコンの台・ドロップダウン / `large`(14) カード・シート / `bubble`(18) トークの吹き出しなど、やわらかく見せたいもの / `pill` チップ・下のタブバー・浮いたボタン（FAB は丸か pill） / `round` アバター・丸いボタン。
+    - ハンコ（`Stamp`）とテープ（`Tape`）は角のまま（紙の手ざわりとして残す）。iOS では `borderCurve: 'continuous'` を添えるときれい。
+  - カード・札は `Card`：細い枠（`theme.border`）と、やわらかい影（`softShadow(theme.shadow)`）。**墨の太い枠（`theme.line` の 1px 以上の枠）とずらした影はもう使わない**（`hardShadow` は今はやわらかい影を返す古い名前）。
+  - 見出しは `SectionTitle`（見出しの書体と下の細い線）。大きな見出しは `AppText variant="display"`/`"title"`。
   - 日付・番号・件数などの英数字は `variant="meta"`（等幅）。「01」「THU」「2026.12.17」のように小さく添える。
-  - 飾り：今日・済などは `Stamp`（四角いハンコ）、強調は `Highlight`（蛍光ペン）、カードの上のふちに `Tape`（マスキングテープ）、区切りは `Rule`、画面の後ろは `PaperBackground`（方眼の点。`Screen` には入っている）。使いすぎない。
-  - 切り替えは `SegmentedControl`（下線のタブ）。選んだチップは蛍光ペンの色。
-- **色は `useTheme()` のパレットから取り、直接書かない**。カラーテーマは 6 つ（和紙＝初期値・海・森・夕暮れ・桜・墨）で、それぞれ紙・墨・アクセント（`primary`）・差し色（`accent`）・蛍光ペン（`marker`）・影（`shadow`）・方眼（`grid`）・土曜の青（`info`）を持つ。ライト・ダークの両方で見やすくする。
+  - 飾り：今日・済などは `Stamp`（ハンコ）、強調は `Highlight`（蛍光ペン）、カードの上のふちに `Tape`、区切りは `Rule`。使いすぎない。
+  - 選んでいる物は `primary`（文字・枠）と `primarySoft`（下地）で示す。切り替えは `SegmentedControl`（下線のタブ）。
+  - **下のタブバーは、浮いたすりガラスのバー**（`src/components/glass-tab-bar.tsx`）。タブの中の画面は、下にバーの高さ分の空き（`sceneStyle` の paddingBottom）が自動で入る。ホームだけは中身がバーの下まで流れる（`Screen bottomInset={useTabBarInset()}`）。画面の下に置く浮いたボタンなどは、この空きの上に置かれる。
+- **最初の画面は、前回開いていたスペース**（`src/lib/last-space.ts`）。スペースの一覧・切り替え・作る・参加は「設定」（`/profile`）の中の `SpaceSwitcher` にある。スペースのヘッダーの名前を押すと設定が開く。`router.dismissTo('/')` は「スペースの外へ出る」意味になり、最初の画面が前回のスペース（なければ最初のスペース）へ送り直す。
+- **色は `useTheme()` のパレットから取り、直接書かない**。カラーテーマは 6 つ（和紙＝初期値・海・森・夕暮れ・桜・墨）で、それぞれ紙・墨・アクセント（`primary`）・差し色（`accent`）・蛍光ペン（`marker`）・影（`shadow`）・土曜の青（`info`）を持つ。ライト・ダークの両方で見やすくする。
 - **文字は `AppText` の variant を使う**。書体は設定で 5 つから選べる（スタンダード＝見出し明朝＋本文ゴシック・ゴシック・明朝・丸ゴシック・教科書体）。
   - `fontFamily` を直接書くときは、`useFontNames()`（regular / bold / display / mono）から取る。`useTypography()` で variant の形も取れる。
   - `FontFamily`・`Typography`（theme.ts）を直接使うと、書体を変えたときに古い書体のまま残ることがあるので、新しいコードでは使わない。`StyleSheet.create` の中に書体を書かない（描くときに hook から入れる）。
