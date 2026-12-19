@@ -89,7 +89,7 @@ export function GlassTabBar({ state, descriptors, emitter, navigateToTab }: TabB
   return (
     <View pointerEvents="box-none" style={[styles.outer, { bottom }]}>
       {/* 影は外側に付ける（内側は角で切り抜くので、影まで切れてしまう） */}
-      <View style={[styles.shadow, softShadow(theme.shadow, 2)]}>
+      <View style={[styles.shadow, softShadow(theme.shadow, 1)]}>
       <View
         accessibilityRole="tablist"
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
     height: 18,
     paddingHorizontal: 4,
     borderRadius: Radius.pill,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

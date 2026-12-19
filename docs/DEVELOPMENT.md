@@ -36,13 +36,13 @@ README.md・AGENTS.md を読んでから作業してください。
 - **動きは `src/components/motion.tsx` の部品でそろえる**。押せる物は `PressableScale`（押すと少しへこむ）、一覧の項目は `FadeInView index={何番目か}`（順に下からすっと出る）、アイコンやバッジは `PopIn`（その場ですっと出る）。`Button`・`Card`・`Chip`・`IconButton`・`SegmentedControl`・`Screen` などの `ui.tsx` の部品には、最初から動きが入っている。
   - **大きくなってから縮む（ぽよんと弾む）動きは使わない**（ユーザーの要望：ださくて遅い）。`ZoomIn`・`BounceIn`・`withSequence` で拡大してから戻す動きは禁止。動きは短く（`Durations`：140〜220ms）。
   - Web で位置がずれる不具合があるため、Reanimated の動きに `withInitialValues` は使わない。
-- **デザインの方針は「紙と墨」**（見出しの書体・meta の英数字・蛍光ペン・ハンコ・テープで手ざわりを出し、形は機能に合わせる）
+- **デザインの方針は「紙と墨」を残して、引き算ですっきり**（2026-12-19にユーザーが「もっとシンプルですっきり」と希望。飾りは効く場所だけに小さく・うすく残し、枠と影の両方を強くしない）
   - **背景はテーマの一色**（`theme.background`）。方眼の点（`PaperBackground`）はやめた（今は何も描かない部品として残っているだけ。使わない）。
   - **角の丸みは機能に合わせて `Radius` から選ぶ**。何でも丸くも、何でも四角にもしない。`borderRadius` に数字を直接書かない。
     - `small`(6) 小さな札・タグ・写真の内側 / `medium`(10) ボタン・入力欄・アイコンの台・ドロップダウン / `large`(14) カード・シート / `bubble`(18) トークの吹き出しなど、やわらかく見せたいもの / `pill` チップ・下のタブバー・浮いたボタン（FAB は丸か pill） / `round` アバター・丸いボタン。
     - ハンコ（`Stamp`）とテープ（`Tape`）は角のまま（紙の手ざわりとして残す）。iOS では `borderCurve: 'continuous'` を添えるときれい。
-  - カード・札は `Card`：細い枠（`theme.border`）と、やわらかい影（`softShadow(theme.shadow)`）。**墨の太い枠（`theme.line` の 1px 以上の枠）とずらした影はもう使わない**（`hardShadow` は今はやわらかい影を返す古い名前）。
-  - 見出しは `SectionTitle`（見出しの書体と下の細い線）。大きな見出しは `AppText variant="display"`/`"title"`。
+  - カード・札は `Card`：細い枠（`theme.border`）だけ。**影は付けない**（枠と影の両方を強くしない）。ボタンも影なしで、塗りと細い枠だけで見分ける。影（`softShadow`）は下タブバーなど浮いているものだけに弱く使う。**墨の太い枠（`theme.line` の 1px 以上の枠）とずらした影はもう使わない**（`hardShadow` は今はやわらかい影を返す古い名前）。
+  - 見出しは `SectionTitle`（見出しの書体だけ。下線は引かず、余白で区切る）。大きな見出しは `AppText variant="display"`/`"title"`。
   - 日付・番号・件数などの英数字は `variant="meta"`（等幅）。「01」「THU」「2026.12.17」のように小さく添える。
   - 飾り：今日・済などは `Stamp`（ハンコ）、強調は `Highlight`（蛍光ペン）、カードの上のふちに `Tape`、区切りは `Rule`。使いすぎない。
   - 選んでいる物は `primary`（文字・枠）と `primarySoft`（下地）で示す。切り替えは `SegmentedControl`（下線のタブ）。

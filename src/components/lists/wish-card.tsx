@@ -142,7 +142,7 @@ export function WishCard({
 
       {wish.done && (
         <PopIn style={styles.stamp}>
-          <Stamp label="済" size={42} tilt={-6} />
+          <Stamp label="済" size={42} tilt={-3} />
         </PopIn>
       )}
     </PressableScale>

@@ -189,7 +189,7 @@ export default function WishScreen() {
           </AppText>
           {wish.done && (
             <PopIn>
-              <Stamp label="済" size={48} tilt={-6} />
+              <Stamp label="済" size={48} tilt={-3} />
             </PopIn>
           )}
         </View>

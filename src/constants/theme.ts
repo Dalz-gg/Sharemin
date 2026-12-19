@@ -1,10 +1,11 @@
 /**
  * Sharemin のデザインの基本（色・文字・余白・角）
  *
- * デザインの方針（「紙と墨」）
- *  ・角は丸めない。区切りは墨色の細い線、カードは紙の上に置いた札のように、ずらした影をつける
+ * デザインの方針（「紙と墨」を残して、引き算ですっきり）
+ *  ・背景はテーマの一色。カードは細い枠を主役にし、影は弱く添えるだけにする
+ *  ・飾り（テープ・ハンコ・蛍光ペン）は効く場所だけに残し、存在感は弱める
  *  ・見出しは見出し用の書体、日付や番号は等幅の英数字（meta）で小さく添える
- *  ・色は「テーマ」ごとに、紙・墨・アクセント・マーカー（蛍光ペン）・影・方眼の点をまとめて決める
+ *  ・色は「テーマ」ごとに、紙・墨・アクセント・マーカー（蛍光ペン）・影をまとめて決める
  */
 import '@/global.css';
 
@@ -95,7 +96,7 @@ function lightPalette(s: Seed): Palette {
     background: s.paper,
     surface: s.card,
     surfaceMuted: mix(s.paper, s.ink, 0.045),
-    border: mix(s.paper, s.ink, 0.2),
+    border: mix(s.paper, s.ink, 0.13),
     line: s.ink,
     text: s.ink,
     textSecondary: mix(s.ink, s.paper, 0.25),
@@ -123,7 +124,7 @@ function darkPalette(s: Seed): Palette {
     background: paper,
     surface: card,
     surfaceMuted: mix(card, ink, 0.06),
-    border: mix(paper, ink, 0.18),
+    border: mix(paper, ink, 0.13),
     line: mix(paper, ink, 0.55),
     text: ink,
     textSecondary: mix(ink, paper, 0.25),
@@ -277,14 +278,14 @@ export const FontSetOrder: FontSetName[] = ['standard', 'gothic', 'mincho', 'mar
 
 export function buildTypography(f: FontNames) {
   return {
-    display: { fontFamily: f.display, fontSize: 30, lineHeight: 40, letterSpacing: 0.5 },
-    title: { fontFamily: f.display, fontSize: 21, lineHeight: 30, letterSpacing: 0.3 },
+    display: { fontFamily: f.display, fontSize: 28, lineHeight: 38, letterSpacing: 0.3 },
+    title: { fontFamily: f.display, fontSize: 20, lineHeight: 28, letterSpacing: 0.2 },
     heading: { fontFamily: f.bold, fontSize: 16, lineHeight: 24 },
     body: { fontFamily: f.regular, fontSize: 15, lineHeight: 23 },
     label: { fontFamily: f.bold, fontSize: 13, lineHeight: 19 },
     small: { fontFamily: f.regular, fontSize: 12, lineHeight: 18 },
     /** 日付・番号・件数など。英数字だけで使う */
-    meta: { fontFamily: f.mono, fontSize: 11, lineHeight: 16, letterSpacing: 1.2 },
+    meta: { fontFamily: f.mono, fontSize: 11, lineHeight: 16, letterSpacing: 0.8 },
   } as const;
 }
 
@@ -355,13 +356,13 @@ export const Radius = {
   round: 999,
 } as const;
 
-/** カードなどの、やわらかい影（color はテーマの shadow） */
+/**
+ * カードなどの、やわらかい影（color はテーマの shadow）
+ * 枠と影の両方を強くしないよう、影は一段弱く・一層だけにする
+ */
 export function softShadow(color: string, strength: 1 | 2 = 1) {
   return {
-    boxShadow:
-      strength === 1
-        ? `0px 1px 2px ${color}, 0px 4px 14px ${color}66`
-        : `0px 2px 6px ${color}, 0px 12px 32px ${color}88`,
+    boxShadow: strength === 1 ? `0px 2px 8px ${color}55` : `0px 4px 18px ${color}66`,
   } as const;
 }
 

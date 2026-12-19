@@ -1,6 +1,7 @@
 /**
- * アプリ全体で使う見た目の部品（デザインの方針「紙と墨」）
- * ・背景はテーマの一色。カードは細い枠とやわらかい影
+ * アプリ全体で使う見た目の部品（デザインの方針「紙と墨」を残して、引き算ですっきり）
+ * ・背景はテーマの一色。カードは細い枠を主役にし、影は付けない
+ * ・飾り（テープ・ハンコ・蛍光ペン）は小さく・うすくして、効く場所だけに残す
  * ・角の丸みは機能に合わせて Radius から選ぶ（何でも丸くはしない。ハンコやテープは角のまま）
  * ・見出しは見出し用の書体、日付や番号は meta（等幅の英数字）
  * 色は useTheme()、文字は useTypography()、余白は Spacing だけを使い、統一感を保ちます。
@@ -26,8 +27,8 @@ import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSprin
 import { Durations, enterFade, enterUp, PopIn, PressableScale, Spring } from '@/components/motion';
 import {
   MaxContentWidth,
+  mix,
   Radius,
-  softShadow,
   Spacing,
   spaceIconName,
   type Palette,
@@ -49,10 +50,10 @@ export function AppText({ variant = 'body', color = 'text', style, ...rest }: Ap
   return <Text style={[type[variant], { color: theme[color] }, style]} {...rest} />;
 }
 
-/** 蛍光ペンを引いた文字（AppText の中で使う） */
+/** 蛍光ペンを引いた文字（AppText の中で使う）。主張しすぎないよう、背景色へ寄せてうすくする */
 export function Highlight({ children }: PropsWithChildren) {
   const theme = useTheme();
-  return <Text style={{ backgroundColor: theme.marker }}>{children}</Text>;
+  return <Text style={{ backgroundColor: mix(theme.marker, theme.background, 0.45) }}>{children}</Text>;
 }
 
 // ---------------------------------------------------------------------
@@ -83,8 +84,6 @@ export function IconBadge({
         height: size,
         backgroundColor: tint ? `${tint}1F` : theme.primarySoft,
         borderRadius: size >= 56 ? Radius.large : Radius.medium,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: tint ? `${tint}66` : theme.border,
         alignItems: 'center',
         justifyContent: 'center',
       }}>
@@ -109,15 +108,15 @@ export function PaperBackground() {
   return null;
 }
 
-/** マスキングテープ（カードの上のふちに貼る飾り） */
-export function Tape({ style, width = 72 }: { style?: StyleProp<ViewStyle>; width?: number }) {
+/** マスキングテープ（カードの上のふちに貼る飾り）。小さく・うすくして主張を弱める */
+export function Tape({ style, width = 56 }: { style?: StyleProp<ViewStyle>; width?: number }) {
   const theme = useTheme();
   return (
     <View
       pointerEvents="none"
       style={[
-        { position: 'absolute', top: -9, left: 18, width, height: 18, backgroundColor: theme.marker, opacity: 0.85 },
-        { transform: [{ rotate: '-2deg' }] },
+        { position: 'absolute', top: -6, left: 18, width, height: 12, backgroundColor: theme.marker, opacity: 0.55 },
+        { transform: [{ rotate: '-1deg' }] },
         style,
       ]}
     />
@@ -129,7 +128,7 @@ export function Stamp({
   label,
   size = 40,
   color,
-  tilt = -5,
+  tilt = -3,
 }: {
   label: string;
   size?: number;
@@ -147,7 +146,7 @@ export function Stamp({
       style={{
         width: size,
         height: size,
-        borderWidth: 1.5,
+        borderWidth: 1,
         borderColor: c,
         alignItems: 'center',
         justifyContent: 'center',
@@ -220,11 +219,12 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
   const theme = useTheme();
   const type = useTypography();
   const isDisabled = disabled || loading;
+  // 影は付けない。塗り（primary）と細い枠（それ以外）だけで見分ける
   const look = {
-    primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary, shadow: theme.shadow },
-    secondary: { bg: theme.surface, fg: theme.text, border: theme.border, shadow: theme.shadow },
-    ghost: { bg: 'transparent', fg: theme.text, border: theme.border, shadow: null },
-    danger: { bg: 'transparent', fg: theme.danger, border: theme.danger, shadow: null },
+    primary: { bg: theme.primary, fg: theme.onPrimary, border: theme.primary },
+    secondary: { bg: theme.surface, fg: theme.text, border: theme.border },
+    ghost: { bg: 'transparent', fg: theme.text, border: theme.border },
+    danger: { bg: 'transparent', fg: theme.danger, border: theme.danger },
   }[variant];
 
   return (
@@ -237,7 +237,6 @@ export function Button({ title, onPress, variant = 'primary', icon, loading, dis
         styles.button,
         compact && styles.buttonCompact,
         { backgroundColor: look.bg, borderColor: look.border },
-        look.shadow && !isDisabled ? softShadow(look.shadow) : null,
         isDisabled && styles.disabled,
       ]}>
       {loading ? (
@@ -337,7 +336,7 @@ export function TextField({
 }
 
 // ---------------------------------------------------------------------
-// カード（細い枠と、やわらかい影）
+// カード（細い枠だけ。影は付けず、すっきり見せる）
 // ---------------------------------------------------------------------
 export function Card({
   children,
@@ -345,12 +344,7 @@ export function Card({
   style,
 }: PropsWithChildren<{ onPress?: () => void; style?: StyleProp<ViewStyle> }>) {
   const theme = useTheme();
-  const cardStyle = [
-    styles.card,
-    { backgroundColor: theme.surface, borderColor: theme.border },
-    softShadow(theme.shadow),
-    style,
-  ];
+  const cardStyle = [styles.card, { backgroundColor: theme.surface, borderColor: theme.border }, style];
   if (!onPress) return <View style={cardStyle}>{children}</View>;
   return (
     <PressableScale accessibilityRole="button" onPress={onPress} scaleTo={0.98} dimTo={0.9} style={cardStyle}>
@@ -359,12 +353,11 @@ export function Card({
   );
 }
 
-/** 見出し（見出しの書体と、下に細い線） */
+/** 見出し（見出しの書体だけ。下線は引かず、余白で区切る） */
 export function SectionTitle({ icon, title, right }: { icon?: IconName; title: string; right?: ReactNode }) {
-  const theme = useTheme();
   return (
-    <View style={[styles.sectionTitle, { borderBottomColor: theme.border }]}>
-      {icon && <Icon name={icon} size={17} color="primary" />}
+    <View style={styles.sectionTitle}>
+      {icon && <Icon name={icon} size={16} color="textSecondary" />}
       <AppText variant="title" style={[styles.flex, styles.sectionTitleText]} numberOfLines={1}>
         {title}
       </AppText>
@@ -443,7 +436,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <View
-      style={[styles.segment, { borderBottomColor: theme.line }]}
+      style={[styles.segment, { borderBottomColor: theme.border }]}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {options.map((option) => {
         const selected = option.value === value;
@@ -514,7 +507,7 @@ export function EmptyState({
   return (
     <Animated.View entering={enterUp()} style={styles.empty}>
       <PopIn delay={80}>
-        <IconBadge name={icon} size={64} />
+        <IconBadge name={icon} size={56} />
       </PopIn>
       <AppText variant="title" style={styles.textCenter}>
         {title}
@@ -538,14 +531,14 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
-    padding: Spacing.three + 2,
+    padding: Spacing.three + 4,
     gap: Spacing.four,
   },
   button: {
     minHeight: 50,
     borderRadius: Radius.medium,
     borderCurve: 'continuous',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.four,
     flexDirection: 'row',
     alignItems: 'center',
@@ -559,7 +552,7 @@ const styles = StyleSheet.create({
     minHeight: 50,
     borderRadius: Radius.medium,
     borderCurve: 'continuous',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two + 4,
     // Web で出る黒い枠線を消す（代わりに枠の色でフォーカスを示す）
@@ -577,10 +570,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingBottom: Spacing.two,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  sectionTitleText: { fontSize: 19, lineHeight: 27 },
+  sectionTitleText: { fontSize: 18, lineHeight: 26 },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -588,7 +579,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two + 2,
     paddingVertical: 4,
     borderRadius: Radius.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     maxWidth: 220,
   },
   segment: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
@@ -601,14 +592,14 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: Spacing.one,
   },
-  segmentBar: { position: 'absolute', left: 0, bottom: -1, height: 3 },
+  segmentBar: { position: 'absolute', left: 0, bottom: -1, height: 2 },
   error: {
     flexDirection: 'row',
     gap: Spacing.two,
     alignItems: 'flex-start',
     padding: Spacing.two + 2,
     borderRadius: Radius.medium,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   empty: {
