@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.round,
     width: 58,
     height: 58,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     

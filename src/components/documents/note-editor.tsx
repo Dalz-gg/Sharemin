@@ -1098,7 +1098,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two,
     borderRadius: Radius.medium,
   },
-  tools: { borderWidth: 1.5, borderRadius: Radius.large, padding: Spacing.three, gap: Spacing.two + 2 },
+  tools: { borderWidth: 1, borderRadius: Radius.large, padding: Spacing.three, gap: Spacing.two + 2 },
   toolsHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   toolRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexWrap: 'wrap' },
   inlineInput: {

@@ -8,7 +8,7 @@ import { memo, useId, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Polygon, Rect, Stop } from 'react-native-svg';
 
-import { mix } from '@/constants/theme';
+import { mix, Radius, softShadow } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import {
   findLayout,
@@ -598,6 +598,8 @@ export function NotePageView({
   thumbs = false,
   showEmpty = true,
   editor,
+  radius = Radius.small,
+  shadow = false,
 }: {
   page: NotePage;
   width: number;
@@ -607,6 +609,10 @@ export function NotePageView({
   /** 写真が入っていない枠も描くか */
   showEmpty?: boolean;
   editor?: PageEditorProps;
+  /** ページの角の丸み（一覧の表紙は Radius.large、ほかは Radius.small） */
+  radius?: number;
+  /** やわらかい影を付けるか（一覧の表紙） */
+  shadow?: boolean;
 }) {
   const theme = useTheme();
   const fonts = useFontNames();
@@ -692,7 +698,8 @@ export function NotePageView({
 
   const frameStyle = [
     styles.page,
-    { width: W, height: H, backgroundColor: paper, borderColor: theme.border },
+    { width: W, height: H, backgroundColor: paper, borderColor: theme.border, borderRadius: radius, borderCurve: 'continuous' as const },
+    shadow && softShadow(theme.shadow),
   ];
 
   return <View style={frameStyle}>{body}</View>;

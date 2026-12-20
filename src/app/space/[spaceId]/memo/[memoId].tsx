@@ -299,14 +299,14 @@ export default function MemoScreen() {
       <ErrorText message={error} />
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[styles.editorWrap, Platform.OS === 'web' && styles.webScroll]}>
+        <View style={[styles.editorWrap, { backgroundColor: theme.surface, borderColor: theme.border }, softShadow(theme.shadow), Platform.OS === 'web' && styles.webScroll]}>
           <MemoEditor
             ref={editor}
             dom={{
               // Expo 標準の WebView は、開いた直後に「DomWebView が見つからない」エラーを出すことがあるため、
               // react-native-webview で動かす
               useExpoDOMWebView: false,
-              style: { flex: 1, backgroundColor: theme.background },
+              style: { flex: 1, backgroundColor: theme.surface },
             }}
             initialHtml={memoHtml(doc)}
             remoteHtml={remote.html}
@@ -319,9 +319,9 @@ export default function MemoScreen() {
             colors={{
               text: theme.text,
               muted: theme.textTertiary,
-              background: theme.background,
+              background: theme.surface,
               primary: theme.primary,
-              quote: theme.line,
+              quote: theme.border,
               check: theme.primary,
             }}
             fonts={{ regular: fontNames.regular, bold: fontNames.bold, display: fontNames.display }}
@@ -855,7 +855,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
-  circle: { borderRadius: Radius.round, width: 46, height: 46, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  circle: { borderRadius: Radius.round, width: 46, height: 46, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -877,7 +877,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   badgeText: { fontSize: 10 },
-  doneButton: { borderRadius: Radius.round, width: 46, height: 46, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  doneButton: { borderRadius: Radius.round, width: 46, height: 46, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -888,7 +888,18 @@ const styles = StyleSheet.create({
   },
   statusChip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   presentChip: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  editorWrap: { flex: 1, width: '100%', maxWidth: MaxContentWidth + 80, alignSelf: 'center' },
+  editorWrap: {
+    flex: 1,
+    width: 'auto',
+    maxWidth: MaxContentWidth + 80,
+    alignSelf: 'stretch',
+    marginHorizontal: Spacing.three,
+    marginBottom: Spacing.two,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
   webScroll: { overflow: 'scroll' as 'scroll' },
   toolArea: { paddingHorizontal: Spacing.two, gap: Spacing.two },
   toolbar: {

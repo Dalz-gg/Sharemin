@@ -75,11 +75,9 @@ function NoteCover({
       onPress={() => router.push({ pathname: '/space/[spaceId]/doc/[docId]', params: { spaceId, docId: note.id } })}
       style={[styles.card, { width }]}>
       <View>
-        <NotePageView page={page} width={width} urls={urls} thumbs showEmpty={false} />
+        <NotePageView page={page} width={width} urls={urls} thumbs showEmpty={false} radius={Radius.large} shadow />
         {/* マスキングテープで留めたように */}
         <Tape width={Math.min(64, width * 0.38)} style={{ left: width * 0.3 }} />
-        {/* 本の背のような帯 */}
-        <View style={[styles.spine, { backgroundColor: theme.primary }]} />
         {pageCount > 1 && (
           <View style={[styles.pages, { backgroundColor: theme.surface }]}>
             <Icon name="copy-outline" size={11} color="textSecondary" />
@@ -105,14 +103,6 @@ function NoteCover({
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   card: { gap: Spacing.half },
-  spine: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 5,
-    opacity: 0.75,
-  },
   pages: {
     position: 'absolute',
     right: 6,

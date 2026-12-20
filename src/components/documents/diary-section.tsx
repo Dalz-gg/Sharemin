@@ -807,7 +807,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
-    borderWidth: 1.5,
+    borderWidth: 1,
     padding: Spacing.three + 2,
     marginTop: Spacing.three,
     marginHorizontal: Spacing.two,
@@ -840,7 +840,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.round,
     width: 60,
     height: 60,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     

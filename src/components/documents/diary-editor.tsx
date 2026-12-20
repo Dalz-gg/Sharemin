@@ -218,10 +218,10 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.one },
   scroll: { flexGrow: 1 },
   inner: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', padding: Spacing.three, gap: Spacing.three },
-  card: { borderRadius: Radius.large, borderWidth: 1.5, padding: Spacing.four - 4, gap: Spacing.three },
+  card: { borderRadius: Radius.large, borderWidth: 1, padding: Spacing.four - 4, gap: Spacing.three },
   input: {
     minHeight: 110,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderRadius: Radius.large,
     padding: Spacing.three,
     textAlignVertical: 'top',
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   photo: { width: 84, height: 84, borderRadius: Radius.medium, overflow: 'hidden' },
-  addPhoto: { borderRadius: Radius.medium, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  addPhoto: { borderRadius: Radius.medium, borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
   removePhoto: {
     position: 'absolute',
     top: 4,

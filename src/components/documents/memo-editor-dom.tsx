@@ -425,11 +425,11 @@ export default function MemoEditor({
       {f.link && <link rel="stylesheet" href={f.link} />}
       <style>{`
         html, body { margin: 0; background: ${c.background}; -webkit-text-size-adjust: 100%; }
-        .memo { outline: none; min-height: 70vh; padding: 8px 20px 160px; color: ${c.text};
+        .memo { outline: none; min-height: 70vh; padding: 14px 20px 160px; color: ${c.text};
           ${f.body} font-size: 17px; line-height: 1.7;
           caret-color: ${c.primary}; word-break: break-word; -webkit-user-select: text; user-select: text; }
         .memo:empty::before { content: attr(data-placeholder); color: ${c.muted}; }
-        .memo h1 { ${f.heading} font-size: 28px; line-height: 1.3; margin: 6px 0 10px; padding-bottom: 6px; border-bottom: 2px solid ${c.quote}; }
+        .memo h1 { ${f.heading} font-size: 28px; line-height: 1.3; margin: 6px 0 10px; padding-bottom: 6px; border-bottom: 1px solid ${c.quote}; }
         .memo h2 { ${f.heading} font-size: 22px; line-height: 1.35; margin: 10px 0 4px; }
         .memo h3 { ${f.bold} font-size: 18px; line-height: 1.4; margin: 8px 0 2px; }
         .memo b, .memo strong { ${f.bold} }
