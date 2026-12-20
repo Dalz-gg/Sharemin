@@ -59,7 +59,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:android": "npx eas-cli@latest build --platform android --profile preview",
+    "deploy:web": "expo export --platform web && npx eas-cli@latest deploy --prod"
   },
   "private": true
 }

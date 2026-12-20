@@ -7,7 +7,11 @@
     "icon": "./assets/images/icon.png",
     "scheme": "sharemin",
     "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.dalzgg.sharemin"
+    },
     "android": {
+      "package": "com.dalzgg.sharemin",
       "adaptiveIcon": {
         "backgroundColor": "#F3F0E8",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
