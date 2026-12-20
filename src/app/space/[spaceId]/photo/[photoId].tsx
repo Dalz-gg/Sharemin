@@ -334,7 +334,7 @@ export default function PhotoScreen() {
                   borderColor: liked ? theme.primary : theme.border,
                 },
               ]}>
-              {/* いいねしたら、ハートがぽんっと出る（key を変えて動きをやり直す） */}
+              {/* いいねしたら、ハートがすっと出る（key を変えて動きをやり直す） */}
               {liked ? (
                 <PopIn key="liked">
                   <Icon name="heart" size={20} color="primary" />
@@ -500,6 +500,7 @@ const styles = StyleSheet.create({
   commentHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   commentDelete: { marginLeft: 'auto' },
   nav: {
+    borderRadius: Radius.round,
     position: 'absolute',
     top: '50%',
     marginTop: -20,
@@ -521,7 +522,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   composerInput: {
-    borderRadius: 22,
+    borderRadius: Radius.pill,
     flex: 1,
     outlineStyle: 'solid',
     outlineWidth: 0,

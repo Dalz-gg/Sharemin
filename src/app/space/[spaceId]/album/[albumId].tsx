@@ -5,7 +5,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import { PhotoGrid } from '@/components/photo-grid';
 import { AppText, Button, Card, EmptyState, ErrorText, IconButton, Loading, Rule, Screen } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   fetchAlbum,
@@ -153,7 +153,7 @@ export default function AlbumScreen() {
         <AppText variant="small" color="textTertiary">
           {memberName(album.created_by)}が作成
         </AppText>
-        <Rule thick />
+        <Rule />
       </View>
 
       <View style={styles.actions}>
@@ -188,7 +188,7 @@ export default function AlbumScreen() {
               {progress.done} / {progress.total}
             </AppText>
           </View>
-          <View style={[styles.track, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
+          <View style={[styles.track, { backgroundColor: theme.surfaceMuted }]}>
             <View
               style={[
                 styles.bar,
@@ -229,6 +229,6 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: Spacing.two },
   action: { flex: 1 },
   progressCard: { gap: Spacing.two },
-  track: { height: 8, borderWidth: 1, overflow: 'hidden' },
-  bar: { height: '100%' },
+  track: { height: 6, borderRadius: Radius.pill, overflow: 'hidden' },
+  bar: { height: '100%', borderRadius: Radius.pill },
 });

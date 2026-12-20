@@ -102,7 +102,7 @@ function LikeBadge({ count }: { count: number }) {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  // 写真は角を丸めず、墨の細い枠で囲む
+  // 写真は small の角丸と細い枠
   tile: { borderRadius: Radius.small, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
   badge: {
     position: 'absolute',
@@ -110,8 +110,9 @@ const styles = StyleSheet.create({
     bottom: Spacing.one,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 5,
+    gap: Spacing.half,
+    paddingHorizontal: Spacing.one + 2,
+    borderRadius: Radius.pill,
     backgroundColor: SCRIM,
   },
 });

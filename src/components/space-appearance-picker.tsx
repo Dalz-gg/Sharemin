@@ -93,9 +93,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // 色は四角い色見本。選んだものは墨の枠で囲む
-  colorRing: { borderRadius: Radius.round, padding: 3, borderWidth: 1.5 },
+  // 色見本も medium の角丸。選んだものは外側に枠
+  colorRing: { borderRadius: Radius.medium + 3, padding: 3, borderWidth: 1.5 },
   colorDot: {
+    borderRadius: Radius.medium,
     width: 34,
     height: 34,
     alignItems: 'center',

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { SpaceAppearancePicker } from '@/components/space-appearance-picker';
-import { AppText, Button, Card, ErrorText, Screen, SegmentedControl, SpaceBadge, Tape, TextField } from '@/components/ui';
+import { AppText, Button, Card, ErrorText, Screen, SegmentedControl, SpaceBadge, TextField } from '@/components/ui';
 import { DEFAULT_SPACE_COLOR, DEFAULT_SPACE_ICON, Spacing } from '@/constants/theme';
 import { toMessage } from '@/lib/errors';
 import { createSpace, SpaceKindOrder, SpaceKinds, type SpaceKind } from '@/lib/spaces';
@@ -31,9 +31,8 @@ export default function NewSpaceScreen() {
 
   return (
     <Screen>
-      {/* できあがりの見本（テープで貼った札） */}
+      {/* できあがりの見本 */}
       <Card style={styles.preview}>
-        <Tape />
         <AppText variant="meta" color="textSecondary">
           NEW SPACE — {kind === 'pair' ? '2' : 'GROUP'}
         </AppText>

@@ -14,7 +14,6 @@ import {
   Screen,
   SectionTitle,
   SegmentedControl,
-  Tape,
   TextField,
 } from '@/components/ui';
 import { Spacing, Radius } from '@/constants/theme';
@@ -146,7 +145,6 @@ export default function SpaceSettingsScreen() {
       {/* 招待 */}
       <FadeInView index={0}>
         <Card style={styles.card}>
-          <Tape />
           <SectionTitle icon="paper-plane-outline" title={kind === 'pair' ? '相手を招待' : '友達を招待'} />
           <AppText color="textSecondary" variant="small">
             {kind === 'pair'
@@ -157,8 +155,8 @@ export default function SpaceSettingsScreen() {
             <AppText color="textTertiary">メンバーが 2 人そろっているので、これ以上は招待できません。</AppText>
           ) : invite ? (
             <>
-              {/* コードを作り直したときも、ぽんっと出す */}
-              <PopIn key={invite.code} style={[styles.codeBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
+              {/* コードを作り直したときも、すっと出す */}
+              <PopIn key={invite.code} style={[styles.codeBox, { backgroundColor: theme.primarySoft }]}>
                 <AppText variant="meta" color="textSecondary" style={styles.codeLabel}>
                   INVITE CODE
                 </AppText>
@@ -278,7 +276,7 @@ export default function SpaceSettingsScreen() {
 
 const styles = StyleSheet.create({
   card: { gap: Spacing.three },
-  codeBox: { borderRadius: Radius.large, borderWidth: 1, borderStyle: 'dashed', paddingVertical: Spacing.three, gap: Spacing.one },
+  codeBox: { borderRadius: Radius.medium, borderCurve: 'continuous', paddingVertical: Spacing.three, gap: Spacing.one },
   codeLabel: { textAlign: 'center' },
   code: { fontSize: 28, lineHeight: 36, letterSpacing: 6, textAlign: 'center' },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56 },

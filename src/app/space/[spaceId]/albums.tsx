@@ -64,7 +64,6 @@ export default function AlbumsScreen() {
               <FadeInView key={album.id} index={i}>
                 <AlbumCard
                   album={album}
-                  index={i}
                   width={cardWidth}
                   url={album.cover_thumb_path ? urls[album.cover_thumb_path] : undefined}
                   onPress={() =>
@@ -79,20 +78,15 @@ export default function AlbumsScreen() {
   );
 }
 
-/** 少しずつ傾けて、机に置いた写真のように見せる */
-const TILTS = ['-1deg', '0.8deg', '0.6deg', '-0.8deg'];
-
 function AlbumCard({
   album,
   width,
   url,
-  index,
   onPress,
 }: {
   album: AlbumSummary;
   width: number;
   url: string | undefined;
-  index: number;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -104,12 +98,17 @@ function AlbumCard({
       onPress={onPress}
       style={[
         styles.card,
-        { width, backgroundColor: theme.surface, borderColor: theme.border, transform: [{ rotate: TILTS[index % TILTS.length] }] },
+        { width, backgroundColor: theme.surface, borderColor: theme.border },
       ]}>
       {album.cover_thumb_path ? (
-        <StoredImage path={album.cover_thumb_path} url={url} style={{ width: imageSize, height: imageSize }} />
+        <StoredImage
+          path={album.cover_thumb_path}
+          url={url}
+          style={[styles.cover, { width: imageSize, height: imageSize }]}
+        />
       ) : (
-        <View style={[styles.emptyCover, { width: imageSize, height: imageSize, backgroundColor: theme.surfaceMuted }]}>
+        <View
+          style={[styles.cover, styles.emptyCover, { width: imageSize, height: imageSize, backgroundColor: theme.surfaceMuted }]}>
           <Icon name="images-outline" size={28} color="textTertiary" />
         </View>
       )}
@@ -132,12 +131,14 @@ function AlbumCard({
   );
 }
 
-/** 写真のまわりの白いふち */
-const FRAME = Spacing.one;
+/** 写真のまわりのふち */
+const FRAME = Spacing.two;
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, paddingTop: Spacing.one },
-  card: { borderRadius: Radius.large, overflow: 'hidden', borderWidth: 1, padding: FRAME },
+  // カードは large、中の写真は small の角丸。枠は細く、影は付けない
+  card: { borderRadius: Radius.large, borderCurve: 'continuous', borderWidth: StyleSheet.hairlineWidth, padding: FRAME },
+  cover: { borderRadius: Radius.small, overflow: 'hidden' },
   emptyCover: { alignItems: 'center', justifyContent: 'center' },
   cardText: { paddingTop: Spacing.two, paddingHorizontal: Spacing.one, paddingBottom: Spacing.one, gap: Spacing.half },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.one, flexWrap: 'wrap' },
