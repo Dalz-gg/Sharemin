@@ -1,0 +1,504 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { PressableScale } from '@/components/motion';
+import { StoredImage } from '@/components/photo-grid';
+import { AppText, Icon, type IconName } from '@/components/ui';
+import { Radius, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+import { fetchRecentPhotos, subscribeToSpaceAlbums, usePhotoUrls, type Photo } from '@/lib/albums';
+import { findMyDiary, type Document } from '@/lib/documents';
+import {
+  daysUntil,
+  EventKinds,
+  fetchUpcoming,
+  formatDay,
+  formatDaysUntil,
+  formatTimeRange,
+  formatYears,
+  subscribeToSpaceEvents,
+  toDateKey,
+  type Occurrence,
+} from '@/lib/events';
+import type { HomeTileId } from '@/lib/home-tiles';
+import { fetchConversations, type ConversationSummary } from '@/lib/talk';
+
+// ---------------------------------------------------------------------
+// ホームのタイルに出すデータ（まとめて読み、タイルに配る）
+// ---------------------------------------------------------------------
+export type HomeData = {
+  upcoming: Occurrence[] | null;
+  photos: Photo[] | null;
+  conversations: ConversationSummary[] | null;
+  /** 今日の自分の日記（まだ書いていなければ null。読み込み中は undefined） */
+  diary: Document | null | undefined;
+};
+
+/** ホームでは、読めなかったものは「空」として扱い、ほかのタイルの表示を優先する（エラーは各タブで出す） */
+export function useHomeData(spaceId: string, userId: string | null): HomeData {
+  const [upcoming, setUpcoming] = useState<Occurrence[] | null>(null);
+  const [photos, setPhotos] = useState<Photo[] | null>(null);
+  const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
+  const [diary, setDiary] = useState<Document | null | undefined>(undefined);
+
+  const loadEvents = useCallback(() => {
+    fetchUpcoming(spaceId, 30).then(setUpcoming, () => setUpcoming([]));
+  }, [spaceId]);
+  const loadPhotos = useCallback(() => {
+    fetchRecentPhotos(spaceId, 5).then(setPhotos, () => setPhotos([]));
+  }, [spaceId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadEvents();
+      loadPhotos();
+      fetchConversations(spaceId).then(setConversations, () => setConversations([]));
+      if (userId) findMyDiary(spaceId, userId, toDateKey(new Date())).then(setDiary, () => setDiary(null));
+    }, [spaceId, userId, loadEvents, loadPhotos]),
+  );
+  useEffect(() => subscribeToSpaceEvents(spaceId, loadEvents), [spaceId, loadEvents]);
+  useEffect(() => subscribeToSpaceAlbums(spaceId, loadPhotos), [spaceId, loadPhotos]);
+
+  return { upcoming, photos, conversations, diary };
+}
+
+// ---------------------------------------------------------------------
+// タイル
+// ---------------------------------------------------------------------
+type TileProps = {
+  spaceId: string;
+  data: HomeData;
+  memberName: (userId: string | null) => string;
+  /** 並び替え中はタイルを押せないようにする */
+  editing: boolean;
+};
+
+export function HomeTile({ id, ...props }: TileProps & { id: HomeTileId }) {
+  switch (id) {
+    case 'today':
+      return <TodayTile {...props} />;
+    case 'photo':
+      return <PhotoTile {...props} />;
+    case 'talk':
+      return <TalkTile {...props} />;
+    case 'anniversary':
+      return <AnniversaryTile {...props} />;
+    case 'diary':
+      return <DiaryTile {...props} />;
+    case 'album':
+      return <AlbumTile {...props} />;
+  }
+}
+
+/** タイルの土台（細い枠・角丸。影は付けない） */
+function TileFrame({
+  onPress,
+  editing,
+  label,
+  style,
+  children,
+}: {
+  onPress: () => void;
+  editing: boolean;
+  label: string;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const theme = useTheme();
+  return (
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={editing}
+      onPress={onPress}
+      scaleTo={0.97}
+      style={[styles.tile, { backgroundColor: theme.surface, borderColor: theme.border }, style]}>
+      {children}
+    </PressableScale>
+  );
+}
+
+/** タイル左上の小さな見出し（アイコン＋英字のラベル） */
+function TileHead({ icon, label, right, onPrimary }: { icon: IconName; label: string; right?: ReactNode; onPrimary?: boolean }) {
+  return (
+    <View style={styles.head}>
+      <Icon name={icon} size={14} color={onPrimary ? 'onPrimary' : 'textSecondary'} />
+      <AppText variant="meta" color={onPrimary ? 'onPrimary' : 'textSecondary'} style={styles.flex} numberOfLines={1}>
+        {label}
+      </AppText>
+      {right}
+    </View>
+  );
+}
+
+const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+
+/** 横長・アクセントカラー：今日の予定（なければ 7 日以内の次の予定） */
+function TodayTile({ spaceId, data, editing }: TileProps) {
+  const theme = useTheme();
+  const today = data.upcoming?.filter((o) => daysUntil(o.start) === 0) ?? [];
+  const next = data.upcoming?.find((o) => o.event.kind === 'event' && daysUntil(o.start) <= 7);
+  const main = today[0] ?? next;
+  const isToday = today.length > 0;
+
+  const open = () =>
+    main
+      ? router.push({ pathname: '/space/[spaceId]/event-form', params: { spaceId, eventId: main.event.id } })
+      : router.push({ pathname: '/space/[spaceId]/calendar', params: { spaceId } });
+
+  return (
+    <TileFrame
+      onPress={open}
+      editing={editing}
+      label={main ? `予定 ${main.event.title}` : 'カレンダーを開く'}
+      style={[styles.today, { backgroundColor: theme.primary, borderColor: 'transparent' }]}>
+      <View style={styles.flex}>
+        <TileHead
+          icon="calendar-clear-outline"
+          label={isToday ? `TODAY${today.length > 1 ? `・${today.length}件` : ''}` : main ? 'NEXT' : 'TODAY'}
+          onPrimary
+        />
+        {main ? (
+          <View style={styles.todayBody}>
+            <AppText variant="title" color="onPrimary" numberOfLines={1}>
+              {main.event.title}
+            </AppText>
+            <AppText variant="small" color="onPrimary" numberOfLines={1} style={styles.soft}>
+              {[isToday ? '' : formatDay(main.start), formatTimeRange(main), formatYears(main), main.event.location]
+                .filter(Boolean)
+                .join('・')}
+            </AppText>
+          </View>
+        ) : (
+          <View style={styles.todayBody}>
+            <AppText variant="heading" color="onPrimary">
+              {data.upcoming ? '今日の予定はありません' : ' '}
+            </AppText>
+            <AppText variant="small" color="onPrimary" style={styles.soft}>
+              {data.upcoming ? 'タップしてカレンダーへ' : ' '}
+            </AppText>
+          </View>
+        )}
+      </View>
+      {main && (
+        <View style={styles.todayDate}>
+          {isToday ? (
+            <AppText variant="display" color="onPrimary">
+              今日
+            </AppText>
+          ) : (
+            <>
+              <AppText variant="display" color="onPrimary" style={styles.todayNumber}>
+                {main.start.getDate()}
+              </AppText>
+              <AppText variant="meta" color="onPrimary" style={styles.soft}>
+                {WEEK[main.start.getDay()]}・{formatDaysUntil(daysUntil(main.start))}
+              </AppText>
+            </>
+          )}
+        </View>
+      )}
+    </TileFrame>
+  );
+}
+
+/** 正方形：いちばん新しい写真（写真を全面に、下に説明） */
+function PhotoTile({ spaceId, data, editing }: TileProps) {
+  const theme = useTheme();
+  const photo = data.photos?.[0];
+  const urls = usePhotoUrls(photo ? [photo.thumb_path] : []);
+
+  if (!photo) {
+    return (
+      <TileFrame
+        onPress={() => router.push({ pathname: '/space/[spaceId]/albums', params: { spaceId } })}
+        editing={editing}
+        label="アルバムを開く"
+        style={styles.square}>
+        <TileHead icon="image-outline" label="PHOTO" />
+        <View style={styles.squareBottom}>
+          <AppText variant="heading">{data.photos ? 'まだ写真がありません' : ' '}</AppText>
+          <AppText variant="small" color="textSecondary">
+            アルバムに追加しよう
+          </AppText>
+        </View>
+      </TileFrame>
+    );
+  }
+
+  return (
+    <TileFrame
+      onPress={() => router.push({ pathname: '/space/[spaceId]/photo/[photoId]', params: { spaceId, photoId: photo.id } })}
+      editing={editing}
+      label={photo.caption || '新しい写真'}
+      style={[styles.square, styles.noPad]}>
+      <StoredImage path={photo.thumb_path} url={urls[photo.thumb_path]} style={StyleSheet.absoluteFill} label={photo.caption} />
+      <View style={[styles.scrim, { backgroundColor: theme.text + '73' }]}>
+        <AppText variant="meta" style={[styles.onImage, styles.soft]}>
+          NEW PHOTO
+        </AppText>
+        {!!photo.caption && (
+          <AppText variant="label" numberOfLines={1} style={styles.onImage}>
+            {photo.caption}
+          </AppText>
+        )}
+      </View>
+    </TileFrame>
+  );
+}
+
+/** 正方形：トーク（未読の数と、いちばん新しいメッセージ） */
+function TalkTile({ spaceId, data, memberName, editing }: TileProps) {
+  const theme = useTheme();
+  const list = data.conversations ?? [];
+  const unread = list.reduce((sum, c) => sum + (c.unread_count ?? 0), 0);
+  // React Compiler が覚えておくので、ここでは useMemo は使わない
+  const latest = list
+    .filter((c) => c.last_created_at)
+    .sort((a, b) => (b.last_created_at ?? '').localeCompare(a.last_created_at ?? ''))[0];
+  const body = !latest
+    ? null
+    : latest.last_deleted
+      ? '（取り消されたメッセージ）'
+      : latest.last_has_image && !latest.last_body
+        ? '写真を送りました'
+        : latest.last_body;
+
+  const open = () =>
+    latest
+      ? router.push({
+          pathname: '/space/[spaceId]/chat/[conversationId]',
+          params: { spaceId, conversationId: latest.conversation_id },
+        })
+      : router.push({ pathname: '/space/[spaceId]/talk', params: { spaceId } });
+
+  return (
+    <TileFrame onPress={open} editing={editing} label={`トーク${unread ? ` 未読${unread}件` : ''}`} style={styles.square}>
+      <TileHead
+        icon="chatbubble-outline"
+        label="TALK"
+        right={
+          unread > 0 ? (
+            <View style={[styles.badge, { backgroundColor: theme.primary }]}>
+              <AppText variant="meta" color="onPrimary" style={styles.badgeText}>
+                {unread > 99 ? '99+' : unread}
+              </AppText>
+            </View>
+          ) : null
+        }
+      />
+      <View style={styles.squareBottom}>
+        {latest ? (
+          <>
+            <AppText variant="small" color="textSecondary" numberOfLines={1}>
+              {memberName(latest.last_sender_id)}
+            </AppText>
+            <View style={[styles.bubble, { backgroundColor: theme.primarySoft }]}>
+              <AppText variant="small" numberOfLines={2}>
+                {body}
+              </AppText>
+            </View>
+          </>
+        ) : (
+          <>
+            <AppText variant="heading">{data.conversations ? 'トークを始めよう' : ' '}</AppText>
+            <AppText variant="small" color="textSecondary">
+              メンバーと話せます
+            </AppText>
+          </>
+        )}
+      </View>
+    </TileFrame>
+  );
+}
+
+/** 正方形：30 日以内の記念日・誕生日だけ（遠い先のものは出さない） */
+function AnniversaryTile({ spaceId, data, editing }: TileProps) {
+  const item = data.upcoming?.find((o) => o.event.kind === 'anniversary' && daysUntil(o.start) <= 30);
+  const days = item ? daysUntil(item.start) : 0;
+
+  const open = () =>
+    item
+      ? router.push({ pathname: '/space/[spaceId]/event-form', params: { spaceId, eventId: item.event.id } })
+      : router.push({ pathname: '/space/[spaceId]/calendar', params: { spaceId } });
+
+  return (
+    <TileFrame onPress={open} editing={editing} label={item ? `記念日 ${item.event.title}` : '記念日'} style={styles.square}>
+      <TileHead icon={EventKinds.anniversary.icon} label="ANNIVERSARY" />
+      <View style={styles.squareBottom}>
+        {item ? (
+          <>
+            <View style={styles.daysRow}>
+              <AppText variant="display" color="primary">
+                {days === 0 ? '今日' : days}
+              </AppText>
+              {days > 0 && (
+                <AppText variant="label" color="primary">
+                  日後
+                </AppText>
+              )}
+            </View>
+            <AppText variant="label" numberOfLines={1}>
+              {item.event.title}
+            </AppText>
+            <AppText variant="small" color="textSecondary" numberOfLines={1}>
+              {[formatDay(item.start), formatYears(item)].filter(Boolean).join('・')}
+            </AppText>
+          </>
+        ) : (
+          <>
+            <AppText variant="heading">{data.upcoming ? '近い記念日はなし' : ' '}</AppText>
+            <AppText variant="small" color="textSecondary">
+              30日以内のものが出ます
+            </AppText>
+          </>
+        )}
+      </View>
+    </TileFrame>
+  );
+}
+
+/** 正方形：今日の日記（書いていれば中身、まだなら「書く」） */
+function DiaryTile({ spaceId, data, editing }: TileProps) {
+  const theme = useTheme();
+  const diary = data.diary;
+  const open = () =>
+    diary
+      ? router.push({ pathname: '/space/[spaceId]/doc/[docId]', params: { spaceId, docId: diary.id } })
+      : router.push({ pathname: '/space/[spaceId]/diary-form', params: { spaceId, date: toDateKey(new Date()) } });
+
+  return (
+    <TileFrame onPress={open} editing={editing} label={diary ? '今日の日記を開く' : '今日の日記を書く'} style={styles.square}>
+      <TileHead icon="book-outline" label="DIARY" />
+      <View style={styles.squareBottom}>
+        {diary ? (
+          <>
+            <AppText variant="label" numberOfLines={1}>
+              {diary.title || '今日の日記'}
+            </AppText>
+            <AppText variant="small" color="textSecondary" numberOfLines={3}>
+              {diary.body}
+            </AppText>
+          </>
+        ) : (
+          <>
+            <AppText variant="heading">今日はどんな日？</AppText>
+            <View style={[styles.write, { borderColor: theme.primary }]}>
+              <Icon name="create-outline" size={14} color="primary" />
+              <AppText variant="label" color="primary">
+                書く
+              </AppText>
+            </View>
+          </>
+        )}
+      </View>
+    </TileFrame>
+  );
+}
+
+/** 横長：アルバムの新しい写真（4 枚まで並べる） */
+function AlbumTile({ spaceId, data, editing }: TileProps) {
+  const theme = useTheme();
+  const photos = (data.photos ?? []).slice(0, 4);
+  const urls = usePhotoUrls(photos.map((p) => p.thumb_path));
+  const openAlbums = () => router.push({ pathname: '/space/[spaceId]/albums', params: { spaceId } });
+
+  return (
+    <TileFrame onPress={openAlbums} editing={editing} label="アルバムを開く" style={styles.album}>
+      <TileHead
+        icon="images-outline"
+        label="ALBUM"
+        right={
+          <View style={styles.more}>
+            <AppText variant="small" color="textSecondary">
+              すべて見る
+            </AppText>
+            <Icon name="chevron-forward" size={14} color="textTertiary" />
+          </View>
+        }
+      />
+      {data.photos?.length === 0 ? (
+        <AppText variant="small" color="textSecondary">
+          旅行やイベントの写真を、アルバムにまとめてみんなで共有できます。
+        </AppText>
+      ) : (
+        <View style={styles.strip}>
+          {[0, 1, 2, 3].map((i) => {
+            const photo = photos[i];
+            if (!photo) return <View key={i} style={[styles.thumb, { backgroundColor: theme.primarySoft }]} />;
+            return (
+              <Pressable
+                key={photo.id}
+                accessibilityRole="button"
+                accessibilityLabel={photo.caption || '写真'}
+                disabled={editing}
+                onPress={() =>
+                  router.push({ pathname: '/space/[spaceId]/photo/[photoId]', params: { spaceId, photoId: photo.id } })
+                }
+                style={styles.thumb}>
+                <StoredImage path={photo.thumb_path} url={urls[photo.thumb_path]} style={styles.thumbImage} label={photo.caption} />
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </TileFrame>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  soft: { opacity: 0.82 },
+  tile: {
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: Spacing.three,
+    overflow: 'hidden',
+  },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 20 },
+  today: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.three, minHeight: 112 },
+  todayBody: { gap: 2, marginTop: Spacing.three },
+  todayDate: { alignItems: 'flex-end' },
+  todayNumber: { fontSize: 40, lineHeight: 44 },
+  square: { aspectRatio: 1, justifyContent: 'space-between' },
+  squareBottom: { gap: 4 },
+  noPad: { padding: 0 },
+  scrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.two + 4,
+    gap: 2,
+  },
+  onImage: { color: '#FFFFFF' },
+  badge: { minWidth: 22, height: 20, paddingHorizontal: 6, borderRadius: Radius.pill, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { letterSpacing: 0, fontSize: 11, lineHeight: 14 },
+  bubble: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: Spacing.two + 2,
+    paddingVertical: Spacing.one + 2,
+    borderRadius: Radius.bubble,
+    borderBottomLeftRadius: 6,
+  },
+  daysRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  write: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.two + 2,
+    paddingVertical: 4,
+  },
+  album: { gap: Spacing.two + 2 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  strip: { flexDirection: 'row', gap: Spacing.two },
+  thumb: { flex: 1, aspectRatio: 1, borderRadius: Radius.medium, overflow: 'hidden' },
+  thumbImage: { width: '100%', height: '100%' },
+});
