@@ -8,7 +8,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { Keyboard, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View, type ViewStyle } from 'react-native';
 import { FadeInView } from '@/components/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -56,6 +56,8 @@ export default function MemoScreen() {
   const [saving, setSaving] = useState(false);
   // キーボードの高さ（書式のボタンをキーボードのすぐ上に置くため）
   const [keyboard, setKeyboard] = useState(0);
+  // Web 版（Safari・ホーム画面に追加した Web 版）：キーボードが出ると、見えている範囲（visualViewport）が縮む
+  const viewport = useVisualViewport();
   // メモに貼った写真の保存場所（表示用の URL を取ってくるため）
   const [photoPaths, setPhotoPaths] = useState<string[]>([]);
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
@@ -278,7 +280,13 @@ export default function MemoScreen() {
   }
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.background, paddingTop: insets.top }]}>
+    <View
+      style={[
+        styles.root,
+        { backgroundColor: theme.background, paddingTop: insets.top },
+        // Web 版では、画面をキーボードの上の見えている範囲にぴったり合わせる（書式のボタンがキーボードのすぐ上に来る）
+        viewport && webViewportStyle(viewport),
+      ]}>
       <Stack.Screen options={{ headerShown: false, gestureEnabled: !focused }} />
 
       {/* 上のボタン */}
@@ -392,7 +400,10 @@ export default function MemoScreen() {
         {/* 書いている間の書式ボタン */}
         {focused && (
           <FadeInView
-            style={[styles.toolArea, { paddingBottom: keyboard > 0 ? Spacing.two : Spacing.two + insets.bottom }]}>
+            style={[
+              styles.toolArea,
+              { paddingBottom: keyboard > 0 || viewport?.keyboard ? Spacing.two : Spacing.two + insets.bottom },
+            ]}>
             {panel && (
               <FadeInView>
                 <FormatPanel format={format} run={run} onClose={() => setPanel(false)} />
@@ -959,6 +970,38 @@ function MenuRow({
       <Ionicons name={icon} size={20} color={danger ? theme.danger : theme.text} />
     </Pressable>
   );
+}
+
+// ---------------------------------------------------------------------
+// Web 版でキーボードの上に合わせる
+// ---------------------------------------------------------------------
+type Viewport = { top: number; height: number; keyboard: boolean };
+
+/** Web で、キーボードを除いた「見えている範囲」を返す（スマホのアプリでは null） */
+function useVisualViewport(): Viewport | null {
+  const [viewport, setViewport] = useState<Viewport | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const update = () => {
+      const keyboard = window.innerHeight - vv.height > 80;
+      setViewport({ top: vv.offsetTop, height: vv.height, keyboard });
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+  return viewport;
+}
+
+function webViewportStyle(v: Viewport): ViewStyle {
+  if (!v.keyboard) return {};
+  // Safari はキーボードが出ると画面全体を上にずらすので、見えている範囲に固定する
+  return { position: 'fixed' as 'absolute', top: v.top, left: 0, right: 0, height: v.height };
 }
 
 const styles = StyleSheet.create({
