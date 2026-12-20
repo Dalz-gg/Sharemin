@@ -5,10 +5,18 @@ import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'rea
 import { PressableScale } from '@/components/motion';
 import { StoredImage } from '@/components/photo-grid';
 import { AppText, Icon, type IconName } from '@/components/ui';
-import { Radius, Spacing } from '@/constants/theme';
+import { mix, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchRecentPhotos, subscribeToSpaceAlbums, usePhotoUrls, type Photo } from '@/lib/albums';
-import { findMyDiary, type Document } from '@/lib/documents';
+import {
+  documentHeadline,
+  fetchDocuments,
+  findMyDiary,
+  firstLine,
+  formatUpdated,
+  subscribeToSpaceDocuments,
+  type Document,
+} from '@/lib/documents';
 import {
   daysUntil,
   EventKinds,
@@ -23,6 +31,14 @@ import {
 } from '@/lib/events';
 import type { HomeTileId } from '@/lib/home-tiles';
 import { fetchConversations, type ConversationSummary } from '@/lib/talk';
+import {
+  fetchSpaceWishRatings,
+  fetchWishes,
+  formatRatingAverage,
+  subscribeToWishes,
+  summarizeWishRatings,
+  type Wish,
+} from '@/lib/wishes';
 
 // ---------------------------------------------------------------------
 // ホームのタイルに出すデータ（まとめて読み、タイルに配る）
@@ -33,7 +49,13 @@ export type HomeData = {
   conversations: ConversationSummary[] | null;
   /** 今日の自分の日記（まだ書いていなければ null。読み込み中は undefined） */
   diary: Document | null | undefined;
+  /** 未完了のやりたいこと（やりたい度の平均が高い順。評価が無ければ新しい順） */
+  wishes: WishWithRating[] | null;
+  /** いちばん最近更新されたメモ（無ければ null。読み込み中は undefined） */
+  memo: Document | null | undefined;
 };
+
+export type WishWithRating = { wish: Wish; average: number | null; count: number };
 
 /** ホームでは、読めなかったものは「空」として扱い、ほかのタイルの表示を優先する（エラーは各タブで出す） */
 export function useHomeData(spaceId: string, userId: string | null): HomeData {
@@ -41,6 +63,8 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [diary, setDiary] = useState<Document | null | undefined>(undefined);
+  const [wishes, setWishes] = useState<WishWithRating[] | null>(null);
+  const [memo, setMemo] = useState<Document | null | undefined>(undefined);
 
   const loadEvents = useCallback(() => {
     fetchUpcoming(spaceId, 30).then(setUpcoming, () => setUpcoming([]));
@@ -48,19 +72,52 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
   const loadPhotos = useCallback(() => {
     fetchRecentPhotos(spaceId, 5).then(setPhotos, () => setPhotos([]));
   }, [spaceId]);
+  const loadWishes = useCallback(() => {
+    // 評価の表がまだ無い（0014 未実行）ときは、評価なしとして新しい順に出す
+    Promise.all([fetchWishes(spaceId), fetchSpaceWishRatings(spaceId).catch(() => [])]).then(
+      ([list, ratings]) => {
+        const summary = summarizeWishRatings(ratings);
+        const open = list
+          .filter((w) => !w.done)
+          .map((wish) => ({
+            wish,
+            average: summary[wish.id]?.average ?? null,
+            count: summary[wish.id]?.count ?? 0,
+          }))
+          .sort((a, b) => {
+            if (a.average == null && b.average == null) return 0; // 新しい順のまま
+            if (a.average == null) return 1;
+            if (b.average == null) return -1;
+            return b.average - a.average || b.count - a.count;
+          });
+        setWishes(open);
+      },
+      () => setWishes([]),
+    );
+  }, [spaceId]);
+  const loadMemo = useCallback(() => {
+    fetchDocuments(spaceId, 'memo').then(
+      (list) => setMemo([...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null),
+      () => setMemo(null),
+    );
+  }, [spaceId]);
 
   useFocusEffect(
     useCallback(() => {
       loadEvents();
       loadPhotos();
+      loadWishes();
+      loadMemo();
       fetchConversations(spaceId).then(setConversations, () => setConversations([]));
       if (userId) findMyDiary(spaceId, userId, toDateKey(new Date())).then(setDiary, () => setDiary(null));
-    }, [spaceId, userId, loadEvents, loadPhotos]),
+    }, [spaceId, userId, loadEvents, loadPhotos, loadWishes, loadMemo]),
   );
   useEffect(() => subscribeToSpaceEvents(spaceId, loadEvents), [spaceId, loadEvents]);
   useEffect(() => subscribeToSpaceAlbums(spaceId, loadPhotos), [spaceId, loadPhotos]);
+  useEffect(() => subscribeToWishes(spaceId, loadWishes), [spaceId, loadWishes]);
+  useEffect(() => subscribeToSpaceDocuments(spaceId, loadMemo), [spaceId, loadMemo]);
 
-  return { upcoming, photos, conversations, diary };
+  return { upcoming, photos, conversations, diary, wishes, memo };
 }
 
 // ---------------------------------------------------------------------
@@ -72,6 +129,8 @@ type TileProps = {
   memberName: (userId: string | null) => string;
   /** 並び替え中はタイルを押せないようにする */
   editing: boolean;
+  /** 長押しで並び替え（編集）モードに入る */
+  onLongPress?: () => void;
 };
 
 export function HomeTile({ id, ...props }: TileProps & { id: HomeTileId }) {
@@ -88,18 +147,26 @@ export function HomeTile({ id, ...props }: TileProps & { id: HomeTileId }) {
       return <DiaryTile {...props} />;
     case 'album':
       return <AlbumTile {...props} />;
+    case 'wish':
+      return <WishTile {...props} />;
+    case 'memo':
+      return <MemoTile {...props} />;
+    case 'countdown':
+      return <CountdownTile {...props} />;
   }
 }
 
 /** タイルの土台（細い枠・角丸。影は付けない） */
 function TileFrame({
   onPress,
+  onLongPress,
   editing,
   label,
   style,
   children,
 }: {
   onPress: () => void;
+  onLongPress?: () => void;
   editing: boolean;
   label: string;
   style?: StyleProp<ViewStyle>;
@@ -110,8 +177,11 @@ function TileFrame({
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={onLongPress ? '長押しでホームを並び替えられます' : undefined}
       disabled={editing}
       onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={350}
       scaleTo={0.97}
       style={[styles.tile, { backgroundColor: theme.surface, borderColor: theme.border }, style]}>
       {children}
@@ -135,7 +205,7 @@ function TileHead({ icon, label, right, onPrimary }: { icon: IconName; label: st
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 
 /** 横長・アクセントカラー：今日の予定（なければ 7 日以内の次の予定） */
-function TodayTile({ spaceId, data, editing }: TileProps) {
+function TodayTile({ spaceId, data, editing, onLongPress }: TileProps) {
   const theme = useTheme();
   const today = data.upcoming?.filter((o) => daysUntil(o.start) === 0) ?? [];
   const next = data.upcoming?.find((o) => o.event.kind === 'event' && daysUntil(o.start) <= 7);
@@ -151,6 +221,7 @@ function TodayTile({ spaceId, data, editing }: TileProps) {
     <TileFrame
       onPress={open}
       editing={editing}
+      onLongPress={onLongPress}
       label={main ? `予定 ${main.event.title}` : 'カレンダーを開く'}
       style={[styles.today, { backgroundColor: theme.primary, borderColor: 'transparent' }]}>
       <View style={styles.flex}>
@@ -204,7 +275,7 @@ function TodayTile({ spaceId, data, editing }: TileProps) {
 }
 
 /** 正方形：いちばん新しい写真（写真を全面に、下に説明） */
-function PhotoTile({ spaceId, data, editing }: TileProps) {
+function PhotoTile({ spaceId, data, editing, onLongPress }: TileProps) {
   const theme = useTheme();
   const photo = data.photos?.[0];
   const urls = usePhotoUrls(photo ? [photo.thumb_path] : []);
@@ -214,6 +285,7 @@ function PhotoTile({ spaceId, data, editing }: TileProps) {
       <TileFrame
         onPress={() => router.push({ pathname: '/space/[spaceId]/albums', params: { spaceId } })}
         editing={editing}
+      onLongPress={onLongPress}
         label="アルバムを開く"
         style={styles.square}>
         <TileHead icon="image-outline" label="PHOTO" />
@@ -231,6 +303,7 @@ function PhotoTile({ spaceId, data, editing }: TileProps) {
     <TileFrame
       onPress={() => router.push({ pathname: '/space/[spaceId]/photo/[photoId]', params: { spaceId, photoId: photo.id } })}
       editing={editing}
+      onLongPress={onLongPress}
       label={photo.caption || '新しい写真'}
       style={[styles.square, styles.noPad]}>
       <StoredImage path={photo.thumb_path} url={urls[photo.thumb_path]} style={StyleSheet.absoluteFill} label={photo.caption} />
@@ -249,7 +322,7 @@ function PhotoTile({ spaceId, data, editing }: TileProps) {
 }
 
 /** 正方形：トーク（未読の数と、いちばん新しいメッセージ） */
-function TalkTile({ spaceId, data, memberName, editing }: TileProps) {
+function TalkTile({ spaceId, data, memberName, editing, onLongPress }: TileProps) {
   const theme = useTheme();
   const list = data.conversations ?? [];
   const unread = list.reduce((sum, c) => sum + (c.unread_count ?? 0), 0);
@@ -274,7 +347,7 @@ function TalkTile({ spaceId, data, memberName, editing }: TileProps) {
       : router.push({ pathname: '/space/[spaceId]/talk', params: { spaceId } });
 
   return (
-    <TileFrame onPress={open} editing={editing} label={`トーク${unread ? ` 未読${unread}件` : ''}`} style={styles.square}>
+    <TileFrame onPress={open} editing={editing} onLongPress={onLongPress} label={`トーク${unread ? ` 未読${unread}件` : ''}`} style={styles.square}>
       <TileHead
         icon="chatbubble-outline"
         label="TALK"
@@ -314,7 +387,8 @@ function TalkTile({ spaceId, data, memberName, editing }: TileProps) {
 }
 
 /** 正方形：30 日以内の記念日・誕生日だけ（遠い先のものは出さない） */
-function AnniversaryTile({ spaceId, data, editing }: TileProps) {
+function AnniversaryTile({ spaceId, data, editing, onLongPress }: TileProps) {
+  const theme = useTheme();
   const item = data.upcoming?.find((o) => o.event.kind === 'anniversary' && daysUntil(o.start) <= 30);
   const days = item ? daysUntil(item.start) : 0;
 
@@ -324,7 +398,8 @@ function AnniversaryTile({ spaceId, data, editing }: TileProps) {
       : router.push({ pathname: '/space/[spaceId]/calendar', params: { spaceId } });
 
   return (
-    <TileFrame onPress={open} editing={editing} label={item ? `記念日 ${item.event.title}` : '記念日'} style={styles.square}>
+    <TileFrame onPress={open} editing={editing} onLongPress={onLongPress} label={item ? `記念日 ${item.event.title}` : '記念日'}
+      style={[styles.square, { backgroundColor: mix(theme.surface, theme.marker, 0.5) }]}>
       <TileHead icon={EventKinds.anniversary.icon} label="ANNIVERSARY" />
       <View style={styles.squareBottom}>
         {item ? (
@@ -360,7 +435,7 @@ function AnniversaryTile({ spaceId, data, editing }: TileProps) {
 }
 
 /** 正方形：今日の日記（書いていれば中身、まだなら「書く」） */
-function DiaryTile({ spaceId, data, editing }: TileProps) {
+function DiaryTile({ spaceId, data, editing, onLongPress }: TileProps) {
   const theme = useTheme();
   const diary = data.diary;
   const open = () =>
@@ -369,7 +444,8 @@ function DiaryTile({ spaceId, data, editing }: TileProps) {
       : router.push({ pathname: '/space/[spaceId]/diary-form', params: { spaceId, date: toDateKey(new Date()) } });
 
   return (
-    <TileFrame onPress={open} editing={editing} label={diary ? '今日の日記を開く' : '今日の日記を書く'} style={styles.square}>
+    <TileFrame onPress={open} editing={editing} onLongPress={onLongPress} label={diary ? '今日の日記を開く' : '今日の日記を書く'}
+      style={[styles.square, { backgroundColor: mix(theme.surface, theme.accent, 0.09) }]}>
       <TileHead icon="book-outline" label="DIARY" />
       <View style={styles.squareBottom}>
         {diary ? (
@@ -398,14 +474,14 @@ function DiaryTile({ spaceId, data, editing }: TileProps) {
 }
 
 /** 横長：アルバムの新しい写真（4 枚まで並べる） */
-function AlbumTile({ spaceId, data, editing }: TileProps) {
+function AlbumTile({ spaceId, data, editing, onLongPress }: TileProps) {
   const theme = useTheme();
   const photos = (data.photos ?? []).slice(0, 4);
   const urls = usePhotoUrls(photos.map((p) => p.thumb_path));
   const openAlbums = () => router.push({ pathname: '/space/[spaceId]/albums', params: { spaceId } });
 
   return (
-    <TileFrame onPress={openAlbums} editing={editing} label="アルバムを開く" style={styles.album}>
+    <TileFrame onPress={openAlbums} editing={editing} onLongPress={onLongPress} label="アルバムを開く" style={styles.album}>
       <TileHead
         icon="images-outline"
         label="ALBUM"
@@ -433,6 +509,8 @@ function AlbumTile({ spaceId, data, editing }: TileProps) {
                 accessibilityRole="button"
                 accessibilityLabel={photo.caption || '写真'}
                 disabled={editing}
+                onLongPress={onLongPress}
+                delayLongPress={350}
                 onPress={() =>
                   router.push({ pathname: '/space/[spaceId]/photo/[photoId]', params: { spaceId, photoId: photo.id } })
                 }
@@ -443,6 +521,134 @@ function AlbumTile({ spaceId, data, editing }: TileProps) {
           })}
         </View>
       )}
+    </TileFrame>
+  );
+}
+
+/** 正方形（追加用）：やりたい度の平均が高い、未完了のやりたいこと上位 3 件 */
+function WishTile({ spaceId, data, editing, onLongPress }: TileProps) {
+  const theme = useTheme();
+  const top = (data.wishes ?? []).slice(0, 3);
+  return (
+    <TileFrame
+      onPress={() => router.push({ pathname: '/space/[spaceId]/lists', params: { spaceId } })}
+      editing={editing}
+      onLongPress={onLongPress}
+      label="やりたいことリストを開く"
+      style={[styles.square, { backgroundColor: theme.primarySoft }]}>
+      <TileHead icon="star-outline" label="WISH" />
+      <View style={styles.squareBottom}>
+        {top.length > 0 ? (
+          top.map(({ wish, average }) => (
+            <View key={wish.id} style={styles.wishRow}>
+              <AppText variant="label" numberOfLines={1} style={styles.flex}>
+                {wish.title}
+              </AppText>
+              <AppText variant="meta" color={average == null ? 'textTertiary' : 'primary'}>
+                {average == null ? '未評価' : `★ ${formatRatingAverage(average)}`}
+              </AppText>
+            </View>
+          ))
+        ) : (
+          <>
+            <AppText variant="heading">{data.wishes ? 'やりたいことを追加しよう' : ' '}</AppText>
+            <AppText variant="small" color="textSecondary">
+              やりたい度が高い順に出ます
+            </AppText>
+          </>
+        )}
+      </View>
+    </TileFrame>
+  );
+}
+
+/** 正方形（追加用）：いちばん最近更新されたメモ */
+function MemoTile({ spaceId, data, memberName, editing, onLongPress }: TileProps) {
+  const memo = data.memo;
+  const headline = memo ? documentHeadline(memo) : '';
+  const excerpt = memo ? firstLine(memo.body) : '';
+  const open = () =>
+    memo
+      ? router.push({ pathname: '/space/[spaceId]/doc/[docId]', params: { spaceId, docId: memo.id } })
+      : router.push({ pathname: '/space/[spaceId]/notes', params: { spaceId } });
+  return (
+    <TileFrame onPress={open} editing={editing} onLongPress={onLongPress} label={memo ? `メモ ${headline}` : 'ノートを開く'} style={styles.square}>
+      <TileHead icon="document-text-outline" label="MEMO" />
+      <View style={styles.squareBottom}>
+        {memo ? (
+          <>
+            <AppText variant="label" numberOfLines={2}>
+              {headline}
+            </AppText>
+            {!!excerpt && excerpt !== headline && (
+              <AppText variant="small" color="textSecondary" numberOfLines={2}>
+                {excerpt}
+              </AppText>
+            )}
+            <AppText variant="small" color="textTertiary" numberOfLines={1}>
+              {formatUpdated(memo.updated_at)}・{memberName(memo.created_by)}
+            </AppText>
+          </>
+        ) : (
+          <>
+            <AppText variant="heading">{data.memo === null ? 'メモはまだありません' : ' '}</AppText>
+            <AppText variant="small" color="textSecondary">
+              みんなで同じメモを書けます
+            </AppText>
+          </>
+        )}
+      </View>
+    </TileFrame>
+  );
+}
+
+/** 正方形（追加用）：次の予定・記念日までの日数を大きく */
+function CountdownTile({ spaceId, data, editing, onLongPress }: TileProps) {
+  const theme = useTheme();
+  const item = data.upcoming?.find((o) => daysUntil(o.start) >= 0);
+  const days = item ? daysUntil(item.start) : 0;
+  return (
+    <TileFrame
+      onPress={() => router.push({ pathname: '/space/[spaceId]/calendar', params: { spaceId } })}
+      editing={editing}
+      onLongPress={onLongPress}
+      label={item ? `${item.event.title}まで${days === 0 ? '今日' : `あと${days}日`}` : 'カレンダーを開く'}
+      style={[styles.square, { backgroundColor: mix(theme.surface, theme.primary, 0.06) }]}>
+      <TileHead icon="timer-outline" label="COUNTDOWN" />
+      <View style={styles.squareBottom}>
+        {item ? (
+          <>
+            <View style={styles.daysRow}>
+              {days > 0 && (
+                <AppText variant="label" color="primary">
+                  あと
+                </AppText>
+              )}
+              <AppText variant="display" color="primary">
+                {days === 0 ? '今日' : days}
+              </AppText>
+              {days > 0 && (
+                <AppText variant="label" color="primary">
+                  日
+                </AppText>
+              )}
+            </View>
+            <AppText variant="label" numberOfLines={1}>
+              {item.event.title}
+            </AppText>
+            <AppText variant="small" color="textSecondary" numberOfLines={1}>
+              {formatDay(item.start)}
+            </AppText>
+          </>
+        ) : (
+          <>
+            <AppText variant="heading">{data.upcoming ? '次の予定はなし' : ' '}</AppText>
+            <AppText variant="small" color="textSecondary">
+              予定を入れると数えます
+            </AppText>
+          </>
+        )}
+      </View>
     </TileFrame>
   );
 }
@@ -486,6 +692,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 6,
   },
   daysRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  wishRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   write: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

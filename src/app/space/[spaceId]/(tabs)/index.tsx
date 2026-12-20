@@ -31,6 +31,9 @@ const TILE_ICONS: Record<HomeTileId, IconName> = {
   anniversary: 'heart-outline',
   diary: 'book-outline',
   album: 'images-outline',
+  wish: 'star-outline',
+  memo: 'document-text-outline',
+  countdown: 'timer-outline',
 };
 
 /** スペースのホーム（日付とあいさつ ＋ 並び替えできるタイル） */
@@ -110,7 +113,14 @@ export default function SpaceHomeTab() {
               exiting={exitFade}
               layout={MOVE}
               style={{ width: HomeTiles[id].size === 'wide' ? width : squareWidth }}>
-              <HomeTile id={id} spaceId={spaceId} data={data} memberName={memberName} editing={editing} />
+              <HomeTile
+                id={id}
+                spaceId={spaceId}
+                data={data}
+                memberName={memberName}
+                editing={editing}
+                onLongPress={() => setEditing(true)}
+              />
               {editing && (
                 <EditControls
                   icon={TILE_ICONS[id]}
@@ -176,7 +186,7 @@ export default function SpaceHomeTab() {
           style={({ pressed }) => [styles.editLink, pressed && { opacity: 0.6 }]}>
           <Icon name="swap-vertical-outline" size={16} color="textSecondary" />
           <AppText variant="small" color="textSecondary">
-            ホームを並び替え
+            ホームを並び替え（タイルの長押しでも）
           </AppText>
         </Pressable>
       )}

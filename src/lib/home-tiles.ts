@@ -1,7 +1,16 @@
 import { readPreference, writePreference } from './preferences';
 
 /** ホームに置けるタイルの種類 */
-export type HomeTileId = 'today' | 'photo' | 'talk' | 'anniversary' | 'diary' | 'album';
+export type HomeTileId =
+  | 'today'
+  | 'photo'
+  | 'talk'
+  | 'anniversary'
+  | 'diary'
+  | 'album'
+  | 'wish'
+  | 'memo'
+  | 'countdown';
 
 export type HomeTileSize = 'wide' | 'square';
 
@@ -12,6 +21,10 @@ export const HomeTiles: Record<HomeTileId, { label: string; size: HomeTileSize }
   anniversary: { label: 'もうすぐの記念日', size: 'square' },
   diary: { label: '今日の日記', size: 'square' },
   album: { label: 'アルバム', size: 'wide' },
+  // ここから下は、はじめは出ず「追加できるタイル」から足すもの
+  wish: { label: 'やりたいこと', size: 'square' },
+  memo: { label: '最近のメモ', size: 'square' },
+  countdown: { label: 'カウントダウン', size: 'square' },
 };
 
 /** はじめの並び：横長の「今日の予定」→ 正方形 4 つ → 横長のアルバム */
