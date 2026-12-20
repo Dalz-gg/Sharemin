@@ -1,7 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { LinearTransition } from 'react-native-reanimated';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { useTabBarInset } from '@/components/glass-tab-bar';
 import { HomeTile, useHomeData } from '@/components/home/home-tiles';
@@ -23,6 +29,10 @@ import { useSpace } from '@/lib/space-context';
 
 const GAP = Spacing.three;
 const MOVE = LinearTransition.duration(220);
+/** スマホでは長押しドラッグで並び替え、Web では矢印ボタンを使う */
+const DRAG_ENABLED = Platform.OS !== 'web';
+
+type TileRect = { x: number; y: number; width: number; height: number };
 
 const TILE_ICONS: Record<HomeTileId, IconName> = {
   today: 'calendar-clear-outline',
@@ -47,6 +57,28 @@ export default function SpaceHomeTab() {
   const [tiles, setTiles] = useState<HomeTileId[]>(() => readHomeTiles(spaceId));
   const [editing, setEditing] = useState(false);
   const [width, setWidth] = useState(0);
+  // 長押しドラッグ中のタイル（離した直後の戻る動きまで含む）
+  const [dragId, setDragId] = useState<HomeTileId | null>(null);
+  const [settlingId, setSettlingId] = useState<HomeTileId | null>(null);
+  const tilesRef = useRef(tiles);
+  useEffect(() => {
+    tilesRef.current = tiles;
+  }, [tiles]);
+  const layoutsRef = useRef<Partial<Record<HomeTileId, TileRect>>>({});
+  const dragRef = useRef<{
+    id: HomeTileId;
+    startX: number;
+    startY: number;
+    visualX: number;
+    visualY: number;
+    slots: { id: HomeTileId; rect: TileRect }[];
+  } | null>(null);
+  const dragX = useSharedValue(0);
+  const dragY = useSharedValue(0);
+  const dragScale = useSharedValue(1);
+  const dragStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: dragX.get() }, { translateY: dragY.get() }, { scale: dragScale.get() }],
+  }));
 
   useFocusEffect(
     useCallback(() => {
@@ -68,6 +100,76 @@ export default function SpaceHomeTab() {
   const remove = (id: HomeTileId) => save(tiles.filter((t) => t !== id));
   const add = (id: HomeTileId) => save([...tiles, id]);
 
+  // ---- 長押しドラッグで並び替え（スマホ） ----
+  // 持ち上げた時点の各タイルの場所（スロット）を覚え、指の位置にいちばん近い
+  // スロットへ入れる。横長・正方形が混ざっても破綻しないための方式。
+  const startDrag = useCallback((id: HomeTileId) => {
+    const rect = layoutsRef.current[id];
+    if (!rect) return;
+    const slots = tilesRef.current
+      .map((t) => ({ id: t, rect: layoutsRef.current[t] }))
+      .filter((s): s is { id: HomeTileId; rect: TileRect } => !!s.rect);
+    dragRef.current = { id, startX: rect.x, startY: rect.y, visualX: rect.x, visualY: rect.y, slots };
+    dragX.set(0);
+    dragY.set(0);
+    dragScale.set(withTiming(1.03, { duration: 150 }));
+    setSettlingId(null);
+    setDragId(id);
+    setEditing(true);
+  }, [dragScale, dragX, dragY]);
+
+  const updateDrag = useCallback(
+    (id: HomeTileId, translationX: number, translationY: number) => {
+      const drag = dragRef.current;
+      if (!drag || drag.id !== id) return;
+      drag.visualX = drag.startX + translationX;
+      drag.visualY = drag.startY + translationY;
+      const rect = layoutsRef.current[id];
+      if (rect) {
+        // 並び替えで自分の置き場所が動いても、見た目は指の位置に留める
+        dragX.set(drag.visualX - rect.x);
+        dragY.set(drag.visualY - rect.y);
+      }
+      const centerX = drag.visualX + (rect?.width ?? 0) / 2;
+      const centerY = drag.visualY + (rect?.height ?? 0) / 2;
+      let target = 0;
+      let best = Infinity;
+      drag.slots.forEach((slot, i) => {
+        const dx = slot.rect.x + slot.rect.width / 2 - centerX;
+        const dy = slot.rect.y + slot.rect.height / 2 - centerY;
+        const d = dx * dx + dy * dy;
+        if (d < best) {
+          best = d;
+          target = i;
+        }
+      });
+      const current = tilesRef.current.indexOf(id);
+      if (current >= 0 && target !== current) {
+        const next = [...tilesRef.current];
+        next.splice(current, 1);
+        next.splice(target, 0, id);
+        tilesRef.current = next;
+        setTiles(next); // 保存は離したとき。ほかのタイルは layout アニメーションで寄る
+      }
+    },
+    [dragX, dragY],
+  );
+
+  const endDrag = useCallback(() => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    dragRef.current = null;
+    save(tilesRef.current);
+    setSettlingId(drag.id);
+    setDragId(null);
+    dragX.set(withTiming(0, { duration: 180 }));
+    dragY.set(withTiming(0, { duration: 180 }));
+    dragScale.set(withTiming(1, { duration: 180 }));
+    setTimeout(() => setSettlingId(null), 200);
+    // save は spaceId に依存するだけなので、依存は spaceId で足りる
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaceId, dragScale, dragX, dragY]);
+
   const openSettings = () => router.push({ pathname: '/space/[spaceId]/settings', params: { spaceId } });
   const isPair = space?.kind === 'pair';
   const alone = members.length <= 1;
@@ -77,7 +179,7 @@ export default function SpaceHomeTab() {
   const squareWidth = (width - GAP) / 2;
 
   return (
-    <Screen bottomInset={tabInset}>
+    <Screen bottomInset={tabInset} scrollEnabled={!dragId}>
       <FadeInView index={0}>
         <Greeting
           name={memberName(userId)}
@@ -106,34 +208,65 @@ export default function SpaceHomeTab() {
       {/* タイル。横長は 1 行まるごと、正方形は 2 つずつ並ぶ */}
       <View style={styles.grid} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {width > 0 &&
-          tiles.map((id, i) => (
-            <Animated.View
-              key={id}
-              entering={enterFade(80 + i * 35)}
-              exiting={exitFade}
-              layout={MOVE}
-              style={{ width: HomeTiles[id].size === 'wide' ? width : squareWidth }}>
-              <HomeTile
-                id={id}
-                spaceId={spaceId}
-                data={data}
-                memberName={memberName}
-                editing={editing}
-                onLongPress={() => setEditing(true)}
-              />
-              {editing && (
-                <EditControls
-                  icon={TILE_ICONS[id]}
-                  label={HomeTiles[id].label}
-                  first={i === 0}
-                  last={i === tiles.length - 1}
-                  onEarlier={() => move(i, -1)}
-                  onLater={() => move(i, 1)}
-                  onRemove={() => remove(id)}
+          tiles.map((id, i) => {
+            const lifted = dragId === id || settlingId === id;
+            const tile = (
+              <Animated.View
+                style={[
+                  lifted && dragStyle,
+                  lifted && { shadowColor: theme.shadow, shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
+                ]}>
+                <HomeTile
+                  id={id}
+                  spaceId={spaceId}
+                  data={data}
+                  memberName={memberName}
+                  editing={editing}
+                  onLongPress={() => setEditing(true)}
                 />
-              )}
-            </Animated.View>
-          ))}
+                {editing && dragId !== id && (
+                  <EditControls
+                    icon={TILE_ICONS[id]}
+                    label={HomeTiles[id].label}
+                    first={i === 0}
+                    last={i === tiles.length - 1}
+                    showArrows={!DRAG_ENABLED}
+                    onEarlier={() => move(i, -1)}
+                    onLater={() => move(i, 1)}
+                    onRemove={() => remove(id)}
+                  />
+                )}
+              </Animated.View>
+            );
+            return (
+              <Animated.View
+                key={id}
+                entering={enterFade(80 + i * 35)}
+                exiting={exitFade}
+                layout={dragId === id ? undefined : MOVE}
+                onLayout={(e) => {
+                  const { x, y, width: w, height: h } = e.nativeEvent.layout;
+                  layoutsRef.current[id] = { x, y, width: w, height: h };
+                  const drag = dragRef.current;
+                  if (drag?.id === id) {
+                    dragX.set(drag.visualX - x);
+                    dragY.set(drag.visualY - y);
+                  }
+                }}
+                style={{
+                  width: HomeTiles[id].size === 'wide' ? width : squareWidth,
+                  zIndex: lifted ? 10 : 0,
+                }}>
+                {DRAG_ENABLED ? (
+                  <DraggableTile id={id} onDragStart={startDrag} onDragUpdate={updateDrag} onDragEnd={endDrag}>
+                    {tile}
+                  </DraggableTile>
+                ) : (
+                  tile
+                )}
+              </Animated.View>
+            );
+          })}
         {width > 0 && tiles.length === 0 && (
           <AppText color="textSecondary" style={styles.emptyText}>
             タイルをすべて外しました。下の「追加できるタイル」から戻せます。
@@ -186,12 +319,43 @@ export default function SpaceHomeTab() {
           style={({ pressed }) => [styles.editLink, pressed && { opacity: 0.6 }]}>
           <Icon name="swap-vertical-outline" size={16} color="textSecondary" />
           <AppText variant="small" color="textSecondary">
-            ホームを並び替え（タイルの長押しでも）
+            ホームを並び替え（タイルを長押しして動かせます）
           </AppText>
         </Pressable>
       )}
     </Screen>
   );
+}
+
+/**
+ * 長押しドラッグの受け付け（スマホのみ）。
+ * ジェスチャは一度だけ作り、ドラッグ中の再描画で途切れないようにする
+ */
+function DraggableTile({
+  id,
+  onDragStart,
+  onDragUpdate,
+  onDragEnd,
+  children,
+}: {
+  id: HomeTileId;
+  onDragStart: (id: HomeTileId) => void;
+  onDragUpdate: (id: HomeTileId, translationX: number, translationY: number) => void;
+  onDragEnd: () => void;
+  children: React.ReactNode;
+}) {
+  const gesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .runOnJS(true)
+        .activateAfterLongPress(350)
+        .onStart(() => onDragStart(id))
+        .onUpdate((e) => onDragUpdate(id, e.translationX, e.translationY))
+        .onEnd(onDragEnd)
+        .onFinalize(onDragEnd),
+    [id, onDragStart, onDragUpdate, onDragEnd],
+  );
+  return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
 }
 
 /** いちばん上：日付・あいさつ・メンバーの顔ぶれ */
@@ -253,12 +417,13 @@ function Greeting({
   );
 }
 
-/** 並び替え中にタイルの上に出す操作（前へ・後ろへ・外す） */
+/** 並び替え中にタイルの上に出す操作（外す。矢印は Web だけ。スマホは長押しドラッグ） */
 function EditControls({
   icon,
   label,
   first,
   last,
+  showArrows,
   onEarlier,
   onLater,
   onRemove,
@@ -267,6 +432,7 @@ function EditControls({
   label: string;
   first: boolean;
   last: boolean;
+  showArrows: boolean;
   onEarlier: () => void;
   onLater: () => void;
   onRemove: () => void;
@@ -284,11 +450,15 @@ function EditControls({
           {label}
         </AppText>
       </View>
-      <View style={pill}>
-        <ControlButton icon="chevron-back" label={`${label}を前へ`} disabled={first} onPress={onEarlier} />
-        <View style={[styles.controlDivider, { backgroundColor: theme.border }]} />
-        <ControlButton icon="chevron-forward" label={`${label}を後ろへ`} disabled={last} onPress={onLater} />
-      </View>
+      {showArrows ? (
+        <View style={pill}>
+          <ControlButton icon="chevron-back" label={`${label}を前へ`} disabled={first} onPress={onEarlier} />
+          <View style={[styles.controlDivider, { backgroundColor: theme.border }]} />
+          <ControlButton icon="chevron-forward" label={`${label}を後ろへ`} disabled={last} onPress={onLater} />
+        </View>
+      ) : (
+        <View />
+      )}
       <View style={pill}>
         <ControlButton icon="remove" label={`${label}を外す`} onPress={onRemove} danger />
       </View>

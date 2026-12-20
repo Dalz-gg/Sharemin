@@ -1,6 +1,7 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useEffect, useMemo } from 'react';
 
 import { SetupNotice } from '@/components/setup-notice';
@@ -46,6 +47,7 @@ function ThemedRoot() {
   if (!fontsReady) return null;
 
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <ThemeProvider value={navigationTheme}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {isSupabaseConfigured ? (
@@ -56,6 +58,7 @@ function ThemedRoot() {
         <SetupNotice />
       )}
     </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 

@@ -172,8 +172,11 @@ export function Screen({
   style,
   footer,
   bottomInset = 0,
+  scrollEnabled = true,
 }: PropsWithChildren<{
   scroll?: boolean;
+  /** ドラッグ中など、一時的にスクロールを止めたいとき */
+  scrollEnabled?: boolean;
   style?: StyleProp<ViewStyle>;
   footer?: ReactNode;
   /** 下に空ける高さ（中身を浮いたタブバーの下まで流すとき、最後が隠れないように） */
@@ -191,7 +194,8 @@ export function Screen({
       {scroll ? (
         <ScrollView
           contentContainerStyle={[styles.scrollContent, bottomInset > 0 && { paddingBottom: bottomInset }]}
-          keyboardShouldPersistTaps="handled">
+          keyboardShouldPersistTaps="handled"
+          scrollEnabled={scrollEnabled}>
           {inner}
         </ScrollView>
       ) : (
