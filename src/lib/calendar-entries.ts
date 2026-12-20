@@ -2,7 +2,8 @@
  * カレンダーに並べるもの（予定・記念日・やりたいことの期限・端末のカレンダーの予定）を
  * 1 つの形にそろえて、まとめて読み込む
  */
-import { type CalendarSettings, resolveCalendarColor } from './calendar-settings';
+import { fetchFeedEvents } from './calendar-feeds';
+import { type CalendarColorKey, type CalendarSettings, resolveCalendarColor } from './calendar-settings';
 import { type DeviceEvent, fetchDeviceEvents } from './device-calendar';
 import {
   addDays,
@@ -78,7 +79,7 @@ export async function fetchCalendarEntries(
   settings: CalendarSettings,
   themeColor: string,
 ): Promise<{ entries: CalendarEntry[]; warning: string | null }> {
-  const [occurrences, wishes, device] = await Promise.all([
+  const [occurrences, wishes, device, feeds] = await Promise.all([
     fetchOccurrences(spaceId, from, to),
     settings.showWishes ? fetchDueWishes(spaceId, from, to) : Promise.resolve([]),
     settings.showDeviceEvents
@@ -87,6 +88,10 @@ export async function fetchCalendarEntries(
           () => ({ events: [] as DeviceEvent[], warning: '端末のカレンダーを読み込めませんでした。' }),
         )
       : Promise.resolve({ events: [] as DeviceEvent[], warning: null }),
+    // 照会カレンダー（iCloud の公開カレンダーなど）。読めなくてもほかは出す
+    fetchFeedEvents(from, to, (feed) =>
+      resolveCalendarColor((feed.color ?? 'theme') as CalendarColorKey, themeColor),
+    ).catch(() => ({ events: [] as DeviceEvent[], failed: [] as string[] })),
   ]);
 
   const eventColor = resolveCalendarColor(settings.eventColor, themeColor);
@@ -128,7 +133,7 @@ export async function fetchCalendarEntries(
     });
   }
 
-  for (const e of device.events) {
+  for (const e of [...device.events, ...feeds.events]) {
     entries.push({
       key: `d:${e.id}:${e.start.getTime()}`,
       kind: 'device',
@@ -143,7 +148,11 @@ export async function fetchCalendarEntries(
     });
   }
 
-  return { entries: entries.sort(compareEntries), warning: device.warning };
+  const feedWarning = feeds.failed.length ? `照会カレンダー（${feeds.failed.join('・')}）を読み込めませんでした。` : null;
+  return {
+    entries: entries.sort(compareEntries),
+    warning: [device.warning, feedWarning].filter(Boolean).join('\n') || null,
+  };
 }
 
 /** 並べる順：何日かにまたがるもの → 終日のもの → 時刻の早い順 → 名前順 */

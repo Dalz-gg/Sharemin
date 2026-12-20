@@ -66,6 +66,18 @@ npm install
 
 **設定まわりの再編（`0015_space_profiles_icons.sql`）を使うとき**も、同じ順番でこの SQL を 1 回だけ実行してください。この SQL を実行するまでは、アプリは今までどおり動きますが、スペースごとの名前・アイコン写真と、権限の変更は使えません（設定画面にその案内が出ます）。
 
+**照会カレンダー（iCloud などのリンクの読み込み、`0016_calendar_feeds.sql`）を使うとき**は、次の 2 つを 1 回ずつ行います。
+
+1. 上と同じ順番で、`supabase/migrations/0016_calendar_feeds.sql` を SQL Editor で実行する
+2. 予定を読み込む Edge Function を置く
+   1. Supabase のダッシュボードの左のメニューで **Edge Functions** を開く
+   2. **Deploy a new function** →「**Via Editor**」を選ぶ
+   3. 名前を `calendar-feed` にする（この名前でないと動きません）
+   4. パソコンで `supabase/functions/calendar-feed/index.ts` をメモ帳などで開き、中身をすべてコピーして、エディタの中身と入れ替えて **Deploy** を押す
+   5. 使ってみて「ログインし直してください」と出るときは、その関数の **Details**（設定）で「**Verify JWT with legacy secret**」（JWT の確認）をオフにする。ログインしている本人かどうかは、関数の中で確かめています
+
+使い方：カレンダーの下に浮かぶカレンダーのボタン（カレンダーの設定）→「照会カレンダー（iCloud など）」→「リンクを追加」。
+
 ## 準備（Windows）
 
 ### 1. パソコンに入れるもの
@@ -110,7 +122,7 @@ npm install
    - Region（地域）は **Northeast Asia (Tokyo)** を選ぶ
    - Database Password は自分だけが分かる場所に保存する（アプリには書きません）
 2. 左のメニューの **SQL Editor** を開き、このリポジトリの `supabase/migrations/` にある SQL を
-   **番号順に**（`0001_foundation.sql` → `0002_lists.sql` → `0003_events.sql` → `0004_documents.sql` → `0005_talk.sql` → `0006_albums.sql` → `0007_lists_v2.sql` → `0008_notes_board.sql` → `0009_space_kind.sql` → `0010_wish_photos.sql` → `0011_diary_social.sql` → `0012_talk_v2.sql` → `0013_diary_reactions.sql` → `0014_wish_ratings_comments.sql` → `0015_space_profiles_icons.sql`）1 つずつ、中身をすべて貼り付けて **Run** を押す
+   **番号順に**（`0001_foundation.sql` → `0002_lists.sql` → `0003_events.sql` → `0004_documents.sql` → `0005_talk.sql` → `0006_albums.sql` → `0007_lists_v2.sql` → `0008_notes_board.sql` → `0009_space_kind.sql` → `0010_wish_photos.sql` → `0011_diary_social.sql` → `0012_talk_v2.sql` → `0013_diary_reactions.sql` → `0014_wish_ratings_comments.sql` → `0015_space_profiles_icons.sql` → `0016_calendar_feeds.sql`）1 つずつ、中身をすべて貼り付けて **Run** を押す
    （「Success」と出れば OK。テーブルと権限ルール、リアルタイム配信、写真の保存場所（Storage の `photos`）ができます）
 3. **開発中だけのおすすめ設定**：Authentication → Sign In / Providers → Email の
    **Confirm email** をオフにする。オフにすると、登録してすぐログインできます

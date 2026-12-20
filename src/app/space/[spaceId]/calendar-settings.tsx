@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
+import { FeedCalendarCard } from '@/components/calendar/feed-calendar-card';
 import { Tint, useEntryInk, useWeekendColors } from '@/components/calendar/shared';
 import {
   AppText,
@@ -232,6 +233,8 @@ export default function CalendarSettingsScreen() {
         </Field>
       </Card>
 
+      <FeedCalendarCard />
+
       <DeviceCalendarCard />
 
       <Button
@@ -298,7 +301,7 @@ function DeviceCalendarCard() {
 
       {support === 'web' && (
         <AppText variant="small" color="textSecondary">
-          スマホのアプリで使える機能です。Web 版では端末のカレンダーを読み込めません。
+          スマホのアプリで使える機能です。Web 版では、上の「照会カレンダー」を使ってください。
         </AppText>
       )}
 
