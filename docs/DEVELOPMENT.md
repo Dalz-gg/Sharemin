@@ -49,8 +49,8 @@ README.md・AGENTS.md を読んでから作業してください。
   - **下のタブバーは、浮いたすりガラスのバー**（`src/components/glass-tab-bar.tsx`）。タブの中の画面は、下にバーの高さ分の空き（`sceneStyle` の paddingBottom）が自動で入る。ホームだけは中身がバーの下まで流れる（`Screen bottomInset={useTabBarInset()}`）。画面の下に置く浮いたボタンなどは、この空きの上に置かれる。
   - **ホームはタイル式**（`src/components/home/home-tiles.tsx`・`src/lib/home-tiles.ts`）。上に日付とあいさつ、その下に横長・正方形のタイル。並びと表示するタイルは「ホームを並び替え」かタイルの長押しで変えられ、端末にスペースごとに保存する。スマホでは長押しドラッグで並び替え（gesture-handler の Pan＋持ち上げ時点のスロットへの挿入判定、矢印ボタンは Web のみ）。タイルの背景は一部だけ薄い色（記念日・日記・やりたいこと・カウントダウン）で、残りは白（surface）のまま。新しいタイルは `HomeTiles` と `HomeTile` の switch に足す（はじめはホームに出ず、「追加できるタイル」に並ぶ）。
 - **最初の画面は、前回開いていたスペース**（`src/lib/last-space.ts`）。ヘッダーは左上＝スペースの切り替えだけ（`switch.tsx`、`SpaceSwitchList`）、右上の人＝自分の設定（`my-settings.tsx`：そのスペースでの名前・アイコン写真、アカウント、カラーテーマ、書体）、その左＝スペース設定（`settings.tsx`：種類・メンバー・権限・名前とアイコン）。作る・参加はスペースの外の設定（`/profile` の `SpaceSwitcher`）にある。カレンダーだけヘッダーを出さない（`calendar.tsx` の `headerShown: false`）。`router.dismissTo('/')` は「スペースの外へ出る」意味になり、最初の画面が前回のスペース（なければ最初のスペース）へ送り直す。
-- **色は `useTheme()` のパレットから取り、直接書かない**。カラーテーマは 6 つ（和紙＝初期値・海・森・夕暮れ・桜・墨）で、それぞれ紙・墨・アクセント（`primary`）・差し色（`accent`）・蛍光ペン（`marker`）・影（`shadow`）・土曜の青（`info`）を持つ。ライト・ダークの両方で見やすくする。
-- **文字は `AppText` の variant を使う**。書体は設定で 5 つから選べる（スタンダード＝見出し明朝＋本文ゴシック・ゴシック・明朝・丸ゴシック・教科書体）。
+- **色は `useTheme()` のパレットから取り、直接書かない**。カラーテーマは 8 つ（海＝初期値・和紙・森・夕暮れ・桜・藤・珈琲・墨）で、それぞれ紙・墨・アクセント（`primary`）・差し色（`accent`）・蛍光ペン（`marker`）・影（`shadow`）・土曜の青（`info`）を持つ。ライト・ダークの両方で見やすくする。
+- **文字は `AppText` の variant を使う**。書体は設定で 7 つから選べる（ゴシック＝初期値・スタンダード＝見出し明朝＋本文ゴシック・明朝・丸ゴシック・教科書体・手書き風・ドット）。
   - `fontFamily` を直接書くときは、`useFontNames()`（regular / bold / display / mono）から取る。`useTypography()` で variant の形も取れる。
   - `FontFamily`・`Typography`（theme.ts）を直接使うと、書体を変えたときに古い書体のまま残ることがあるので、新しいコードでは使わない。`StyleSheet.create` の中に書体を書かない（描くときに hook から入れる）。
 - 余白は `Spacing` を使う。

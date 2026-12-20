@@ -14,10 +14,10 @@ import { Platform } from 'react-native';
 // ---------------------------------------------------------------------
 // カラーテーマ（1 色ではなく、その色を基調にした配色ひとそろい）
 // ---------------------------------------------------------------------
-export type ThemeName = 'washi' | 'umi' | 'mori' | 'yugure' | 'sakura' | 'sumi';
+export type ThemeName = 'washi' | 'umi' | 'mori' | 'yugure' | 'sakura' | 'fuji' | 'kohi' | 'sumi';
 export type ColorMode = 'system' | 'light' | 'dark';
 
-export const DEFAULT_THEME: ThemeName = 'washi';
+export const DEFAULT_THEME: ThemeName = 'umi';
 
 export type Palette = {
   /** 画面の背景（紙） */
@@ -167,13 +167,21 @@ export const Themes: Record<ThemeName, ThemeDef> = {
     paper: '#F7F0F0', card: '#FFFCFC', ink: '#2A2328', primary: '#B4506E', accent: '#5E7F52',
     marker: '#F2CAD4', shadow: '#E8D6DA', grid: '#EADCDF', info: '#4F6A9C',
   }),
+  fuji: defineTheme('藤', '藤の花のうす紫に、金のひとさし', {
+    paper: '#F1EFF5', card: '#FDFCFF', ink: '#221E33', primary: '#6B4FA0', accent: '#B9803A',
+    marker: '#D9CCF0', shadow: '#D8D3E3', grid: '#DDD8E8', info: '#3F5E9C',
+  }),
+  kohi: defineTheme('珈琲', 'ミルクの泡と、深煎りの茶色', {
+    paper: '#F2EDE6', card: '#FFFCF8', ink: '#2A211B', primary: '#7A4E2D', accent: '#4E7A6A',
+    marker: '#E4CFAE', shadow: '#DDD2C4', grid: '#E0D6C9', info: '#3F5E7C',
+  }),
   sumi: defineTheme('墨', '白と黒だけ。朱をひとさじ', {
     paper: '#F2F2EF', card: '#FFFFFF', ink: '#141414', primary: '#141414', accent: '#C23B22',
     marker: '#E2E2DC', shadow: '#D6D6D0', grid: '#DCDCD6', info: '#2F4F7F',
   }),
 };
 
-export const ThemeOrder: ThemeName[] = ['washi', 'umi', 'mori', 'yugure', 'sakura', 'sumi'];
+export const ThemeOrder: ThemeName[] = ['umi', 'washi', 'mori', 'yugure', 'sakura', 'fuji', 'kohi', 'sumi'];
 
 /** 以前のテーマ名（1 色だけのテーマ）からの読みかえ */
 export const LegacyThemeNames: Record<string, ThemeName> = {
@@ -229,9 +237,9 @@ export function spaceIconName(key: string) {
 // ---------------------------------------------------------------------
 // 文字（書体のセットは設定から選べる。太さごとに別のフォントとして読み込みます）
 // ---------------------------------------------------------------------
-export type FontSetName = 'standard' | 'gothic' | 'mincho' | 'maru' | 'kyokasho';
+export type FontSetName = 'standard' | 'gothic' | 'mincho' | 'maru' | 'kyokasho' | 'tegaki' | 'dot';
 
-export const DEFAULT_FONT_SET: FontSetName = 'standard';
+export const DEFAULT_FONT_SET: FontSetName = 'gothic';
 
 export type FontNames = {
   /** 本文 */
@@ -272,9 +280,24 @@ export const FontSets: Record<FontSetName, { label: string; description: string;
     description: '手で書いたようなノートの文字',
     names: { regular: 'KleeOne_400Regular', bold: 'KleeOne_600SemiBold', display: 'KleeOne_600SemiBold', mono: MONO },
   },
+  tegaki: {
+    label: '手書き風',
+    description: 'ペンでさらっと書いたような文字',
+    names: { regular: 'Yomogi_400Regular', bold: 'YuseiMagic_400Regular', display: 'YuseiMagic_400Regular', mono: MONO },
+  },
+  dot: {
+    label: 'ドット',
+    description: '昔のゲームのようなドット文字',
+    names: {
+      regular: 'DotGothic16_400Regular',
+      bold: 'DotGothic16_400Regular',
+      display: 'DotGothic16_400Regular',
+      mono: 'DotGothic16_400Regular',
+    },
+  },
 };
 
-export const FontSetOrder: FontSetName[] = ['standard', 'gothic', 'mincho', 'maru', 'kyokasho'];
+export const FontSetOrder: FontSetName[] = ['gothic', 'standard', 'mincho', 'maru', 'kyokasho', 'tegaki', 'dot'];
 
 export function buildTypography(f: FontNames) {
   return {

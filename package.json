@@ -3,8 +3,11 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/dotgothic16": "^0.4.2",
     "@expo-google-fonts/ibm-plex-mono": "^0.4.2",
     "@expo-google-fonts/klee-one": "^0.4.2",
+    "@expo-google-fonts/yomogi": "^0.4.2",
+    "@expo-google-fonts/yusei-magic": "^0.4.2",
     "@expo-google-fonts/zen-kaku-gothic-new": "^0.4.2",
     "@expo-google-fonts/zen-maru-gothic": "^0.4.2",
     "@expo-google-fonts/zen-old-mincho": "^0.4.2",

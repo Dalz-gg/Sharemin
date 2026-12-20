@@ -2,6 +2,7 @@
  * 書体のファイル
  * 選ばれた書体のセットだけを読み込みます（全部を最初に読むと重いため）。
  */
+import { DotGothic16_400Regular } from '@expo-google-fonts/dotgothic16/400Regular';
 import { IBMPlexMono_500Medium } from '@expo-google-fonts/ibm-plex-mono/500Medium';
 import { KleeOne_400Regular } from '@expo-google-fonts/klee-one/400Regular';
 import { KleeOne_600SemiBold } from '@expo-google-fonts/klee-one/600SemiBold';
@@ -13,11 +14,16 @@ import { ZenMaruGothic_700Bold } from '@expo-google-fonts/zen-maru-gothic/700Bol
 import { ZenOldMincho_400Regular } from '@expo-google-fonts/zen-old-mincho/400Regular';
 import { ZenOldMincho_700Bold } from '@expo-google-fonts/zen-old-mincho/700Bold';
 import { ZenOldMincho_900Black } from '@expo-google-fonts/zen-old-mincho/900Black';
+import { Yomogi_400Regular } from '@expo-google-fonts/yomogi/400Regular';
+import { YuseiMagic_400Regular } from '@expo-google-fonts/yusei-magic/400Regular';
 import * as Font from 'expo-font';
 
 import { FontSets, type FontSetName } from '@/constants/theme';
 
 const FontFiles: Record<string, number> = {
+  DotGothic16_400Regular,
+  Yomogi_400Regular,
+  YuseiMagic_400Regular,
   IBMPlexMono_500Medium,
   KleeOne_400Regular,
   KleeOne_600SemiBold,
