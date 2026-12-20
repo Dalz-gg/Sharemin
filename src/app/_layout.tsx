@@ -2,10 +2,11 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 
+import { LaunchScreen } from '@/components/launch-screen';
 import { SetupNotice } from '@/components/setup-notice';
-import { Loading } from '@/components/ui';
 import { modalScreenOptions, useStackScreenOptions } from '@/hooks/use-screen-options';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -43,6 +44,11 @@ function ThemedRoot() {
     };
   }, [palette, scheme, fonts]);
 
+  // 書体が読めたら、端末の起動画面をすぐ閉じて、アプリの起動アニメーションに切り替える
+  useEffect(() => {
+    if (fontsReady) SplashScreen.hideAsync();
+  }, [fontsReady]);
+
   // 書体を読み込むまで待つ（失敗しても、端末の標準の書体で続ける）
   if (!fontsReady) return null;
 
@@ -66,13 +72,24 @@ function RootNavigator() {
   const { session, isLoading } = useAuth();
   const screenOptions = useStackScreenOptions();
   const isSignedIn = session !== null;
+  // 起動アニメーションを出し終えたか（アプリを起動するたびに 1 回だけ出す）
+  const [launched, setLaunched] = useState(false);
 
-  useEffect(() => {
-    if (!isLoading) SplashScreen.hideAsync();
-  }, [isLoading]);
+  return (
+    <View style={{ flex: 1 }}>
+      {!isLoading && <AppStack isSignedIn={isSignedIn} screenOptions={screenOptions} />}
+      {!launched && <LaunchScreen ready={!isLoading} onDone={() => setLaunched(true)} />}
+    </View>
+  );
+}
 
-  if (isLoading) return <Loading />;
-
+function AppStack({
+  isSignedIn,
+  screenOptions,
+}: {
+  isSignedIn: boolean;
+  screenOptions: ReturnType<typeof useStackScreenOptions>;
+}) {
   return (
     <Stack screenOptions={screenOptions}>
       {/* ログインしていないときだけ開ける画面 */}
