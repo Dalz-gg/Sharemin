@@ -212,6 +212,118 @@ export async function saveWishPhotos(
   }
 }
 
+// ---------------------------------------------------------------------
+// やりたい度（メンバー各自の 5 段階評価）とコメント（0014_wish_ratings_comments.sql）
+// ---------------------------------------------------------------------
+export type WishRating = {
+  wish_id: string;
+  space_id: string;
+  user_id: string;
+  /** 1（いつかでいい）〜 5（いちばんやりたい） */
+  rating: number;
+  created_at: string;
+  updated_at: string;
+};
+
+/** 一覧カードに出す、やりたい度の平均と人数 */
+export type WishRatingSummary = { average: number; count: number };
+
+/** 評価の一覧から、やりたいことごとの平均と人数をまとめる */
+export function summarizeWishRatings(ratings: WishRating[]): Record<string, WishRatingSummary> {
+  const totals: Record<string, { sum: number; count: number }> = {};
+  for (const r of ratings) {
+    const entry = totals[r.wish_id] ?? { sum: 0, count: 0 };
+    entry.sum += r.rating;
+    entry.count += 1;
+    totals[r.wish_id] = entry;
+  }
+  const result: Record<string, WishRatingSummary> = {};
+  for (const [wishId, { sum, count }] of Object.entries(totals)) {
+    result[wishId] = { average: sum / count, count };
+  }
+  return result;
+}
+
+/** 平均の表示（例：4.5） */
+export function formatRatingAverage(average: number): string {
+  return average.toFixed(1);
+}
+
+const RATING_COLUMNS = 'wish_id, space_id, user_id, rating, created_at, updated_at';
+
+/** スペースの全ての評価（一覧の平均表示と優先度順の並び替えに使う） */
+export async function fetchSpaceWishRatings(spaceId: string): Promise<WishRating[]> {
+  const { data, error } = await supabase.from('wish_ratings').select(RATING_COLUMNS).eq('space_id', spaceId);
+  if (error) throw error;
+  return (data ?? []) as WishRating[];
+}
+
+/** やりたいこと 1 件への、メンバー全員の評価 */
+export async function fetchWishRatings(wishId: string): Promise<WishRating[]> {
+  const { data, error } = await supabase
+    .from('wish_ratings')
+    .select(RATING_COLUMNS)
+    .eq('wish_id', wishId)
+    .order('rating', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as WishRating[];
+}
+
+/** 自分の評価を付ける・変える（1 人 1 件につき 1 評価） */
+export async function setWishRating(spaceId: string, wishId: string, userId: string, rating: number) {
+  const { error } = await supabase
+    .from('wish_ratings')
+    .upsert({ wish_id: wishId, space_id: spaceId, user_id: userId, rating }, { onConflict: 'wish_id,user_id' });
+  if (error) throw error;
+}
+
+/** 自分の評価を取り消す */
+export async function clearWishRating(wishId: string, userId: string) {
+  const { error } = await supabase.from('wish_ratings').delete().eq('wish_id', wishId).eq('user_id', userId);
+  if (error) throw error;
+}
+
+export type WishComment = {
+  id: string;
+  wish_id: string;
+  space_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+};
+
+export async function fetchWishComments(wishId: string): Promise<WishComment[]> {
+  const { data, error } = await supabase
+    .from('wish_comments')
+    .select('id, wish_id, space_id, user_id, body, created_at')
+    .eq('wish_id', wishId)
+    .order('created_at');
+  if (error) throw error;
+  return (data ?? []) as WishComment[];
+}
+
+/** スペースのやりたいことごとのコメント数（一覧カードの表示に使う） */
+export async function fetchWishCommentCounts(spaceId: string): Promise<Record<string, number>> {
+  const { data, error } = await supabase.from('wish_comments').select('wish_id').eq('space_id', spaceId);
+  if (error) throw error;
+  const counts: Record<string, number> = {};
+  for (const row of data ?? []) counts[row.wish_id as string] = (counts[row.wish_id as string] ?? 0) + 1;
+  return counts;
+}
+
+export async function addWishComment(spaceId: string, wishId: string, body: string) {
+  const { error } = await supabase
+    .from('wish_comments')
+    .insert({ wish_id: wishId, space_id: spaceId, body: body.trim() });
+  if (error) throw error;
+}
+
+export async function deleteWishComment(id: string) {
+  const { data, error } = await supabase.from('wish_comments').delete().eq('id', id).select('id');
+  if (error) throw error;
+  if (!data?.length) throw new Error('comment_not_deletable');
+}
+
 export function subscribeToWishes(spaceId: string, onChange: () => void): () => void {
   const channel = supabase
     .channel(`wishes:${spaceId}:${Math.random().toString(36).slice(2)}`)
@@ -223,6 +335,16 @@ export function subscribeToWishes(spaceId: string, onChange: () => void): () => 
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'wish_photos', filter: `space_id=eq.${spaceId}` },
+      onChange,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'wish_ratings', filter: `space_id=eq.${spaceId}` },
+      onChange,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'wish_comments', filter: `space_id=eq.${spaceId}` },
       onChange,
     )
     .subscribe();

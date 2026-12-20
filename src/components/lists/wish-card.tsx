@@ -6,7 +6,7 @@ import { AppText, Icon, Stamp } from '@/components/ui';
 import { Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDue, formatPrice, isOverdue } from '@/lib/lists';
-import { categoryLabel, WishCategories, type Wish } from '@/lib/wishes';
+import { categoryLabel, formatRatingAverage, WishCategories, type Wish, type WishRatingSummary } from '@/lib/wishes';
 
 /** 表紙の幅（一覧のカードの左） */
 const PHOTO_WIDTH = 92;
@@ -54,6 +54,8 @@ export function WishCard({
   number,
   coverUrl,
   creatorName,
+  ratingSummary,
+  commentCount = 0,
   onPress,
 }: {
   wish: Wish;
@@ -61,6 +63,10 @@ export function WishCard({
   number: number;
   coverUrl?: string;
   creatorName: string;
+  /** やりたい度の平均と人数（まだ誰も評価していなければ undefined） */
+  ratingSummary?: WishRatingSummary;
+  /** コメントの数 */
+  commentCount?: number;
   onPress: () => void;
 }) {
   const theme = useTheme();
@@ -70,10 +76,38 @@ export function WishCard({
 
   const due = wish.someday ? 'いつか' : wish.due_date ? `${formatDue(wish.due_date, wish.due_time)} 予定` : '';
 
+  // やりたい度（平均と人数）とコメント数。優先順位が一目で分かるように添える
+  const socialTags = (
+    <>
+      <View style={styles.socialTag}>
+        <Icon name={ratingSummary ? 'star' : 'star-outline'} size={13} color={ratingSummary ? 'primary' : 'textTertiary'} />
+        {ratingSummary ? (
+          <AppText variant="meta" color="primary">
+            {formatRatingAverage(ratingSummary.average)}・{ratingSummary.count}人
+          </AppText>
+        ) : (
+          <AppText variant="small" color="textTertiary">
+            未評価
+          </AppText>
+        )}
+      </View>
+      {commentCount > 0 && (
+        <View style={styles.socialTag}>
+          <Icon name="chatbubble-outline" size={12} color="textSecondary" />
+          <AppText variant="meta" color="textSecondary">
+            {commentCount}
+          </AppText>
+        </View>
+      )}
+    </>
+  );
+
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={`${categoryLabel(wish)}：${wish.title}${wish.done ? '（済）' : ''}`}
+      accessibilityLabel={`${categoryLabel(wish)}：${wish.title}${wish.done ? '（済）' : ''}${
+        ratingSummary ? `、やりたい度 平均${formatRatingAverage(ratingSummary.average)}（${ratingSummary.count}人）` : ''
+      }`}
       onPress={onPress}
       scaleTo={0.98}
       dimTo={0.92}
@@ -102,11 +136,14 @@ export function WishCard({
         </AppText>
 
         {wish.done ? (
-          wish.done_at && (
-            <AppText variant="small" color="textSecondary">
-              {shortDate(wish.done_at)} に済
-            </AppText>
-          )
+          <>
+            {wish.done_at && (
+              <AppText variant="small" color="textSecondary">
+                {shortDate(wish.done_at)} に済
+              </AppText>
+            )}
+            <View style={styles.tags}>{socialTags}</View>
+          </>
         ) : (
           <>
             {wish.note !== '' && (
@@ -135,6 +172,7 @@ export function WishCard({
               {wish.remind_before !== null && wish.due_date && (
                 <Icon name="notifications-outline" size={13} color="textSecondary" />
               )}
+              {socialTags}
             </View>
           </>
         )}
@@ -159,5 +197,6 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.one + 2, marginTop: Spacing.one },
   tag: { borderRadius: Radius.pill, borderWidth: 1, paddingHorizontal: Spacing.one + 2, paddingVertical: 1 },
   tagFill: { borderRadius: Radius.pill, borderWidth: 0, paddingVertical: 2 },
+  socialTag: { flexDirection: 'row', alignItems: 'center', gap: Spacing.half + 1 },
   stamp: { position: 'absolute', right: Spacing.three - 2, top: 0, bottom: 0, justifyContent: 'center' },
 });

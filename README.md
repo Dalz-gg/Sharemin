@@ -14,6 +14,8 @@ iPhone・Android・Web の 3 つに、1 つのコードで対応しています�
 - **やりたいこと**（スペースのみんなで共有）
   - 横長のカードで一覧。種類（やりたい・買いたい・行きたい・食べたい・読みたい・観たい・聴きたい・やめたい・祝いたい・○○たい）ごとにプルダウンで絞り込み
   - 写真を何枚でも（10 枚まで。1 枚目が表紙）、場所（Google マップを埋め込み）、期限（日時か「いつか」）、リンク、通知
+  - **やりたい度**：メンバー各自が星 1〜5 で評価できる（変更・取り消しも可能）。一覧のカードに平均と評価した人数が出て、「優先度順」に並び替えると平均の高い順に並ぶ。詳細ではメンバーごとの評価も見られる
+  - **コメント**：詳細画面でメンバーがコメントできる（自分のコメントは削除可能）
   - 「完了にする」で「完了済み」に思い出として残る
 - **カレンダー**：年 → 月 → 日ごと（1日・2日・3日・週）の表示。左右にスライドで前後へ。月曜はじまり、土曜は青・日曜と祝日は赤
   - 月の表示は画面いっぱいの大きさで、日付の下に予定の札（何日かにまたがる予定は帯）が出ます。やりたいことの期限も表示
@@ -48,6 +50,16 @@ npm install
 そのあと Supabase の **SQL Editor** で、まだ実行していない `supabase/migrations/` の SQL を
 **番号順に** 1 回ずつ実行します。すでに実行したものは実行しないでください（フェーズ6では `0006_albums.sql`）。
 最後に `npx expo start` で起動し直してください。
+
+**やりたい度とコメント（`0014_wish_ratings_comments.sql`）を使うとき**は、次の順番で行います。
+
+1. ブラウザで https://supabase.com/ を開き、Sharemin のプロジェクトを選ぶ
+2. 左のメニューの **SQL Editor** を押す
+3. パソコンで `supabase/migrations/0014_wish_ratings_comments.sql` をメモ帳などで開き、中身をすべてコピーする
+4. SQL Editor の入力欄に貼り付けて、右下の **Run** を押す（「Success」と出れば OK。1 回だけ実行します）
+5. アプリを起動し直す（`npx expo start`）
+
+この SQL を実行するまでは、やりたいことの一覧は今までどおり見られますが、やりたい度とコメントは使えません（画面にその案内が出ます）。
 
 ## 準備（Windows）
 
@@ -93,7 +105,7 @@ npm install
    - Region（地域）は **Northeast Asia (Tokyo)** を選ぶ
    - Database Password は自分だけが分かる場所に保存する（アプリには書きません）
 2. 左のメニューの **SQL Editor** を開き、このリポジトリの `supabase/migrations/` にある SQL を
-   **番号順に**（`0001_foundation.sql` → `0002_lists.sql` → `0003_events.sql` → `0004_documents.sql` → `0005_talk.sql` → `0006_albums.sql` → `0007_lists_v2.sql` → `0008_notes_board.sql` → `0009_space_kind.sql` → `0010_wish_photos.sql` → `0011_diary_social.sql` → `0012_talk_v2.sql` → `0013_diary_reactions.sql`）1 つずつ、中身をすべて貼り付けて **Run** を押す
+   **番号順に**（`0001_foundation.sql` → `0002_lists.sql` → `0003_events.sql` → `0004_documents.sql` → `0005_talk.sql` → `0006_albums.sql` → `0007_lists_v2.sql` → `0008_notes_board.sql` → `0009_space_kind.sql` → `0010_wish_photos.sql` → `0011_diary_social.sql` → `0012_talk_v2.sql` → `0013_diary_reactions.sql` → `0014_wish_ratings_comments.sql`）1 つずつ、中身をすべて貼り付けて **Run** を押す
    （「Success」と出れば OK。テーブルと権限ルール、リアルタイム配信、写真の保存場所（Storage の `photos`）ができます）
 3. **開発中だけのおすすめ設定**：Authentication → Sign In / Providers → Email の
    **Confirm email** をオフにする。オフにすると、登録してすぐログインできます

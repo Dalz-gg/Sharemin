@@ -12,13 +12,17 @@ import { syncListReminders } from '@/lib/list-reminders';
 import { readPreference, writePreference } from '@/lib/preferences';
 import { useSpace } from '@/lib/space-context';
 import {
+  fetchSpaceWishRatings,
+  fetchWishCommentCounts,
   fetchWishes,
   subscribeToWishes,
+  summarizeWishRatings,
   useCoverUrls,
   WishCategories,
   WishCategoryOrder,
   type Wish,
   type WishCategory,
+  type WishRatingSummary,
 } from '@/lib/wishes';
 
 import { Dropdown } from './dropdown';
@@ -26,10 +30,16 @@ import { WishCard } from './wish-card';
 
 type Filter = 'all' | WishCategory;
 type Status = 'open' | 'done';
+/** 並び替え：期限順（既定）／優先度順（やりたい度の平均が高い順） */
+type Sort = 'due' | 'priority';
 
 function initialFilter(): Filter {
   const saved = readPreference('wishFilter');
   return saved && (saved === 'all' || saved in WishCategories) ? (saved as Filter) : 'all';
+}
+
+function initialSort(): Sort {
+  return readPreference('wishSort') === 'priority' ? 'priority' : 'due';
 }
 
 /** これからのもの：期限が近い順 → いつか・期限なし（新しい順） */
@@ -40,19 +50,46 @@ function sortOpen(a: Wish, b: Wish) {
   return b.created_at.localeCompare(a.created_at);
 }
 
+/** 優先度順：やりたい度の平均が高い順 → 評価人数が多い順 → 期限順。未評価は後ろ */
+function sortByPriority(summaries: Record<string, WishRatingSummary>) {
+  return (a: Wish, b: Wish) => {
+    const sa = summaries[a.id];
+    const sb = summaries[b.id];
+    if (sa && sb) {
+      if (sb.average !== sa.average) return sb.average - sa.average;
+      if (sb.count !== sa.count) return sb.count - sa.count;
+    } else if (sa) return -1;
+    else if (sb) return 1;
+    return sortOpen(a, b);
+  };
+}
+
 /** やりたいことの一覧（スペースのみんなで共有） */
 export function WishBoard() {
   const theme = useTheme();
   const { spaceId, memberName } = useSpace();
   const [wishes, setWishes] = useState<Wish[] | null>(null);
+  const [ratingSummaries, setRatingSummaries] = useState<Record<string, WishRatingSummary>>({});
+  const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>(initialFilter);
   const [status, setStatus] = useState<Status>('open');
+  const [sort, setSort] = useState<Sort>(initialSort);
 
   const load = useCallback(async () => {
     try {
       setError(null);
       setWishes(await fetchWishes(spaceId));
+    } catch (e) {
+      setError(toMessage(e));
+      return;
+    }
+    // やりたい度とコメント数は、取れなくても一覧は見られるようにする
+    // （データベースの更新 0014 がまだのときは、その案内を出す）
+    try {
+      const [ratings, counts] = await Promise.all([fetchSpaceWishRatings(spaceId), fetchWishCommentCounts(spaceId)]);
+      setRatingSummaries(summarizeWishRatings(ratings));
+      setCommentCounts(counts);
     } catch (e) {
       setError(toMessage(e));
     }
@@ -69,7 +106,7 @@ export function WishBoard() {
   useEffect(() => subscribeToWishes(spaceId, load), [spaceId, load]);
 
   const inCategory = (wishes ?? []).filter((w) => filter === 'all' || w.category === filter);
-  const open = inCategory.filter((w) => !w.done).sort(sortOpen);
+  const open = inCategory.filter((w) => !w.done).sort(sort === 'priority' ? sortByPriority(ratingSummaries) : sortOpen);
   const done = inCategory
     .filter((w) => w.done)
     .sort((a, b) => (b.done_at ?? '').localeCompare(a.done_at ?? ''));
@@ -79,6 +116,11 @@ export function WishBoard() {
   function changeFilter(next: Filter) {
     setFilter(next);
     writePreference('wishFilter', next);
+  }
+
+  function changeSort(next: Sort) {
+    setSort(next);
+    writePreference('wishSort', next);
   }
 
   const openForm = () =>
@@ -145,6 +187,15 @@ export function WishBoard() {
             ]}
           />
         </View>
+        <Dropdown<Sort>
+          title="並び替え"
+          value={sort}
+          onChange={changeSort}
+          options={[
+            { value: 'due', label: '期限順', icon: 'calendar-outline' },
+            { value: 'priority', label: '優先度順', icon: 'star-outline' },
+          ]}
+        />
       </View>
       <ErrorText message={error} />
 
@@ -172,6 +223,8 @@ export function WishBoard() {
                   wish={wish}
                   number={index + 1}
                   creatorName={memberName(wish.created_by)}
+                  ratingSummary={ratingSummaries[wish.id]}
+                  commentCount={commentCounts[wish.id] ?? 0}
                   coverUrl={wish.cover_path ? urls[wish.cover_path] : undefined}
                   onPress={() =>
                     router.push({ pathname: '/space/[spaceId]/wish/[wishId]', params: { spaceId, wishId: wish.id } })

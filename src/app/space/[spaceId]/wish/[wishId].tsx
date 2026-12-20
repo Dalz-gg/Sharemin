@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated';
 
 import { MapEmbed } from '@/components/lists/map-embed';
 import { WishCover } from '@/components/lists/wish-card';
+import { WishSocial } from '@/components/lists/wish-social';
 import { MemberAvatar } from '@/components/member-avatar';
 import { enterFade, FadeInView, PopIn, PressableScale } from '@/components/motion';
 import {
@@ -258,6 +259,11 @@ export default function WishScreen() {
       />
       <ErrorText message={error} />
 
+      {/* やりたい度（5段階評価）とコメント */}
+      <FadeInView index={3} style={styles.social}>
+        <WishSocial wishId={wish.id} />
+      </FadeInView>
+
       <View style={styles.history}>
         <View style={styles.historyLine}>
           <MemberAvatar userId={wish.created_by} name={memberName(wish.created_by) || '?'} size={22} />
@@ -310,6 +316,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   section: { gap: Spacing.three - 4 },
   link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  social: { gap: Spacing.three },
   history: { gap: Spacing.two, paddingHorizontal: Spacing.one },
   historyLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
 });
