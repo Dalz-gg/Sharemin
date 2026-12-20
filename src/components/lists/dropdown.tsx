@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { SCRIM } from '@/components/photo-grid';
 import { AppText, Icon, type IconName } from '@/components/ui';
-import { MaxContentWidth, Spacing, Radius } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type DropdownOption<T extends string> = { value: T; label: string; icon?: IconName; count?: number };
@@ -49,12 +49,13 @@ export function Dropdown<T extends string>({
           <Pressable
             style={[
               styles.sheet,
-              { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing.three) },
+              { backgroundColor: theme.surface, paddingBottom: Math.max(insets.bottom, Spacing.three) },
             ]}
             onPress={() => undefined}>
-            <View style={[styles.sheetTitle, { borderBottomColor: theme.border }]}>
-              <AppText variant="title">{title}</AppText>
-            </View>
+            <View style={[styles.handle, { backgroundColor: theme.border }]} />
+            <AppText variant="title" style={styles.sheetTitle}>
+              {title}
+            </AppText>
             <ScrollView style={styles.options}>
               {options.map((option) => {
                 const selected = option.value === value;
@@ -68,11 +69,11 @@ export function Dropdown<T extends string>({
                       onChange(option.value);
                       setOpen(false);
                     }}
-                    style={[styles.option, { backgroundColor: selected ? theme.marker : 'transparent' }]}>
+                    style={[styles.option, { backgroundColor: selected ? theme.primarySoft : 'transparent' }]}>
                     {option.icon && (
-                      <Icon name={option.icon} size={18} color={selected ? 'text' : 'textSecondary'} />
+                      <Icon name={option.icon} size={18} color={selected ? 'primary' : 'textSecondary'} />
                     )}
-                    <AppText variant={selected ? 'label' : 'body'} style={styles.flex}>
+                    <AppText variant={selected ? 'label' : 'body'} color={selected ? 'primary' : 'text'} style={styles.flex}>
                       {option.label}
                     </AppText>
                     {option.count !== undefined && (
@@ -80,7 +81,7 @@ export function Dropdown<T extends string>({
                         {option.count}
                       </AppText>
                     )}
-                    {selected && <Icon name="checkmark" size={18} color="text" />}
+                    {selected && <Icon name="checkmark" size={18} color="primary" />}
                   </PressableScale>
                 );
               })}
@@ -111,11 +112,14 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     maxHeight: '75%',
-    borderTopWidth: 1,
-    paddingTop: Spacing.three,
+    borderTopLeftRadius: Radius.large,
+    borderTopRightRadius: Radius.large,
+    borderCurve: 'continuous',
+    paddingTop: Spacing.two,
     paddingHorizontal: Spacing.three,
   },
-  sheetTitle: { borderBottomWidth: 2, paddingHorizontal: Spacing.one, paddingBottom: Spacing.one, marginBottom: Spacing.two },
+  handle: { alignSelf: 'center', width: 36, height: 4, borderRadius: Radius.round, marginBottom: Spacing.three },
+  sheetTitle: { paddingHorizontal: Spacing.two, marginBottom: Spacing.two },
   options: { flexGrow: 0 },
   option: {
     flexDirection: 'row',
@@ -123,5 +127,6 @@ const styles = StyleSheet.create({
     gap: Spacing.three - 4,
     minHeight: 48,
     paddingHorizontal: Spacing.three - 4,
+    borderRadius: Radius.medium,
   },
 });

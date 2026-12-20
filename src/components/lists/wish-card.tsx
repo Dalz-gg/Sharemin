@@ -80,7 +80,7 @@ export function WishCard({
       style={[
         styles.card,
         wish.done
-          ? { backgroundColor: theme.surfaceMuted, borderColor: theme.textTertiary }
+          ? { backgroundColor: theme.surfaceMuted, borderColor: theme.border }
           : { backgroundColor: theme.surface, borderColor: theme.border },
       ]}>
       {hasPhoto && (
