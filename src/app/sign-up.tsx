@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { FadeInView } from '@/components/motion';
-import { AppText, Button, ErrorText, Highlight, Screen, TextField } from '@/components/ui';
+import { AppText, Button, ErrorText, Highlight, PasswordField, Screen, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { notify } from '@/lib/confirm';
 import { toMessage } from '@/lib/errors';
@@ -13,6 +13,7 @@ export default function SignUpScreen() {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordAgain, setPasswordAgain] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -21,6 +22,7 @@ export default function SignUpScreen() {
     if (!displayName.trim()) return setError('表示名を入力してください。');
     if (!email.trim()) return setError('メールアドレスを入力してください。');
     if (password.length < 6) return setError('パスワードは 6 文字以上にしてください。');
+    if (password !== passwordAgain) return setError('2 つのパスワードが同じになっていません。もう一度入れてください。');
 
     setLoading(true);
     const { data, error } = await supabase.auth.signUp({
@@ -74,16 +76,27 @@ export default function SignUpScreen() {
         />
       </FadeInView>
       <FadeInView index={3}>
-        <TextField
+        <PasswordField
           label="パスワード（6 文字以上）"
           value={password}
           onChangeText={setPassword}
-          secureTextEntry
           autoComplete="new-password"
         />
       </FadeInView>
-      <ErrorText message={error} />
       <FadeInView index={4}>
+        <PasswordField
+          label="パスワード（確認のため、もう一度）"
+          value={passwordAgain}
+          onChangeText={setPasswordAgain}
+          autoComplete="new-password"
+          onSubmitEditing={signUp}
+          hint={
+            passwordAgain.length > 0 && passwordAgain !== password ? '上のパスワードと同じになっていません' : undefined
+          }
+        />
+      </FadeInView>
+      <ErrorText message={error} />
+      <FadeInView index={5}>
         <Button title="登録する" onPress={signUp} loading={loading} />
       </FadeInView>
     </Screen>

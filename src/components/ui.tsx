@@ -324,8 +324,14 @@ export function TextField({
   multiline,
   onFocus,
   onBlur,
+  accessory,
   ...rest
-}: TextInputProps & { label: string; hint?: string }) {
+}: TextInputProps & {
+  label: string;
+  hint?: string;
+  /** 入力欄の右はしに置くもの（パスワードの目のボタンなど） */
+  accessory?: ReactNode;
+}) {
   const theme = useTheme();
   const type = useTypography();
   // 書いている間は、枠の色をなめらかにテーマの色へ
@@ -340,6 +346,7 @@ export function TextField({
       <AppText variant="label" color="textSecondary">
         {label}
       </AppText>
+      <View>
       <AnimatedTextInput
         placeholderTextColor={theme.textTertiary}
         multiline={multiline}
@@ -348,6 +355,7 @@ export function TextField({
           type.body,
           multiline && styles.inputMultiline,
           { color: theme.text, backgroundColor: theme.surface },
+          accessory ? styles.inputWithAccessory : null,
           borderStyle,
           style,
         ]}
@@ -361,12 +369,37 @@ export function TextField({
         }}
         {...rest}
       />
+      {accessory && <View style={styles.accessory}>{accessory}</View>}
+      </View>
       {hint && (
         <AppText variant="small" color="textTertiary">
           {hint}
         </AppText>
       )}
     </View>
+  );
+}
+
+/** パスワードの入力欄（右の目のボタンで、入れた文字を見せる／隠す） */
+export function PasswordField(props: Omit<TextInputProps, 'secureTextEntry'> & { label: string; hint?: string }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <TextField
+      {...props}
+      secureTextEntry={!shown}
+      autoCapitalize="none"
+      autoCorrect={false}
+      accessory={
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={shown ? 'パスワードを隠す' : 'パスワードを表示'}
+          onPress={() => setShown((v) => !v)}
+          hitSlop={8}
+          style={({ pressed }) => [styles.eye, pressed && { opacity: 0.6 }]}>
+          <Icon name={shown ? 'eye-off-outline' : 'eye-outline'} size={20} color="textSecondary" />
+        </Pressable>
+      }
+    />
   );
 }
 
@@ -595,6 +628,9 @@ const styles = StyleSheet.create({
     outlineWidth: 0,
   } as TextStyle,
   inputMultiline: { minHeight: 110, textAlignVertical: 'top' },
+  inputWithAccessory: { paddingRight: 52 },
+  accessory: { position: 'absolute', right: 4, top: 0, bottom: 0, justifyContent: 'center' },
+  eye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   card: {
     borderRadius: Radius.large,
     borderCurve: 'continuous',

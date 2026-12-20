@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { LogoMark } from '@/components/logo';
 import { FadeInView, PopIn } from '@/components/motion';
-import { AppText, Button, Card, ErrorText, Highlight, Rule, Screen, Tape, TextField } from '@/components/ui';
+import { AppText, Button, Card, ErrorText, Highlight, PasswordField, Rule, Screen, Tape, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { toMessage } from '@/lib/errors';
@@ -84,11 +84,10 @@ export default function SignInScreen() {
           />
         </FadeInView>
         <FadeInView index={2}>
-          <TextField
+          <PasswordField
             label="パスワード"
             value={password}
             onChangeText={setPassword}
-            secureTextEntry
             autoComplete="current-password"
             onSubmitEditing={signIn}
           />
