@@ -54,3 +54,11 @@ fav=Image.new('RGBA',(192,192),(0,0,0,0)); d=ImageDraw.Draw(fav); d.rounded_rect
 fav.resize((48,48),Image.LANCZOS).save(OUT+'/favicon.png')
 # 端末の起動画面：何も描かない（すぐにアプリの起動アニメーションに切り替わるため）
 Image.new('RGBA',(228,213),(0,0,0,0)).save(OUT+'/splash-icon.png')
+
+# Web 版をホーム画面に追加したときのアイコン（public/ に置く）
+import os
+PUB=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','public')
+big=Image.open(OUT+'/icon.png').convert('RGB')
+big.resize((180,180),Image.LANCZOS).save(PUB+'/apple-touch-icon.png')
+big.resize((192,192),Image.LANCZOS).save(PUB+'/icon-192.png')
+big.resize((512,512),Image.LANCZOS).save(PUB+'/icon-512.png')
