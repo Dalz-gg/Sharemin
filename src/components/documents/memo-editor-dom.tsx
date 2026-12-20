@@ -12,7 +12,7 @@
 import { useDOMImperativeHandle, type DOMImperativeFactory } from 'expo/dom';
 import { useEffect, useRef, type Ref } from 'react';
 
-import { MEMO_HIGHLIGHT, MemoTextColors, rgbOf, sanitizeMemoHtml } from '@/lib/memo-format';
+import { MEMO_HIGHLIGHT, MEMO_PHOTO_PATH, MemoTextColors, rgbOf, sanitizeMemoHtml } from '@/lib/memo-format';
 
 export type MemoCommand =
   | 'title'
@@ -31,7 +31,8 @@ export type MemoCommand =
   | 'check'
   | 'indent'
   | 'outdent'
-  | 'quote';
+  | 'quote'
+  | 'image';
 
 export type MemoFormatState = {
   block: 'title' | 'heading' | 'subheading' | 'body' | 'quote';
@@ -64,6 +65,8 @@ type Props = {
   editable: boolean;
   placeholder: string;
   colors: { text: string; muted: string; background: string; primary: string; quote: string; check: string };
+  /** 写真の保存場所 → 表示用 URL */
+  photoUrls: Record<string, string>;
   /** アプリで選んでいる書体（expo-font の名前。例：ZenKakuGothicNew_400Regular） */
   fonts: { regular: string; bold: string; display: string };
   onChange: (html: string, text: string) => Promise<void>;
@@ -144,7 +147,9 @@ function googleFont(name: string): { family: string; weight: number } {
  * スマホの中のブラウザでは Google Fonts から同じ書体を読み込む
  */
 function fontCss(fonts: Props['fonts']): { link: string | null; body: string; heading: string; bold: string } {
-  const inApp = typeof window !== 'undefined' && Boolean((window as unknown as { ReactNativeWebView?: unknown }).ReactNativeWebView);
+  const inApp =
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { ReactNativeWebView?: unknown }).ReactNativeWebView);
   if (!inApp) {
     return {
       link: null,
@@ -159,7 +164,9 @@ function fontCss(fonts: Props['fonts']): { link: string | null; body: string; he
   const byFamily = new Map<string, Set<number>>();
   for (const f of [r, b, d]) byFamily.set(f.family, (byFamily.get(f.family) ?? new Set()).add(f.weight));
   const query = [...byFamily.entries()]
-    .map(([family, weights]) => `family=${family.replace(/ /g, '+')}:wght@${[...weights].sort((x, y) => x - y).join(';')}`)
+    .map(
+      ([family, weights]) => `family=${family.replace(/ /g, '+')}:wght@${[...weights].sort((x, y) => x - y).join(';')}`,
+    )
     .join('&');
   return {
     link: `https://fonts.googleapis.com/css2?${query}&display=swap`,
@@ -181,6 +188,7 @@ export default function MemoEditor({
   placeholder,
   colors,
   fonts,
+  photoUrls,
   onChange,
   onFocusChange,
   onFormatState,
@@ -191,9 +199,9 @@ export default function MemoEditor({
   // 書式のボタンを押すと編集欄からフォーカスが外れるので、選んでいた範囲を覚えておく
   const savedRange = useRef<Range | null>(null);
   const changeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef({ initialHtml, userId, colors, onChange, onFormatState });
+  const latest = useRef({ initialHtml, userId, colors, onChange, onFormatState, photoUrls });
   useEffect(() => {
-    latest.current = { initialHtml, userId, colors, onChange, onFormatState };
+    latest.current = { initialHtml, userId, colors, onChange, onFormatState, photoUrls };
   });
 
   function emitChange() {
@@ -201,7 +209,12 @@ export default function MemoEditor({
     changeTimer.current = setTimeout(() => {
       const root = box.current;
       if (!root) return;
-      latest.current.onChange(root.innerHTML, root.innerText.replace(/\n{3,}/g, '\n\n').trim());
+      // 写真の表示用 URL（期限つき）は保存しない
+      const copy = root.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('img').forEach((img) => img.removeAttribute('src'));
+      const photos = copy.querySelectorAll('img').length;
+      const text = root.innerText.replace(/\n{3,}/g, '\n\n').trim();
+      latest.current.onChange(copy.innerHTML, text || (photos ? '［写真］' : ''));
     }, 450);
   }
 
@@ -240,6 +253,16 @@ export default function MemoEditor({
     block.setAttribute('data-at', nowLabel());
   }
 
+  function fillPhotos() {
+    const root = box.current;
+    if (!root) return;
+    const urls = latest.current.photoUrls;
+    root.querySelectorAll('img[data-path]').forEach((img) => {
+      const url = urls[img.getAttribute('data-path') ?? ''];
+      if (url && img.getAttribute('src') !== url) img.setAttribute('src', url);
+    });
+  }
+
   function applyRemote(html: string) {
     const root = box.current;
     if (!root) return;
@@ -248,6 +271,7 @@ export default function MemoEditor({
     const focused = document.activeElement === root;
     const offset = focused ? caretOffset(root) : null;
     root.innerHTML = clean;
+    fillPhotos();
     if (offset !== null) restoreCaret(root, offset);
   }
 
@@ -272,6 +296,11 @@ export default function MemoEditor({
     document.execCommand('defaultParagraphSeparator', false, 'div');
   }, []);
 
+  const applyRemoteRef = useRef(applyRemote);
+  useEffect(() => {
+    applyRemoteRef.current = applyRemote;
+  });
+
   // ほかの人の変更：書いている最中（1.2 秒以内に入力）なら、少し待ってから取り込む
   useEffect(() => {
     if (!remoteVersion) return;
@@ -282,11 +311,14 @@ export default function MemoEditor({
         setTimeout(tryApply, 600);
         return;
       }
-      applyRemote(pendingRemote.current);
+      applyRemoteRef.current(pendingRemote.current);
       pendingRemote.current = null;
     };
     tryApply();
   }, [remoteVersion, remoteHtml]);
+
+  // 写真に表示用の URL を付ける（届いたものから順に）
+  useEffect(() => fillPhotos());
 
   useDOMImperativeHandle(
     ref as Ref<MemoEditorRef>,
@@ -332,6 +364,18 @@ export default function MemoEditor({
           case 'body':
             document.execCommand('formatBlock', false, 'div');
             break;
+          case 'image': {
+            // 写真を、カーソルのある行の下に入れる
+            if (!value || !MEMO_PHOTO_PATH.test(value)) break;
+            const url = latest.current.photoUrls[value];
+            const src = url ? ` src="${url.replace(/"/g, '&quot;')}"` : '';
+            document.execCommand(
+              'insertHTML',
+              false,
+              `<div class="photo"><img data-path="${value}" alt="写真"${src}></div><div><br></div>`,
+            );
+            break;
+          }
           case 'quote': {
             const inQuote = block()?.closest('blockquote');
             document.execCommand('formatBlock', false, inQuote ? 'div' : 'blockquote');
@@ -444,6 +488,8 @@ export default function MemoEditor({
         .memo ul.check > li[data-checked="true"] { color: ${c.muted}; }
         .memo ul.check > li[data-checked="true"]::before { background: ${c.check}; border-color: ${c.check};
           box-shadow: inset 0 0 0 3px ${c.background}; }
+        .memo img { display: block; max-width: 100%; height: auto; min-height: 60px; border-radius: 10px; margin: 8px 0;
+          background: ${c.quote}; }
         .memo blockquote { margin: 4px 0; padding: 2px 0 2px 14px; border-left: 3px solid ${c.quote}; color: ${c.text}; }
         .memo [data-indent="1"] { margin-left: 24px; } .memo [data-indent="2"] { margin-left: 48px; }
         .memo [data-indent="3"] { margin-left: 72px; } .memo [data-indent="4"] { margin-left: 96px; }

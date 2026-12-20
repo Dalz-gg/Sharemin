@@ -8,18 +8,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+import { Keyboard, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import { FadeInView } from '@/components/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -29,7 +18,7 @@ import MemoEditor, {
   type MemoFormatState,
 } from '@/components/documents/memo-editor-dom';
 import { MemberAvatar, memberTone } from '@/components/member-avatar';
-import { MemoTextColors } from '@/lib/memo-format';
+import { memoPhotoPaths, MemoTextColors } from '@/lib/memo-format';
 import { AppText, ErrorText, Icon, Loading, type IconName } from '@/components/ui';
 import { MaxContentWidth, Radius, softShadow, Spacing } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
@@ -37,6 +26,8 @@ import { useUserId } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { deleteDocument, fetchDocument, formatUpdated, updateDocument, type Document } from '@/lib/documents';
 import { toMessage } from '@/lib/errors';
+import { usePhotoUrls } from '@/lib/albums';
+import { pickNotePhotos } from '@/lib/note-photos';
 import { joinMemoPresence, memoHtml, memoLastEditor, saveMemo, subscribeToMemo, type MemoPresence } from '@/lib/memos';
 import { useSpace } from '@/lib/space-context';
 
@@ -63,6 +54,48 @@ export default function MemoScreen() {
   const [toast, setToast] = useState<{ by: string; at: string } | null>(null);
   const [present, setPresent] = useState<MemoPresence[]>([]);
   const [saving, setSaving] = useState(false);
+  // キーボードの高さ（書式のボタンをキーボードのすぐ上に置くため）
+  const [keyboard, setKeyboard] = useState(0);
+  // メモに貼った写真の保存場所（表示用の URL を取ってくるため）
+  const [photoPaths, setPhotoPaths] = useState<string[]>([]);
+  const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
+  const photoUrls = usePhotoUrls(photoPaths);
+
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', (e) =>
+      setKeyboard(e.endCoordinates.height),
+    );
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setKeyboard(0),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+
+  function addPaths(paths: string[]) {
+    setPhotoPaths((current) => {
+      const next = [...new Set([...current, ...paths])];
+      return next.length === current.length ? current : next;
+    });
+  }
+
+  /** 写真を選んで、カーソルのところに貼る */
+  async function addPhotos() {
+    setError(null);
+    try {
+      const result = await pickNotePhotos(spaceId, 4, (done, total) => setUploading({ done, total }));
+      setUploading(null);
+      if (result.canceled) return;
+      addPaths(result.added.map((p) => p.path));
+      for (const ref of result.added) editor.current?.exec('image', ref.path);
+      if (result.failed) setError(`${result.failed}枚の写真を追加できませんでした。${toMessage(result.firstError)}`);
+    } catch (e) {
+      setUploading(null);
+      setError(toMessage(e));
+    }
+  }
 
   const editor = useRef<MemoEditorRef>(null);
   const docRef = useRef<Document | null>(null);
@@ -79,7 +112,10 @@ export default function MemoScreen() {
   useEffect(() => {
     if (isNew) return;
     fetchDocument(params.memoId)
-      .then((loaded) => setDoc(loaded))
+      .then((loaded) => {
+        setDoc(loaded);
+        if (loaded) addPaths(memoPhotoPaths(memoHtml(loaded)));
+      })
       .catch((e) => setError(toMessage(e)))
       .finally(() => setLoading(false));
   }, [isNew, params.memoId]);
@@ -96,6 +132,7 @@ export default function MemoScreen() {
         const last = memoLastEditor(next);
         if (last.by !== userId) {
           setRemote((current) => ({ html: memoHtml(next), version: current.version + 1 }));
+          addPaths(memoPhotoPaths(memoHtml(next)));
           setToast({ by: last.by, at: last.at ?? next.updated_at });
         }
       },
@@ -159,6 +196,7 @@ export default function MemoScreen() {
 
   async function onChange(html: string, text: string) {
     pending.current = { html, text };
+    addPaths(memoPhotoPaths(html));
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => void flushRef.current(), SAVE_DELAY);
   }
@@ -254,7 +292,12 @@ export default function MemoScreen() {
           }}
         />
         <View style={styles.flex} />
-        <View style={[styles.pill, { backgroundColor: theme.surface, borderColor: theme.border }, softShadow(theme.shadow)]}>
+        <View
+          style={[
+            styles.pill,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+            softShadow(theme.shadow),
+          ]}>
           <PillButton icon="people-outline" label="参加者" onPress={() => setSheet('people')} badge={present.length} />
           <PillButton icon="share-outline" label="共有" onPress={shareMemo} />
           <PillButton icon="ellipsis-horizontal" label="その他" onPress={() => setSheet('more')} />
@@ -264,7 +307,11 @@ export default function MemoScreen() {
             accessibilityRole="button"
             accessibilityLabel="完了"
             onPress={done}
-            style={[styles.doneButton, { backgroundColor: theme.primary, borderColor: theme.primary }, softShadow(theme.shadow)]}>
+            style={[
+              styles.doneButton,
+              { backgroundColor: theme.primary, borderColor: theme.primary },
+              softShadow(theme.shadow),
+            ]}>
             <Ionicons name="checkmark" size={28} color={theme.onPrimary} />
           </Pressable>
         )}
@@ -298,14 +345,24 @@ export default function MemoScreen() {
       </View>
       <ErrorText message={error} />
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={[styles.editorWrap, { backgroundColor: theme.surface, borderColor: theme.border }, softShadow(theme.shadow), Platform.OS === 'web' && styles.webScroll]}>
+      {/* キーボードが出たら、その高さの分だけ上に詰める（書式のボタンがキーボードのすぐ上に来る） */}
+      <View style={[styles.flex, { paddingBottom: keyboard }]}>
+        <View
+          style={[
+            styles.editorWrap,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+            softShadow(theme.shadow),
+            Platform.OS === 'web' && styles.webScroll,
+          ]}>
           <MemoEditor
             ref={editor}
             dom={{
               // Expo 標準の WebView は、開いた直後に「DomWebView が見つからない」エラーを出すことがあるため、
               // react-native-webview で動かす
               useExpoDOMWebView: false,
+              // iPhone のキーボードの上に出る「∧ ∨ 完了」のバーを出さない（代わりにアプリの書式ボタンを出す）
+              hideKeyboardAccessoryView: true,
+              keyboardDisplayRequiresUserAction: false,
               style: { flex: 1, backgroundColor: theme.surface },
             }}
             initialHtml={memoHtml(doc)}
@@ -325,6 +382,7 @@ export default function MemoScreen() {
               check: theme.primary,
             }}
             fonts={{ regular: fontNames.regular, bold: fontNames.bold, display: fontNames.display }}
+            photoUrls={photoUrls}
             onChange={onChange}
             onFocusChange={onFocusChange}
             onFormatState={onFormatState}
@@ -334,16 +392,18 @@ export default function MemoScreen() {
         {/* 書いている間の書式ボタン */}
         {focused && (
           <FadeInView
-            style={[
-              styles.toolArea,
-              { paddingBottom: Platform.OS === 'ios' ? Spacing.two : Spacing.two + insets.bottom },
-            ]}>
+            style={[styles.toolArea, { paddingBottom: keyboard > 0 ? Spacing.two : Spacing.two + insets.bottom }]}>
             {panel && (
               <FadeInView>
                 <FormatPanel format={format} run={run} onClose={() => setPanel(false)} />
               </FadeInView>
             )}
-            <View style={[styles.toolbar, { backgroundColor: theme.surface, borderColor: theme.border }, softShadow(theme.shadow)]}>
+            <View
+              style={[
+                styles.toolbar,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                softShadow(theme.shadow),
+              ]}>
               <ToolButton
                 label="Aa"
                 text
@@ -359,6 +419,7 @@ export default function MemoScreen() {
                 onPress={() => run('check')}
                 active={format?.list === 'check'}
               />
+              <ToolButton icon="image-outline" label="写真を追加" onPress={addPhotos} />
               <ToolButton
                 icon="list"
                 label="箇条書き"
@@ -377,7 +438,55 @@ export default function MemoScreen() {
             </View>
           </FadeInView>
         )}
-      </KeyboardAvoidingView>
+      </View>
+
+      {/* 書いていないとき：下にチェックリスト・写真・新しいメモのボタン（iPhone のメモのように） */}
+      {!focused && canEdit && !toast && (
+        <FadeInView style={[styles.idleBar, { bottom: insets.bottom + Spacing.three }]}>
+          <View
+            style={[
+              styles.idlePill,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+              softShadow(theme.shadow),
+            ]}>
+            <PillButton
+              icon="checkmark-circle-outline"
+              label="チェックリスト"
+              onPress={() => {
+                editor.current?.focus();
+                run('check');
+              }}
+            />
+            <PillButton icon="image-outline" label="写真を追加" onPress={addPhotos} />
+          </View>
+          <View style={styles.flex} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="新しいメモ"
+            onPress={() => {
+              void flush();
+              router.replace({ pathname: '/space/[spaceId]/memo/[memoId]', params: { spaceId, memoId: 'new' } });
+            }}
+            style={[
+              styles.circle,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+              softShadow(theme.shadow),
+            ]}>
+            <Ionicons name="create-outline" size={24} color={theme.text} />
+          </Pressable>
+        </FadeInView>
+      )}
+      {uploading && (
+        <View
+          style={[
+            styles.uploading,
+            { top: insets.top + 64, backgroundColor: theme.surface, borderColor: theme.border },
+          ]}>
+          <AppText
+            variant="small"
+            color="primary">{`写真を保存しています… ${uploading.done} / ${uploading.total}`}</AppText>
+        </View>
+      )}
 
       {/* 「○○さんが編集をしました。」 */}
       {toast && !focused && (
@@ -661,7 +770,12 @@ function FormatPanel({
   ];
   const groupStyle = [styles.group, { backgroundColor: theme.surfaceMuted }];
   return (
-    <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }, softShadow(theme.shadow, 2)]}>
+    <View
+      style={[
+        styles.panel,
+        { backgroundColor: theme.surface, borderColor: theme.border },
+        softShadow(theme.shadow, 2),
+      ]}>
       <View style={styles.panelHead}>
         <AppText variant="title" style={styles.flex}>
           フォーマット
@@ -803,7 +917,12 @@ function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () =
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel="閉じる" style={styles.backdrop} onPress={onClose} />
       <View style={[styles.sheetWrap, { paddingTop: insets.top + 64 }]} pointerEvents="box-none">
-        <View style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.border }, softShadow(theme.shadow, 2)]}>
+        <View
+          style={[
+            styles.sheet,
+            { backgroundColor: theme.background, borderColor: theme.border },
+            softShadow(theme.shadow, 2),
+          ]}>
           <ScrollView contentContainerStyle={styles.sheetContent}>{children}</ScrollView>
         </View>
       </View>
@@ -855,7 +974,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
-  circle: { borderRadius: Radius.round, width: 46, height: 46, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  circle: {
+    borderRadius: Radius.round,
+    width: 46,
+    height: 46,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -877,7 +1003,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   badgeText: { fontSize: 10 },
-  doneButton: { borderRadius: Radius.round, width: 46, height: 46, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  doneButton: {
+    borderRadius: Radius.round,
+    width: 46,
+    height: 46,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -902,6 +1035,29 @@ const styles = StyleSheet.create({
   },
   webScroll: { overflow: 'scroll' as 'scroll' },
   toolArea: { paddingHorizontal: Spacing.two, gap: Spacing.two },
+  idleBar: {
+    position: 'absolute',
+    left: Spacing.three,
+    right: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  idlePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.two,
+    height: 50,
+  },
+  uploading: {
+    position: 'absolute',
+    alignSelf: 'center',
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one + 2,
+  },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -37,7 +37,6 @@ const DROP = new Set([
   'IFRAME',
   'OBJECT',
   'EMBED',
-  'IMG',
   'VIDEO',
   'AUDIO',
   'SVG',
@@ -59,9 +58,28 @@ export function rgbOf(hex: string): string {
 const ALLOWED_COLORS = new Set([...MemoTextColors.map(rgbOf), ...MemoTextColors.map((c) => c.toLowerCase())]);
 const ALLOWED_BACKGROUNDS = new Set([rgbOf(MEMO_HIGHLIGHT), MEMO_HIGHLIGHT.toLowerCase()]);
 
+/** メモに貼れる写真の保存場所（ノートの写真か、アルバムの写真） */
+export const MEMO_PHOTO_PATH = /^[0-9a-f-]{36}\/(notes|[0-9a-f-]{36})\/[0-9a-f-]{36}(_thumb)?\.jpg$/;
+
+/** HTML の中の写真の保存場所を集める */
+export function memoPhotoPaths(html: string): string[] {
+  const found = new Set<string>();
+  for (const m of html.matchAll(/data-path="([^"]+)"/g)) if (MEMO_PHOTO_PATH.test(m[1])) found.add(m[1]);
+  return [...found];
+}
+
 function cleanNode(node: Node, doc: Document): Node | null {
   if (node.nodeType === Node.TEXT_NODE) return doc.createTextNode(node.textContent ?? '');
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
+  // 写真：保存場所（data-path）だけを残す。表示用の URL（src）は開いたときに付け直す
+  if ((node as HTMLElement).tagName === 'IMG') {
+    const path = (node as HTMLElement).getAttribute('data-path') ?? '';
+    if (!MEMO_PHOTO_PATH.test(path)) return null;
+    const img = doc.createElement('img');
+    img.setAttribute('data-path', path);
+    img.setAttribute('alt', '写真');
+    return img;
+  }
   const el = node as HTMLElement;
   if (DROP.has(el.tagName)) return null;
   const children = Array.from(el.childNodes)
