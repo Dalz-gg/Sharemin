@@ -77,10 +77,21 @@ async function readFeed(start: URL): Promise<string> {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  try {
+    return await handle(req);
+  } catch (e) {
+    // 思わぬエラーでも、アプリに理由が届くように返す
+    return fail(500, `カレンダーを読み込む途中でエラーが起きました：${e instanceof Error ? e.message : String(e)}`);
+  }
+});
+
+async function handle(req: Request): Promise<Response> {
   if (req.method !== 'POST') return fail(405, 'POST で呼んでください。');
 
   const authorization = req.headers.get('Authorization') ?? '';
-  const key = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+  // 公開してよい鍵（anon / publishable）。環境変数になければ、アプリが送ってきた apikey を使う
+  const key = Deno.env.get('SUPABASE_ANON_KEY') || req.headers.get('apikey') || '';
+  if (!key) return fail(500, 'Supabase の鍵が見つかりませんでした。');
   const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', key, {
     global: { headers: { Authorization: authorization } },
     auth: { persistSession: false },
@@ -112,4 +123,4 @@ Deno.serve(async (req) => {
   } catch (e) {
     return fail(502, e instanceof Error ? e.message : 'カレンダーを読めませんでした。');
   }
-});
+}

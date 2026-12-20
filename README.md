@@ -74,7 +74,7 @@ npm install
    2. **Deploy a new function** →「**Via Editor**」を選ぶ
    3. 名前を `calendar-feed` にする（この名前でないと動きません）
    4. パソコンで `supabase/functions/calendar-feed/index.ts` をメモ帳などで開き、中身をすべてコピーして、エディタの中身と入れ替えて **Deploy** を押す
-   5. 使ってみて「ログインし直してください」と出るときは、その関数の **Details**（設定）で「**Verify JWT with legacy secret**」（JWT の確認）をオフにする。ログインしている本人かどうかは、関数の中で確かめています
+   5. 置いた `calendar-feed` を開き、**Details**（設定）の「**Verify JWT with legacy secret**」（JWT の確認）を**オフ**にして保存する。オフにしないと、アプリから呼べないことがあります（ログインしている本人かどうかは、関数の中で確かめています）
 
 使い方：カレンダーの下に浮かぶカレンダーのボタン（カレンダーの設定）→「照会カレンダー（iCloud など）」→「リンクを追加」。
 

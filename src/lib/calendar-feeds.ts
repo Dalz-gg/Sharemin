@@ -73,19 +73,37 @@ export function clearFeedCache(feedId?: string) {
 
 async function downloadFeed(feedId: string): Promise<string> {
   const { data, error } = await supabase.functions.invoke('calendar-feed', { body: { feedId } });
-  if (error) {
-    // 関数が返したエラーの文（日本語）があれば、それを出す
-    const context = (error as { context?: Response }).context;
-    if (context && typeof context.json === 'function') {
-      const body = await context.json().catch(() => null);
-      if (body?.error) throw new Error(body.error);
-    }
-    if (/not found|404/i.test(error.message)) {
-      throw new Error('照会カレンダーの読み込み機能（Edge Function）がまだ Supabase に置かれていません。');
-    }
-    throw new Error('照会カレンダーを読み込めませんでした。');
-  }
+  if (error) throw new Error(await explainFunctionError(error));
   return typeof data === 'string' ? data : String(data ?? '');
+}
+
+/** Edge Function のエラーを、どこを直せばよいかが分かる文にする */
+async function explainFunctionError(error: Error): Promise<string> {
+  const context = (error as { context?: Response }).context;
+  const status = context && typeof context.status === 'number' ? context.status : null;
+  let detail = '';
+  if (context && typeof context.text === 'function') {
+    const body = await context.text().catch(() => '');
+    try {
+      const json = JSON.parse(body);
+      detail = String(json?.error ?? json?.message ?? json?.msg ?? '');
+    } catch {
+      detail = body.slice(0, 120);
+    }
+  }
+  // 関数がつくった日本語のエラー（リンクが違う・iCloud が断った など）は、そのまま出す
+  if (detail && /[ぁ-んァ-ン一-龥]/.test(detail)) return detail;
+
+  if (error.name === 'FunctionsFetchError') {
+    return 'Edge Function「calendar-feed」に届きませんでした。Supabase に calendar-feed が置かれているか、その設定の「Verify JWT」（JWT の確認）がオフになっているかを確かめてください。';
+  }
+  if (status === 404) {
+    return 'Edge Function「calendar-feed」が見つかりません。Supabase の Edge Functions に、名前を calendar-feed にして置いてください。';
+  }
+  if (status === 401) {
+    return 'Edge Function に入れませんでした（401）。calendar-feed の設定で「Verify JWT」（JWT の確認）をオフにしてください。';
+  }
+  return `照会カレンダーを読み込めませんでした（${status ?? error.name}${detail ? `：${detail}` : ''}）。`;
 }
 
 function feedText(feedId: string): Promise<string> {
