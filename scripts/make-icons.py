@@ -2,8 +2,9 @@
 
 使い方: python3 scripts/make-icons.py   （Pillow が必要。npm install のあとに実行）
 
-- assets/images/ … スマホのアプリのアイコン（和紙の色）
-- public/        … Web 版をホーム画面に追加したときのアイコン・ファビコン・SNS のプレビュー（海の色＝初期テーマ）
+- assets/images/ … スマホのアプリのアイコン
+- public/        … Web 版をホーム画面に追加したときのアイコン・ファビコン・SNS のプレビュー
+どれも初期テーマ（海）の色で描く
 """
 import os
 
@@ -87,17 +88,17 @@ def og_image(c):
 
 
 if __name__ == '__main__':
-    # スマホのアプリ（和紙）
-    square_icon(WASHI).save(os.path.join(ASSETS, 'icon.png'))
+    # スマホのアプリ（海＝初期テーマ）
+    square_icon(UMI).save(os.path.join(ASSETS, 'icon.png'))
     fg = Image.new('RGBA', (512, 512), (0, 0, 0, 0))
-    mark(fg, 170, 256, 256, WASHI).save(os.path.join(ASSETS, 'android-icon-foreground.png'))
-    Image.new('RGBA', (512, 512), WASHI['paper'] + (255,)).save(os.path.join(ASSETS, 'android-icon-background.png'))
+    mark(fg, 170, 256, 256, UMI).save(os.path.join(ASSETS, 'android-icon-foreground.png'))
+    Image.new('RGBA', (512, 512), UMI['paper'] + (255,)).save(os.path.join(ASSETS, 'android-icon-background.png'))
     mo = Image.new('RGBA', (432, 432), (0, 0, 0, 0))
-    mark(mo, 143, 216, 216, WASHI, mono=(255, 255, 255, 255)).save(os.path.join(ASSETS, 'android-icon-monochrome.png'))
+    mark(mo, 143, 216, 216, UMI, mono=(255, 255, 255, 255)).save(os.path.join(ASSETS, 'android-icon-monochrome.png'))
     # 端末の起動画面：何も描かない（すぐにアプリの起動アニメーションに切り替わるため）
     Image.new('RGBA', (228, 213), (0, 0, 0, 0)).save(os.path.join(ASSETS, 'splash-icon.png'))
 
-    # Web 版（海＝初期テーマ）
+    # Web 版
     web = square_icon(UMI)
     web.resize((180, 180), Image.LANCZOS).save(os.path.join(PUBLIC, 'apple-touch-icon.png'))
     web.resize((192, 192), Image.LANCZOS).save(os.path.join(PUBLIC, 'icon-192.png'))
