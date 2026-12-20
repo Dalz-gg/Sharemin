@@ -29,8 +29,8 @@ npx eas-cli@latest init
    `.env.local` に書いてあるものと同じ値です。**secret key やデータベースのパスワードは絶対に入れません。**
 
 ```powershell
-npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value "https://xxxx.supabase.co" --environment preview --environment production --visibility plaintext
-npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "sb_publishable_xxxx" --environment preview --environment production --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_URL --value "https://xxxx.supabase.co" --environment preview --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value "sb_publishable_xxxx" --environment preview --visibility plaintext
 ```
 
 ## 1. Android：アプリを作って配る
