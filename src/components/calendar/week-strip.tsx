@@ -5,7 +5,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { type CalendarSettings, TextScale } from '@/lib/calendar-settings';
 import { addDays, startOfWeek, toDateKey } from '@/lib/events';
@@ -54,12 +54,15 @@ export function WeekStrip({
         })}
       </View>
       <View style={styles.row}>
-        {days.map((day) => {
+        {days.map((day, i) => {
           const key = toDateKey(day);
           const visible = visibleKeys.includes(key);
           const isSelected = key === selectedKey;
           const isToday = key === today;
           const color = isToday ? theme.primary : dayColor(day);
+          // 帯の両はしだけ丸める（つながっている日のあいだは丸めない）
+          const prevVisible = i > 0 && visibleKeys.includes(toDateKey(days[i - 1]));
+          const nextVisible = i < 6 && visibleKeys.includes(toDateKey(days[i + 1]));
           return (
             <Pressable
               key={key}
@@ -68,21 +71,35 @@ export function WeekStrip({
               accessibilityState={{ selected: isSelected }}
               onPress={() => onSelect(key)}
               style={styles.cell}>
-              {/* 表示している日は蛍光ペンの帯 */}
+              {/* 表示している日はうすい色の帯 */}
               {visible && visibleKeys.length > 1 && (
-                <View style={[styles.band, { height: size * 0.62, backgroundColor: theme.marker }]} />
+                <View
+                  style={[
+                    styles.band,
+                    {
+                      height: size,
+                      backgroundColor: theme.primarySoft,
+                      borderTopLeftRadius: prevVisible ? 0 : Radius.pill,
+                      borderBottomLeftRadius: prevVisible ? 0 : Radius.pill,
+                      borderTopRightRadius: nextVisible ? 0 : Radius.pill,
+                      borderBottomRightRadius: nextVisible ? 0 : Radius.pill,
+                    },
+                  ]}
+                />
               )}
-              {/* 選んでいる日は墨の枠、今日は朱の枠 */}
+              {/* 今日はアクセントの色の丸、選んでいる日は丸い枠 */}
               <View
                 style={[
                   styles.box,
                   { width: size, height: size },
-                  (isSelected || isToday) && { borderWidth: 1.5, borderColor: isToday ? theme.primary : theme.border },
+                  isSelected && !isToday && { borderWidth: 1.5, borderColor: theme.primary },
+                  isToday && { backgroundColor: theme.primary },
                 ]}>
                 <AppText
                   style={[
                     { fontFamily: fonts.display, fontSize: 18 * scale, lineHeight: 24 * scale, color: theme.text },
                     color ? { color } : null,
+                    isToday && { color: theme.onPrimary },
                   ]}>
                   {day.getDate()}
                 </AppText>
@@ -99,6 +116,6 @@ const styles = StyleSheet.create({
   wrap: { paddingHorizontal: Spacing.one, gap: 2, paddingBottom: Spacing.two },
   row: { flexDirection: 'row' },
   cell: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center' },
-  band: { position: 'absolute', left: 0, right: 0, bottom: 3 },
-  box: { alignItems: 'center', justifyContent: 'center' },
+  band: { position: 'absolute', left: 0, right: 0 },
+  box: { alignItems: 'center', justifyContent: 'center', borderRadius: Radius.round },
 });

@@ -130,16 +130,16 @@ export function MonthView({
                       styles.flexCell,
                       // 日と日のあいだの、うすい縦の線
                       col > firstIn && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: theme.border },
-                      isSelected && { backgroundColor: theme.marker },
+                      isSelected && { backgroundColor: theme.primarySoft },
                       pressed && { backgroundColor: theme.surfaceMuted },
                     ]}>
                     <View style={[styles.dateRow, { height: dateRow }]}>
-                      {/* 今日は朱色の四角い枠 */}
+                      {/* 今日はアクセントの色の丸 */}
                       <View
                         style={[
                           styles.dateBox,
-                          { width: dateRow - 2, height: dateRow - 4 },
-                          isToday && { borderColor: theme.primary, borderWidth: 1.5, borderRadius: Radius.small },
+                          { width: dateRow - 4, height: dateRow - 4 },
+                          isToday && { backgroundColor: theme.primary },
                         ]}>
                         <AppText
                           style={[
@@ -150,7 +150,7 @@ export function MonthView({
                               color: theme.text,
                             },
                             color ? { color } : null,
-                            isToday && { color: theme.primary },
+                            isToday && { color: theme.onPrimary },
                           ]}>
                           {day.getDate()}
                         </AppText>
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
   flexCell: { flex: 1, minWidth: 0, alignItems: 'center' },
   line: { position: 'absolute', top: 0, height: StyleSheet.hairlineWidth },
   dateRow: { alignItems: 'center', justifyContent: 'center' },
-  dateBox: { alignItems: 'center', justifyContent: 'center' },
+  dateBox: { alignItems: 'center', justifyContent: 'center', borderRadius: Radius.round },
   more: { position: 'absolute', right: 3, top: 2 },
   item: { position: 'absolute', paddingHorizontal: 1.5 },
 });

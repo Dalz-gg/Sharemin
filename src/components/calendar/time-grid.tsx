@@ -319,6 +319,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 2,
     paddingHorizontal: 5,
+    borderRadius: Radius.pill,
   },
   dayColumn: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
   hourCell: { borderTopWidth: StyleSheet.hairlineWidth },

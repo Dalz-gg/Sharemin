@@ -4,7 +4,7 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { CalendarSettings } from '@/lib/calendar-settings';
 import { monthGrid, toDateKey } from '@/lib/events';
@@ -99,6 +99,6 @@ const styles = StyleSheet.create({
   monthNo: { fontSize: 9 },
   week: { flexDirection: 'row' },
   dayCell: { flex: 1, minWidth: 0, alignItems: 'center', height: 15 },
-  dayBox: { width: 15, height: 15, alignItems: 'center', justifyContent: 'center' },
+  dayBox: { width: 15, height: 15, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.round },
   dayText: { fontSize: 8.5, lineHeight: 11 },
 });

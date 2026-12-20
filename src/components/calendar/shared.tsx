@@ -95,7 +95,7 @@ export function Tint({ color, opacity = 0.18 }: { color: string; opacity?: numbe
   return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity }]} />;
 }
 
-/** 浮かぶボタンの台：紙の四角に墨の枠と、ずらした影 */
+/** 浮かぶボタンの台：丸みのあるバー（細い枠とやわらかい影） */
 export function InkBox({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
   const theme = useTheme();
   return (
@@ -103,6 +103,7 @@ export function InkBox({ children, style }: PropsWithChildren<{ style?: StylePro
       style={[
         styles.box,
         { backgroundColor: theme.surface, borderColor: theme.border },
+        softShadow(theme.shadow),
         style,
       ]}>
       {children}
@@ -137,7 +138,7 @@ export function BoxButton({
   );
 }
 
-/** 予定を足す、朱色の四角いボタン（墨の影） */
+/** 予定を足す、丸いボタン（アクセントの色） */
 export function AddSquare({ label, onPress }: { label: string; onPress: () => void }) {
   const theme = useTheme();
   return (
