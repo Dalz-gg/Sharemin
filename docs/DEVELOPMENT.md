@@ -18,7 +18,7 @@ README.md・AGENTS.md を読んでから作業してください。
 
 | 担当 | 主なファイル |
 | --- | --- |
-| **ホーム・その他** | `(tabs)/index.tsx`、`(tabs)/_layout.tsx`、ログイン・新規登録、スペース一覧・作成・参加、設定（`profile.tsx`）、スペース設定、**アルバム**（`albums.tsx`・`album/`・`album-form.tsx`・`photo/`・`lib/albums.ts`・`photo-grid.tsx`）、**共通部品**（`components/ui.tsx`・`constants/theme.ts`・`lib/space-context.tsx` など）、README、公開準備 |
+| **ホーム・その他** | `(tabs)/index.tsx`、`(tabs)/_layout.tsx`、ログイン・新規登録、スペース一覧・作成・参加、設定（`profile.tsx`・`my-settings.tsx`・`switch.tsx`・`appearance-settings.tsx`）、スペース設定、**アルバム**（`albums.tsx`・`album/`・`album-form.tsx`・`photo/`・`lib/albums.ts`・`photo-grid.tsx`）、**共通部品**（`components/ui.tsx`・`constants/theme.ts`・`lib/space-context.tsx` など）、README、公開準備 |
 | **リスト** | `(tabs)/lists.tsx`、`wish/`、`wish-form.tsx`、`components/lists/`、`lib/lists.ts`・`lib/wishes.ts`・`lib/list-reminders*.ts`、`date-field` |
 | **カレンダー** | `(tabs)/calendar.tsx`、`event-form.tsx`、`calendar-settings.tsx`、`calendar-search.tsx`、`lib/events.ts`、`lib/reminders*.ts`、`lib/calendar-*.ts`、`lib/device-calendar*.ts`、`lib/holidays.ts`、`components/calendar/`、`time-field`、`event-row.tsx` |
 | **ノート** | `(tabs)/notes.tsx`、`doc/`、`lib/documents.ts`・`lib/note-design.ts`・`lib/note-photos.ts`、`components/documents/`、`diary-form.tsx`、`memo/`、`lib/diary.ts`・`lib/memos.ts`・`lib/memo-format.ts`、`mood-mark.tsx` |
@@ -48,7 +48,7 @@ README.md・AGENTS.md を読んでから作業してください。
   - 選んでいる物は `primary`（文字・枠）と `primarySoft`（下地）で示す。切り替えは `SegmentedControl`（下線のタブ）。
   - **下のタブバーは、浮いたすりガラスのバー**（`src/components/glass-tab-bar.tsx`）。タブの中の画面は、下にバーの高さ分の空き（`sceneStyle` の paddingBottom）が自動で入る。ホームだけは中身がバーの下まで流れる（`Screen bottomInset={useTabBarInset()}`）。画面の下に置く浮いたボタンなどは、この空きの上に置かれる。
   - **ホームはタイル式**（`src/components/home/home-tiles.tsx`・`src/lib/home-tiles.ts`）。上に日付とあいさつ、その下に横長・正方形のタイル。並びと表示するタイルは「ホームを並び替え」かタイルの長押しで変えられ、端末にスペースごとに保存する。スマホでは長押しドラッグで並び替え（gesture-handler の Pan＋持ち上げ時点のスロットへの挿入判定、矢印ボタンは Web のみ）。タイルの背景は一部だけ薄い色（記念日・日記・やりたいこと・カウントダウン）で、残りは白（surface）のまま。新しいタイルは `HomeTiles` と `HomeTile` の switch に足す（はじめはホームに出ず、「追加できるタイル」に並ぶ）。
-- **最初の画面は、前回開いていたスペース**（`src/lib/last-space.ts`）。スペースの一覧・切り替え・作る・参加は「設定」（`/profile`）の中の `SpaceSwitcher` にある。スペースのヘッダーの名前を押すと設定が開く。`router.dismissTo('/')` は「スペースの外へ出る」意味になり、最初の画面が前回のスペース（なければ最初のスペース）へ送り直す。
+- **最初の画面は、前回開いていたスペース**（`src/lib/last-space.ts`）。ヘッダーは左上＝スペースの切り替えだけ（`switch.tsx`、`SpaceSwitchList`）、右上の人＝自分の設定（`my-settings.tsx`：そのスペースでの名前・アイコン写真、アカウント、カラーテーマ、書体）、その左＝スペース設定（`settings.tsx`：種類・メンバー・権限・名前とアイコン）。作る・参加はスペースの外の設定（`/profile` の `SpaceSwitcher`）にある。カレンダーだけヘッダーを出さない（`calendar.tsx` の `headerShown: false`）。`router.dismissTo('/')` は「スペースの外へ出る」意味になり、最初の画面が前回のスペース（なければ最初のスペース）へ送り直す。
 - **色は `useTheme()` のパレットから取り、直接書かない**。カラーテーマは 6 つ（和紙＝初期値・海・森・夕暮れ・桜・墨）で、それぞれ紙・墨・アクセント（`primary`）・差し色（`accent`）・蛍光ペン（`marker`）・影（`shadow`）・土曜の青（`info`）を持つ。ライト・ダークの両方で見やすくする。
 - **文字は `AppText` の variant を使う**。書体は設定で 5 つから選べる（スタンダード＝見出し明朝＋本文ゴシック・ゴシック・明朝・丸ゴシック・教科書体）。
   - `fontFamily` を直接書くときは、`useFontNames()`（regular / bold / display / mono）から取る。`useTypography()` で variant の形も取れる。
@@ -59,7 +59,7 @@ README.md・AGENTS.md を読んでから作業してください。
 ## データベース（Supabase）
 
 - SQL は `supabase/migrations/` に **番号順**。
-  - いまあるもの：0001 土台、0002 リスト、0003 予定、0004 メモ・ノート・日記、0005 トーク、0006 アルバム、0007 リストの作り直し（やりたいこと・TODO）、0008 ノートのデコレーション・メモのホワイトボード・みんなの気分、0009 スペースの種類（2人用・グループ）、0010 やりたいことの写真（複数枚）、0011 日記のコメント・ブックマーク、0012 トークの写真・返信・リアクション、0013 日記のリアクション、0014 やりたいことのやりたい度（5段階評価）・コメント。
+  - いまあるもの：0001 土台、0002 リスト、0003 予定、0004 メモ・ノート・日記、0005 トーク、0006 アルバム、0007 リストの作り直し（やりたいこと・TODO）、0008 ノートのデコレーション・メモのホワイトボード・みんなの気分、0009 スペースの種類（2人用・グループ）、0010 やりたいことの写真（複数枚）、0011 日記のコメント・ブックマーク、0012 トークの写真・返信・リアクション、0013 日記のリアクション、0014 やりたいことのやりたい度（5段階評価）・コメント、0015 設定まわりの再編（スペースごとの名前・アイコン写真、スペースのアイコン写真、権限の変更。写真は Storage の `icons`、表示名の解決は `memberDisplayName`／`memberName`、アバター写真は `MemberAvatar` がスペース内では自動で引く）。0015 未実行でも列なしフォールバックで壊れない（`isSettingsMigrationMissing` で案内を出す）。
   - **一度ユーザーが実行した SQL は書き換えない**。変更は新しい番号のファイルで行う（例：`0007_lists_order.sql`）。
 - 新しい番号を決めるのは、**コミットの直前に `git pull` してから**。
   - 他のセッションと番号がぶつかったら、後から来た方が番号を上げる。

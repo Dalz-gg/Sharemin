@@ -7,6 +7,7 @@
  * 色は useTheme()、文字は useTypography()、余白は Spacing だけを使い、統一感を保ちます。
  */
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { useEffect, useState, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -35,6 +36,7 @@ import {
   type TypographyVariant,
 } from '@/constants/theme';
 import { useTheme, useTypography } from '@/hooks/use-theme';
+import { useIconUrls } from '@/lib/icons';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 type PaletteColor = keyof Palette;
@@ -93,7 +95,36 @@ export function IconBadge({
 }
 
 /** スペースのアイコン */
-export function SpaceBadge({ icon, color, size = 44 }: { icon: string; color: string; size?: number }) {
+export function SpaceBadge({
+  icon,
+  color,
+  size = 44,
+  photoPath,
+}: {
+  icon: string;
+  color: string;
+  size?: number;
+  /** スペースのアイコン写真（Storage の icons）。あれば写真、なければ記号＋色 */
+  photoPath?: string | null;
+}) {
+  const urls = useIconUrls([photoPath]);
+  const url = photoPath ? urls[photoPath] : undefined;
+  if (url) {
+    return (
+      <Image
+        accessible={false}
+        source={{ uri: url }}
+        contentFit="cover"
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size >= 56 ? Radius.large : Radius.medium,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: color,
+        }}
+      />
+    );
+  }
   return <IconBadge name={spaceIconName(icon)} tint={color} size={size} />;
 }
 

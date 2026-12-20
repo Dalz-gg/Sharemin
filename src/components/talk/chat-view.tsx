@@ -456,7 +456,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
       headerTitle: () => (
         <View style={styles.headerTitle}>
           {isGroup ? (
-            space && <SpaceBadge icon={space.icon} color={space.color} size={30} />
+            space && <SpaceBadge icon={space.icon} color={space.color} photoPath={space.icon_path} size={30} />
           ) : (
             <MemberAvatar userId={otherUserId} name={title} size={30} />
           )}

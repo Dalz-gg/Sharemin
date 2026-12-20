@@ -34,14 +34,14 @@ export default function SpaceTabsLayout() {
           // 浮いたバーに隠れないよう、画面の下を空けておく
           sceneStyle: { backgroundColor: theme.background, paddingBottom: inset },
           headerTitleAlign: 'left',
-          // スペースの名前を押すと、設定（スペースの切り替え）を開く
+          // スペースの名前（左上）を押すと、スペースの切り替えだけの画面を開く
           headerTitle: () => (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${space?.name ?? 'スペース'}、スペースを切り替える`}
-              onPress={() => router.push('/profile')}
+              onPress={() => router.push({ pathname: '/space/[spaceId]/switch', params: { spaceId } })}
               style={({ pressed }) => [styles.title, pressed && styles.pressed]}>
-              {space && <SpaceBadge icon={space.icon} color={space.color} size={30} />}
+              {space && <SpaceBadge icon={space.icon} color={space.color} photoPath={space.icon_path} size={30} />}
               <AppText variant="title" style={styles.titleText} numberOfLines={1}>
                 {space?.name}
               </AppText>
@@ -55,7 +55,11 @@ export default function SpaceTabsLayout() {
                 label="スペース設定"
                 onPress={() => router.push({ pathname: '/space/[spaceId]/settings', params: { spaceId } })}
               />
-              <IconButton name="person-circle-outline" label="設定" onPress={() => router.push('/profile')} />
+              <IconButton
+                name="person-circle-outline"
+                label="自分の設定"
+                onPress={() => router.push({ pathname: '/space/[spaceId]/my-settings', params: { spaceId } })}
+              />
             </View>
           ),
           headerLeftContainerStyle: styles.headerSide,

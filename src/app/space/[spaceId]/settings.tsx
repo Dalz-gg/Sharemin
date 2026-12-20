@@ -14,6 +14,7 @@ import {
   Screen,
   SectionTitle,
   SegmentedControl,
+  SpaceBadge,
   TextField,
 } from '@/components/ui';
 import { Spacing, Radius } from '@/constants/theme';
@@ -21,18 +22,23 @@ import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { toMessage } from '@/lib/errors';
+import { pickIconPhoto, removeIconFile, uploadSpaceIcon } from '@/lib/icons';
 import { clearLastSpaceId } from '@/lib/last-space';
 import { useSpace } from '@/lib/space-context';
 import {
   createInvite,
   deleteSpace,
+  isSettingsMigrationMissing,
+  memberDisplayName,
   removeMember,
   SpaceKindOrder,
   SpaceKinds,
+  updateMemberRole,
   updateSpace,
   type Invite,
   type SpaceKind,
   type SpaceMember,
+  type SpaceRole,
 } from '@/lib/spaces';
 
 export default function SpaceSettingsScreen() {
@@ -48,6 +54,9 @@ export default function SpaceSettingsScreen() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const isOwner = members.some((m) => m.user_id === userId && m.role === 'owner');
+  const ownerCount = members.filter((m) => m.role === 'owner').length;
+  // 0015 の SQL が未実行なら、権限の変更とアイコン写真はまだ使えない
+  const migrationMissing = isSettingsMigrationMissing();
   const kind: SpaceKind = space?.kind ?? 'group';
   const pairFull = kind === 'pair' && members.length >= 2;
 
@@ -107,13 +116,53 @@ export default function SpaceSettingsScreen() {
     });
 
   async function kick(member: SpaceMember) {
-    const who = member.profile?.display_name || 'このメンバー';
+    const who = memberDisplayName(member);
     if (!(await confirm('メンバーを外す', `${who}をスペースから外しますか？`, '外す'))) return;
     await run(`kick-${member.user_id}`, async () => {
       await removeMember(spaceId, member.user_id);
       await reloadMembers();
     });
   }
+
+  /** 権限を変える（owner だけ。自分自身と最後の owner の降格はできない） */
+  async function changeRole(member: SpaceMember, role: SpaceRole) {
+    const who = memberDisplayName(member);
+    const message =
+      role === 'owner'
+        ? `${who}をオーナーにしますか？スペースの設定や削除ができるようになります。`
+        : `${who}をメンバーに戻しますか？スペースの設定や削除ができなくなります。`;
+    if (!(await confirm('権限を変える', message, '変える'))) return;
+    await run(`role-${member.user_id}`, async () => {
+      await updateMemberRole(spaceId, member.user_id, role);
+      await reloadMembers();
+    });
+  }
+
+  /** スペースのアイコン写真を選んで変える（owner だけ） */
+  const changeSpacePhoto = () =>
+    run('space-photo', async () => {
+      const uri = await pickIconPhoto();
+      if (!uri) return;
+      const path = await uploadSpaceIcon(spaceId, uri);
+      try {
+        await updateSpace(spaceId, { icon_path: path });
+      } catch (e) {
+        await removeIconFile(path);
+        throw e;
+      }
+      await removeIconFile(space?.icon_path);
+      await reload();
+      notify('アイコン写真を変えました');
+    });
+
+  /** アイコン写真を外して、記号＋色のアイコンに戻す */
+  const removeSpacePhoto = () =>
+    run('space-photo', async () => {
+      if (!(await confirm('アイコン写真を外す', '写真を外して、記号のアイコンに戻しますか？', '外す'))) return;
+      await updateSpace(spaceId, { icon_path: null });
+      await removeIconFile(space?.icon_path);
+      await reload();
+    });
 
   async function leave() {
     if (!(await confirm('スペースから抜ける', `「${space?.name}」から抜けますか？`, '抜ける'))) return;
@@ -209,6 +258,15 @@ export default function SpaceSettingsScreen() {
       <FadeInView index={2}>
         <Card style={styles.card}>
           <SectionTitle icon="people-outline" title={`メンバー ${members.length}人`} />
+          <AppText color="textSecondary" variant="small">
+            オーナーはスペースの種類・名前・アイコン、メンバーの権限、スペースの削除ができます。メンバーは招待と、自分のプロフィールの変更ができます。
+          </AppText>
+          {migrationMissing && (
+            <AppText color="textTertiary" variant="small">
+              権限の変更とアイコン写真を使うには、データベースの更新が必要です。0015_space_profiles_icons.sql を
+              SQL Editor で実行してください。
+            </AppText>
+          )}
           <View>
             {members.map((member, index) => (
               <View
@@ -217,16 +275,32 @@ export default function SpaceSettingsScreen() {
                   styles.memberRow,
                   index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
                 ]}>
-                <MemberAvatar userId={member.user_id} name={member.profile?.display_name || '?'} size={32} />
+                <MemberAvatar userId={member.user_id} name={memberDisplayName(member)} size={32} />
                 <View style={styles.flex}>
                   <AppText numberOfLines={1}>
-                    {member.profile?.display_name || '名前なし'}
+                    {memberDisplayName(member)}
                     {member.user_id === userId ? '（自分）' : ''}
                   </AppText>
                   <AppText variant="meta" color={member.role === 'owner' ? 'primary' : 'textTertiary'}>
-                    {member.role === 'owner' ? 'OWNER' : 'MEMBER'}
+                    {member.role === 'owner' ? 'OWNER（オーナー）' : 'MEMBER（メンバー）'}
                   </AppText>
                 </View>
+                {isOwner && member.user_id !== userId && !migrationMissing && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      member.role === 'owner' ? 'メンバーに戻す' : 'オーナーにする'
+                    }
+                    disabled={member.role === 'owner' && ownerCount <= 1}
+                    onPress={() => changeRole(member, member.role === 'owner' ? 'member' : 'owner')}
+                    hitSlop={8}>
+                    <AppText
+                      variant="label"
+                      color={member.role === 'owner' && ownerCount <= 1 ? 'textTertiary' : 'primary'}>
+                      {member.role === 'owner' ? 'メンバーに戻す' : 'オーナーにする'}
+                    </AppText>
+                  </Pressable>
+                )}
                 {isOwner && member.user_id !== userId && (
                   <Pressable accessibilityRole="button" onPress={() => kick(member)} hitSlop={8}>
                     <AppText variant="label" color="danger">
@@ -246,6 +320,37 @@ export default function SpaceSettingsScreen() {
           <Card style={styles.card}>
             <SectionTitle icon="brush-outline" title="スペースの名前と見た目" />
             <TextField label="名前" value={name} onChangeText={setName} maxLength={30} />
+            {!migrationMissing && (
+              <View style={styles.photoRow}>
+                {space && (
+                  <SpaceBadge icon={icon} color={color} photoPath={space.icon_path} size={56} />
+                )}
+                <View style={styles.photoActions}>
+                  <Button
+                    title={space?.icon_path ? 'アイコン写真を変える' : 'アイコン写真を選ぶ'}
+                    icon="image-outline"
+                    variant="secondary"
+                    compact
+                    onPress={changeSpacePhoto}
+                    loading={busy === 'space-photo'}
+                  />
+                  {space?.icon_path && (
+                    <Button
+                      title="写真を外して記号に戻す"
+                      variant="ghost"
+                      compact
+                      onPress={removeSpacePhoto}
+                      loading={busy === 'space-photo'}
+                    />
+                  )}
+                </View>
+              </View>
+            )}
+            <AppText color="textSecondary" variant="small">
+              {space?.icon_path
+                ? 'いまは写真のアイコンです。下の記号と色は、写真を外したときに使われます。'
+                : '記号と色のアイコンです。写真にすることもできます。'}
+            </AppText>
             <SpaceAppearancePicker icon={icon} color={color} onChangeIcon={setIcon} onChangeColor={setColor} />
             <Button title="保存する" variant="secondary" onPress={saveAppearance} loading={busy === 'save'} />
           </Card>
@@ -281,4 +386,6 @@ const styles = StyleSheet.create({
   code: { fontSize: 28, lineHeight: 36, letterSpacing: 6, textAlign: 'center' },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56 },
   flex: { flex: 1 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  photoActions: { flex: 1, gap: Spacing.two },
 });

@@ -211,7 +211,7 @@ function GroupRow({ summary }: { summary: ConversationSummary }) {
   return (
     <Card onPress={() => openChat(spaceId, summary.conversation_id)}>
       <View style={styles.row}>
-        <SpaceBadge icon={space.icon} color={space.color} size={48} />
+        <SpaceBadge icon={space.icon} color={space.color} photoPath={space.icon_path} size={48} />
         <RowBody
           title={`${space.name}（${members.length}）`}
           subtitle={preview(summary, true)}

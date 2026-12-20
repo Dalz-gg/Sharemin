@@ -183,7 +183,7 @@ export default function SpaceHomeTab() {
       <FadeInView index={0}>
         <Greeting
           name={memberName(userId)}
-          members={members.map((m) => ({ id: m.user_id, name: m.profile?.display_name || '名前なし' }))}
+          members={members.map((m) => ({ id: m.user_id, name: memberName(m.user_id) }))}
           onPressMembers={openSettings}
         />
       </FadeInView>

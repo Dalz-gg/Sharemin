@@ -1,7 +1,10 @@
+import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Radius, SpaceTones } from '@/constants/theme';
 import { useFontNames } from '@/hooks/use-theme';
+import { useIconUrls } from '@/lib/icons';
+import { useSpaceOptional } from '@/lib/space-context';
 
 /** ユーザーごとに決まった色（いつも同じ人は同じ色になる） */
 export function memberTone(userId: string | null): string {
@@ -11,11 +14,40 @@ export function memberTone(userId: string | null): string {
   return SpaceTones[hash % SpaceTones.length].color;
 }
 
-/** メンバーのアイコン（丸の中に名前の 1 文字目を、その人の色で表示する） */
-export function MemberAvatar({ userId, name, size = 44 }: { userId: string | null; name: string; size?: number }) {
+/**
+ * メンバーのアイコン。
+ * そのスペースでのアイコン写真があれば丸い写真、なければ丸の中に名前の 1 文字目をその人の色で表示する。
+ * 写真はスペースの中では自動で引く（photoPath を渡すとそちらを優先する）。
+ */
+export function MemberAvatar({
+  userId,
+  name,
+  size = 44,
+  photoPath,
+}: {
+  userId: string | null;
+  name: string;
+  size?: number;
+  photoPath?: string | null;
+}) {
   const tone = memberTone(userId);
   const fonts = useFontNames();
+  const space = useSpaceOptional();
+  const path = photoPath !== undefined ? photoPath : space?.memberAvatarPath(userId);
+  const urls = useIconUrls([path]);
+  const url = path ? urls[path] : undefined;
   const initial = Array.from(name.trim())[0] ?? '?';
+
+  if (url) {
+    return (
+      <Image
+        accessible={false}
+        source={{ uri: url }}
+        contentFit="cover"
+        style={[styles.photo, { width: size, height: size, borderColor: `${tone}80` }]}
+      />
+    );
+  }
   return (
     <View
       accessible={false}
@@ -32,4 +64,5 @@ export function MemberAvatar({ userId, name, size = 44 }: { userId: string | nul
 
 const styles = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center', borderRadius: Radius.round, borderWidth: StyleSheet.hairlineWidth },
+  photo: { borderRadius: Radius.round, borderWidth: StyleSheet.hairlineWidth },
 });

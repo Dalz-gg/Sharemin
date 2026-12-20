@@ -19,10 +19,24 @@ export function openSpace(spaceId: string) {
 
 /** 設定の中の「スペース」のまとまり（切り替え・作る・参加） */
 export function SpaceSwitcher() {
+  return <SpaceSwitchList currentId={readLastSpaceId()} showActions />;
+}
+
+/**
+ * スペースの切り替えリスト（2人用・グループに分けて並べる）。
+ * showActions のときだけ「作る・コードで参加」も出す（スペースの外の設定用）。
+ * スペースの中の左上からは、切り替えだけの画面として使う。
+ */
+export function SpaceSwitchList({
+  currentId,
+  showActions = false,
+}: {
+  currentId: string | null;
+  showActions?: boolean;
+}) {
   const theme = useTheme();
   const [spaces, setSpaces] = useState<Space[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const currentId = readLastSpaceId();
 
   useFocusEffect(
     useCallback(() => {
@@ -38,7 +52,9 @@ export function SpaceSwitcher() {
       <ErrorText message={error} />
       {spaces?.length === 0 && (
         <AppText color="textSecondary">
-          まだスペースがありません。スペースを作って友達を招待するか、招待コードで参加しましょう。
+          {showActions
+            ? 'まだスペースがありません。スペースを作って友達を招待するか、招待コードで参加しましょう。'
+            : 'ほかに参加しているスペースはありません。'}
         </AppText>
       )}
       {SpaceKindOrder.map((kind) => {
@@ -59,7 +75,7 @@ export function SpaceSwitcher() {
                   <Card
                     onPress={() => openSpace(space.id)}
                     style={[styles.row, current && { borderColor: theme.primary, backgroundColor: theme.primarySoft }]}>
-                    <SpaceBadge icon={space.icon} color={space.color} size={38} />
+                    <SpaceBadge icon={space.icon} color={space.color} photoPath={space.icon_path} size={38} />
                     <AppText variant="heading" style={styles.flex} numberOfLines={1}>
                       {space.name}
                     </AppText>
@@ -77,6 +93,7 @@ export function SpaceSwitcher() {
           </View>
         );
       })}
+      {showActions && (
       <View style={styles.actions}>
         <View style={styles.flex}>
           <Button title="作る" icon="add" compact onPress={() => router.push('/new-space')} />
@@ -91,6 +108,7 @@ export function SpaceSwitcher() {
           />
         </View>
       </View>
+      )}
     </Card>
   );
 }

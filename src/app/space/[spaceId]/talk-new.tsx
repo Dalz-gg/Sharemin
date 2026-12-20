@@ -10,6 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { toMessage } from '@/lib/errors';
 import { useSpace } from '@/lib/space-context';
+import { memberDisplayName } from '@/lib/spaces';
 import { getOrCreateDm } from '@/lib/talk';
 
 /** 新しいトーク：話しかけるメンバーを選ぶ画面 */
@@ -56,7 +57,7 @@ export default function NewTalkScreen() {
       <ErrorText message={error} />
       <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         {others.map((member, index) => {
-          const name = member.profile?.display_name || '名前なし';
+          const name = memberDisplayName(member);
           return (
             <FadeInView
               key={member.user_id}

@@ -47,6 +47,8 @@ function SpaceStack() {
     <Stack screenOptions={screenOptions}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="settings" options={{ title: 'スペース設定' }} />
+      <Stack.Screen name="switch" options={{ title: 'スペースを切り替える' }} />
+      <Stack.Screen name="my-settings" options={{ title: '自分の設定' }} />
       <Stack.Screen name="wish/[wishId]" options={{ title: '' }} />
       <Stack.Screen name="wish-form" options={modalScreenOptions} />
       <Stack.Screen name="event-form" options={modalScreenOptions} />

@@ -33,7 +33,10 @@ iPhone・Android・Web の 3 つに、1 つのコードで対応しています�
   - 写真は自動で小さくしてから保存（通信量の節約）。スペースのメンバーだけが見られます
   - いいね・コメント・説明文、アルバムの表紙を選ぶ
 - 友達が追加・変更したものは、自分の画面にもすぐ反映される（リアルタイム）
-- 設定：表示名、カラーテーマ（5 色）、明るさ（自動・ライト・ダーク）、ログアウト
+- **設定**（ホームの上の部分から）
+  - 左上のスペースの名前：スペースの切り替えだけ
+  - 右上の人のアイコン：自分の設定。そのスペースでの名前とアイコン写真（スペースごとに変えられます。未設定なら全体の表示名）、アカウント（メール・ログアウト）、カラーテーマ、書体
+  - その左の設定ボタン：スペース設定。スペースの種類、メンバーと権限（オーナー／メンバー。オーナーが変更できます）、スペースの名前とアイコン（記号＋色、または写真）
 
 ## 最新版に更新するとき
 
@@ -60,6 +63,8 @@ npm install
 5. アプリを起動し直す（`npx expo start`）
 
 この SQL を実行するまでは、やりたいことの一覧は今までどおり見られますが、やりたい度とコメントは使えません（画面にその案内が出ます）。
+
+**設定まわりの再編（`0015_space_profiles_icons.sql`）を使うとき**も、同じ順番でこの SQL を 1 回だけ実行してください。この SQL を実行するまでは、アプリは今までどおり動きますが、スペースごとの名前・アイコン写真と、権限の変更は使えません（設定画面にその案内が出ます）。
 
 ## 準備（Windows）
 
@@ -105,7 +110,7 @@ npm install
    - Region（地域）は **Northeast Asia (Tokyo)** を選ぶ
    - Database Password は自分だけが分かる場所に保存する（アプリには書きません）
 2. 左のメニューの **SQL Editor** を開き、このリポジトリの `supabase/migrations/` にある SQL を
-   **番号順に**（`0001_foundation.sql` → `0002_lists.sql` → `0003_events.sql` → `0004_documents.sql` → `0005_talk.sql` → `0006_albums.sql` → `0007_lists_v2.sql` → `0008_notes_board.sql` → `0009_space_kind.sql` → `0010_wish_photos.sql` → `0011_diary_social.sql` → `0012_talk_v2.sql` → `0013_diary_reactions.sql` → `0014_wish_ratings_comments.sql`）1 つずつ、中身をすべて貼り付けて **Run** を押す
+   **番号順に**（`0001_foundation.sql` → `0002_lists.sql` → `0003_events.sql` → `0004_documents.sql` → `0005_talk.sql` → `0006_albums.sql` → `0007_lists_v2.sql` → `0008_notes_board.sql` → `0009_space_kind.sql` → `0010_wish_photos.sql` → `0011_diary_social.sql` → `0012_talk_v2.sql` → `0013_diary_reactions.sql` → `0014_wish_ratings_comments.sql` → `0015_space_profiles_icons.sql`）1 つずつ、中身をすべて貼り付けて **Run** を押す
    （「Success」と出れば OK。テーブルと権限ルール、リアルタイム配信、写真の保存場所（Storage の `photos`）ができます）
 3. **開発中だけのおすすめ設定**：Authentication → Sign In / Providers → Email の
    **Confirm email** をオフにする。オフにすると、登録してすぐログインできます
@@ -188,7 +193,7 @@ src/
     index.tsx          スペース一覧
     new-space.tsx      スペースを作る
     join.tsx           招待コードで参加
-    profile.tsx        設定（プロフィール・テーマ）
+    profile.tsx        スペースの外の設定（スペースがまだ無いとき）
     space/[spaceId]/
       (tabs)/          スペースの中の 5 つのタブ
       wish/[wishId].tsx やりたいことの詳細（表紙・地図・完了）
@@ -200,7 +205,9 @@ src/
       albums.tsx       アルバム一覧
       album/[albumId].tsx アルバムの中身・写真の追加
       photo/[photoId].tsx 写真（いいね・コメント）
-      settings.tsx     スペース設定（招待・メンバー）
+      settings.tsx     スペース設定（種類・メンバー・権限・名前とアイコン）
+      switch.tsx       スペースの切り替えだけ
+      my-settings.tsx  自分の設定（そのスペースでの名前・写真、アカウント、テーマ、書体）
   components/ui.tsx    ボタンや入力欄などの共通部品（デザインはここで統一）
   constants/theme.ts   カラーテーマ・フォント・アイコン・余白
   lib/                 Supabase との通信、ログイン状態など
