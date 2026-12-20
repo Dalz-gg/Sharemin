@@ -197,6 +197,7 @@ const styles = StyleSheet.create({
     minWidth: 52,
   },
   badge: {
+    borderRadius: Radius.pill,
     position: 'absolute',
     right: -4,
     bottom: -4,

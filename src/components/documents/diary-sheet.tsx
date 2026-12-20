@@ -216,7 +216,7 @@ export function DiarySheet({
             styles.sheet,
             {
               backgroundColor: theme.background,
-              borderColor: theme.line,
+              borderColor: theme.border,
               paddingBottom: insets.bottom + Spacing.two,
             },
           ]}>

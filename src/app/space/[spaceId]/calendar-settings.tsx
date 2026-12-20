@@ -14,7 +14,7 @@ import {
   SegmentedControl,
   type IconName,
 } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Radius } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import {
   CalendarColorChoices,
@@ -177,7 +177,7 @@ export default function CalendarSettingsScreen() {
           onChange={(textSize) => updateCalendarSettings({ textSize })}
         />
         {/* 見本 */}
-        <View style={[styles.preview, { borderColor: theme.line }]}>
+        <View style={[styles.preview, { borderColor: theme.border }]}>
           {[
             { day: 13, color: settings.colorWeekends ? weekend.saturday : theme.text, key: settings.eventColor, title: '映画' },
             { day: 14, color: settings.colorWeekends ? weekend.sunday : theme.text, key: settings.anniversaryColor, title: '誕生日' },
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  swatchRing: { borderWidth: 2, padding: 2 },
+  swatchRing: { borderRadius: Radius.round, borderWidth: 2, padding: 2 },
   swatch: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   swatchSmall: { width: 14, height: 14 },
   preview: {
@@ -471,7 +471,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   previewCell: { flex: 1, alignItems: 'center', gap: 2, padding: Spacing.two, borderLeftWidth: StyleSheet.hairlineWidth },
-  previewChip: { alignSelf: 'stretch', borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 3, overflow: 'hidden' },
+  previewChip: { borderRadius: Radius.small, alignSelf: 'stretch', borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 3, overflow: 'hidden' },
   denied: { gap: Spacing.two },
   calendarList: { gap: Spacing.one },
   calendarRow: {

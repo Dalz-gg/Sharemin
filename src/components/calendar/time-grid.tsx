@@ -6,7 +6,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInsta
 
 import { PressableScale } from '@/components/motion';
 import { AppText, Stamp } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Radius } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { type CalendarEntry, isTimedSingleDay } from '@/lib/calendar-entries';
 import { type CalendarSettings, HourHeights, TextScale } from '@/lib/calendar-settings';
@@ -83,7 +83,7 @@ export function TimeGrid({
     <View style={styles.flex}>
       {/* 日付の見出し（7 日のときは上の週の帯で分かるので省く） */}
       {!many && (
-        <View style={[styles.headRow, { borderColor: theme.line }]}>
+        <View style={[styles.headRow, { borderColor: theme.border }]}>
           <View style={{ width: GUTTER }} />
           {columns.map(({ day, key }) => {
             const isToday = key === today;
@@ -125,7 +125,7 @@ export function TimeGrid({
 
       {/* 終日の予定・記念日・やりたいこと */}
       {hasAllDay && (
-        <View style={[styles.allDayRow, { borderColor: theme.line }]}>
+        <View style={[styles.allDayRow, { borderColor: theme.border }]}>
           <View style={[styles.gutterLabel, { width: GUTTER }]}>
             <AppText variant="small" color="textSecondary" style={{ fontSize: 10 * scale }}>
               終日
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
   dayColumn: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
   hourCell: { borderTopWidth: StyleSheet.hairlineWidth },
   block: { position: 'absolute', paddingHorizontal: 1.5, paddingTop: 1 },
-  blockInner: { flex: 1, overflow: 'hidden', flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth },
+  blockInner: { borderRadius: Radius.small, flex: 1, overflow: 'hidden', flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth },
   blockText: { flex: 1, paddingHorizontal: 4, paddingVertical: 2, gap: 1 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   nowLine: { position: 'absolute', left: 0, right: 0, height: 1.5 },

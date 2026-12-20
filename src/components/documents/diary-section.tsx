@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MemberAvatar } from '@/components/member-avatar';
 import { MoodMark } from '@/components/mood-mark';
 import { AppText, EmptyState, ErrorText, Icon, type IconName } from '@/components/ui';
-import { hardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme, useTypography } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import {
@@ -388,7 +388,7 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
             accessibilityLabel="日記をさがす"
             onPress={() => setPanel('search')}
             scaleTo={0.92}
-            style={[styles.fab, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+            style={[styles.fab, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Icon name="search" size={24} />
           </PressableScale>
         </PopIn>
@@ -398,7 +398,7 @@ export function DiarySection({ docs, reload }: { docs: Document[]; reload?: () =
             accessibilityLabel="今日の日記を書く"
             onPress={writeToday}
             scaleTo={0.92}
-            style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+            style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.primary }]}>
             <Icon name="add" size={32} color="onPrimary" />
           </PressableScale>
         </PopIn>
@@ -601,7 +601,7 @@ function MoodCalendar({
           </View>
         )}
 
-        <View style={[styles.summary, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+        <View style={[styles.summary, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           {top ? (
             <MoodMark mood={top.mood} size={34} />
           ) : (
@@ -662,7 +662,7 @@ function ListPanel({
             styles.panel,
             {
               backgroundColor: theme.background,
-              borderColor: theme.line,
+              borderColor: theme.border,
               paddingBottom: insets.bottom + Spacing.three,
             },
           ]}>
@@ -803,6 +803,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.two,
   },
   summary: {
+    borderRadius: Radius.large,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
@@ -836,6 +837,7 @@ const styles = StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: Radius.round },
   hint: { textAlign: 'center', marginTop: Spacing.three },
   fab: {
+    borderRadius: Radius.round,
     width: 60,
     height: 60,
     borderWidth: 1.5,

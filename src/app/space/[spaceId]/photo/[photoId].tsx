@@ -28,7 +28,7 @@ import {
   SectionTitle,
   TextField,
 } from '@/components/ui';
-import { hardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, Radius } from '@/constants/theme';
 import { useTheme, useTypography } from '@/hooks/use-theme';
 import {
   addComment,
@@ -245,7 +245,7 @@ export default function PhotoScreen() {
       />
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
-        <View style={[styles.stage, { height: imageHeight, backgroundColor: theme.surfaceMuted, borderBottomColor: theme.line }]}>
+        <View style={[styles.stage, { height: imageHeight, backgroundColor: theme.surfaceMuted, borderBottomColor: theme.border }]}>
           <StoredImage
             path={photo.storage_path}
             url={urls[photo.storage_path]}
@@ -331,9 +331,8 @@ export default function PhotoScreen() {
                 styles.likeButton,
                 {
                   backgroundColor: liked ? theme.primarySoft : theme.surface,
-                  borderColor: liked ? theme.primary : theme.line,
+                  borderColor: liked ? theme.primary : theme.border,
                 },
-                hardShadow(theme.shadow, 2),
               ]}>
               {/* いいねしたら、ハートがぽんっと出る（key を変えて動きをやり直す） */}
               {liked ? (
@@ -381,7 +380,7 @@ export default function PhotoScreen() {
             return (
               <FadeInView key={comment.id} index={i} style={styles.comment}>
                 <MemberAvatar userId={comment.user_id} name={memberName(comment.user_id)} size={32} />
-                <View style={[styles.commentBody, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+                <View style={[styles.commentBody, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <View style={styles.commentHead}>
                     <AppText variant="label">{mine ? '自分' : memberName(comment.user_id)}</AppText>
                     <AppText variant="meta" color="textTertiary">
@@ -412,7 +411,7 @@ export default function PhotoScreen() {
           styles.composer,
           {
             backgroundColor: theme.background,
-            borderTopColor: theme.line,
+            borderTopColor: theme.border,
             paddingBottom: Math.max(insets.bottom, Spacing.two) + Spacing.one,
           },
         ]}>
@@ -429,7 +428,7 @@ export default function PhotoScreen() {
             style={[
               styles.composerInput,
               type.body,
-              { color: theme.text, backgroundColor: theme.surface, borderColor: theme.line },
+              { color: theme.text, backgroundColor: theme.surface, borderColor: theme.border },
             ]}
           />
           <PressableScale
@@ -440,7 +439,7 @@ export default function PhotoScreen() {
             scaleTo={0.9}
             style={[
               styles.sendButton,
-              { backgroundColor: theme.primary, borderColor: theme.line, opacity: !draft.trim() || sending ? 0.4 : 1 },
+              { backgroundColor: theme.primary, borderColor: theme.primary, opacity: !draft.trim() || sending ? 0.4 : 1 },
             ]}>
             <Icon name="arrow-up" size={20} color="onPrimary" />
           </PressableScale>
@@ -481,6 +480,7 @@ const styles = StyleSheet.create({
   captionEdit: { gap: Spacing.two },
   addCaption: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   likeButton: {
+    borderRadius: Radius.pill,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one,
@@ -490,6 +490,7 @@ const styles = StyleSheet.create({
   },
   comment: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
   commentBody: {
+    borderRadius: Radius.bubble,
     flex: 1,
     gap: Spacing.half,
     padding: Spacing.two,
@@ -520,6 +521,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   composerInput: {
+    borderRadius: 22,
     flex: 1,
     outlineStyle: 'solid',
     outlineWidth: 0,
@@ -527,5 +529,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: Spacing.three,
   },
-  sendButton: { width: 44, height: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  sendButton: { borderRadius: Radius.round, width: 44, height: 44, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });

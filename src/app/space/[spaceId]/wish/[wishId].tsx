@@ -23,7 +23,7 @@ import {
   Stamp,
   type IconName,
 } from '@/components/ui';
-import { hardShadow, Spacing } from '@/constants/theme';
+import { Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toMessage } from '@/lib/errors';
 import { syncListReminders } from '@/lib/list-reminders';
@@ -127,12 +127,12 @@ export default function WishScreen() {
       />
 
       {/* 写真（1 枚目が表紙。下の小さい写真を押すと大きく見られる） */}
-      <View style={[styles.hero, { borderColor: theme.line }, hardShadow(theme.shadow)]}>
+      <View style={[styles.hero, { borderColor: theme.border }]}>
         <Animated.View key={heroPath ?? 'none'} entering={enterFade()} style={StyleSheet.absoluteFill}>
           <WishCover wish={{ category: wish.category, cover_path: heroPath }} url={heroUrl} iconSize={56} />
         </Animated.View>
         {photos.length > 1 && (
-          <View style={[styles.count, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+          <View style={[styles.count, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <AppText variant="meta">
               {String(Math.max(1, photos.findIndex((p) => p.path === heroPath) + 1)).padStart(2, '0')} /{' '}
               {String(photos.length).padStart(2, '0')}
@@ -154,7 +154,7 @@ export default function WishScreen() {
                 onPress={() => setSelected(photo.path)}
                 style={[
                   styles.thumb,
-                  { borderColor: active ? theme.primary : theme.line, backgroundColor: theme.surfaceMuted },
+                  { borderColor: active ? theme.primary : theme.border, backgroundColor: theme.surfaceMuted },
                   active && { borderWidth: 2 },
                 ]}>
                 {urls[photo.path] && (
@@ -285,8 +285,9 @@ export default function WishScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { width: '100%', aspectRatio: 16 / 9, borderWidth: 1, overflow: 'hidden' },
+  hero: { borderRadius: Radius.large, width: '100%', aspectRatio: 16 / 9, borderWidth: 1, overflow: 'hidden' },
   count: {
+    borderRadius: Radius.pill,
     position: 'absolute',
     right: Spacing.two,
     bottom: Spacing.two,
@@ -297,7 +298,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   thumbs: { gap: Spacing.two },
-  thumb: { width: 64, height: 64, borderWidth: 1, overflow: 'hidden' },
+  thumb: { borderRadius: Radius.small, width: 64, height: 64, borderWidth: 1, overflow: 'hidden' },
   headline: { gap: Spacing.two },
   chips: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

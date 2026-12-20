@@ -53,7 +53,7 @@ export function DateField({ label, value, onChange }: Props) {
         <Pressable
           accessibilityRole="button"
           onPress={press}
-          style={[styles.box, { backgroundColor: theme.surface, borderColor: open ? theme.line : theme.border }]}>
+          style={[styles.box, { backgroundColor: theme.surface, borderColor: open ? theme.primary : theme.border }]}>
           <Icon name="calendar-outline" size={18} color={value ? 'primary' : 'textTertiary'} />
           <AppText color={value ? 'text' : 'textTertiary'}>{value ? formatDate(value) : '日付を選ぶ'}</AppText>
         </Pressable>

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '@/components/motion';
 import { SCRIM } from '@/components/photo-grid';
 import { AppText, Icon, type IconName } from '@/components/ui';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type DropdownOption<T extends string> = { value: T; label: string; icon?: IconName; count?: number };
@@ -36,7 +36,7 @@ export function Dropdown<T extends string>({
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title}
         onPress={() => setOpen(true)}
-        style={[styles.trigger, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        style={[styles.trigger, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         {current?.icon && <Icon name={current.icon} size={16} color="primary" />}
         <AppText variant="label" numberOfLines={1} style={styles.shrink}>
           {current?.label}
@@ -49,10 +49,10 @@ export function Dropdown<T extends string>({
           <Pressable
             style={[
               styles.sheet,
-              { backgroundColor: theme.surface, borderTopColor: theme.line, paddingBottom: Math.max(insets.bottom, Spacing.three) },
+              { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: Math.max(insets.bottom, Spacing.three) },
             ]}
             onPress={() => undefined}>
-            <View style={[styles.sheetTitle, { borderBottomColor: theme.line }]}>
+            <View style={[styles.sheetTitle, { borderBottomColor: theme.border }]}>
               <AppText variant="title">{title}</AppText>
             </View>
             <ScrollView style={styles.options}>
@@ -94,6 +94,7 @@ export function Dropdown<T extends string>({
 
 const styles = StyleSheet.create({
   trigger: {
+    borderRadius: Radius.medium,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.one + 2,

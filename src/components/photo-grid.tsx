@@ -5,7 +5,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { AppText } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePhotoUrls, type Photo } from '@/lib/albums';
 
@@ -78,7 +78,7 @@ export function PhotoGrid({
               <StoredImage
                 path={photo.thumb_path}
                 url={urls[photo.thumb_path]}
-                style={[styles.tile, { width: size, height: size, borderColor: theme.line }]}
+                style={[styles.tile, { width: size, height: size, borderColor: theme.border }]}
                 label={photo.caption}
               />
               {!!likeCounts?.[photo.id] && <LikeBadge count={likeCounts[photo.id]} />}
@@ -103,7 +103,7 @@ function LikeBadge({ count }: { count: number }) {
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   // 写真は角を丸めず、墨の細い枠で囲む
-  tile: { borderWidth: StyleSheet.hairlineWidth },
+  tile: { borderRadius: Radius.small, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
   badge: {
     position: 'absolute',
     right: Spacing.one,

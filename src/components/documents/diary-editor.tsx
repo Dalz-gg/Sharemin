@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MoodPicker } from '@/components/mood-mark';
 import { AppText, ErrorText, Icon, SectionTitle } from '@/components/ui';
-import { hardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme, useTypography } from '@/hooks/use-theme';
 import { usePhotoUrls } from '@/lib/albums';
 import { useUserId } from '@/lib/auth';
@@ -123,14 +123,14 @@ export function DiaryEditor({ doc, date }: { doc: Document | null; date: string 
       />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.inner}>
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <AppText variant="heading" style={styles.center}>
               今日はどんな一日でしたか？
             </AppText>
             <MoodPicker value={mood} onChange={setMood} />
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <SectionTitle title="日記" />
             <TextInput
               value={body}
@@ -156,7 +156,7 @@ export function DiaryEditor({ doc, date }: { doc: Document | null; date: string 
             </AppText>
           </View>
 
-          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+          <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <SectionTitle title="写真" />
             <View style={styles.photoRow}>
               {photos.map((photo, i) => {
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.one },
   scroll: { flexGrow: 1 },
   inner: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', padding: Spacing.three, gap: Spacing.three },
-  card: { borderWidth: 1.5, padding: Spacing.four - 4, gap: Spacing.three },
+  card: { borderRadius: Radius.large, borderWidth: 1.5, padding: Spacing.four - 4, gap: Spacing.three },
   input: {
     minHeight: 110,
     borderWidth: 1.5,
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   photoRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   photo: { width: 84, height: 84, borderRadius: Radius.medium, overflow: 'hidden' },
-  addPhoto: { borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  addPhoto: { borderRadius: Radius.medium, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', gap: 2 },
   removePhoto: {
     position: 'absolute',
     top: 4,

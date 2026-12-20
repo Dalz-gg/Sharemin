@@ -10,7 +10,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { MemberAvatar } from '@/components/member-avatar';
 import { AppText, Card, EmptyState, Icon, SectionTitle } from '@/components/ui';
-import { hardShadow, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme, useTypography } from '@/hooks/use-theme';
 import { DocumentKinds, formatUpdated, type Document } from '@/lib/documents';
 import { memoLastEditor, splitMemoText } from '@/lib/memos';
@@ -33,7 +33,7 @@ export function MemoSection({ docs }: { docs: Document[] }) {
   return (
     <View style={styles.root}>
       <ScrollView style={styles.flex} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <View style={[styles.search, { backgroundColor: theme.surface, borderColor: theme.line }]}>
+        <View style={[styles.search, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Icon name="search" size={18} color="textTertiary" />
           <TextInput
             value={query}
@@ -79,7 +79,7 @@ export function MemoSection({ docs }: { docs: Document[] }) {
           accessibilityLabel="新しいメモ"
           onPress={() => open('new')}
           scaleTo={0.92}
-          style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+          style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.primary }]}>
           <Icon name="create-outline" size={28} color="onPrimary" />
         </PressableScale>
       </PopIn>
@@ -189,6 +189,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: 2 },
   fabWrap: { position: 'absolute', right: 0, bottom: Spacing.three },
   fab: {
+    borderRadius: Radius.round,
     width: 58,
     height: 58,
     borderWidth: 1.5,

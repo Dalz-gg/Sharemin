@@ -77,7 +77,7 @@ export function WeekStrip({
                 style={[
                   styles.box,
                   { width: size, height: size },
-                  (isSelected || isToday) && { borderWidth: 1.5, borderColor: isToday ? theme.primary : theme.line },
+                  (isSelected || isToday) && { borderWidth: 1.5, borderColor: isToday ? theme.primary : theme.border },
                 ]}>
                 <AppText
                   style={[

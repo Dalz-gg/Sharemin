@@ -17,7 +17,7 @@ import {
   Tape,
   TextField,
 } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Radius } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
@@ -158,7 +158,7 @@ export default function SpaceSettingsScreen() {
           ) : invite ? (
             <>
               {/* コードを作り直したときも、ぽんっと出す */}
-              <PopIn key={invite.code} style={[styles.codeBox, { backgroundColor: theme.background, borderColor: theme.line }]}>
+              <PopIn key={invite.code} style={[styles.codeBox, { backgroundColor: theme.background, borderColor: theme.border }]}>
                 <AppText variant="meta" color="textSecondary" style={styles.codeLabel}>
                   INVITE CODE
                 </AppText>
@@ -278,7 +278,7 @@ export default function SpaceSettingsScreen() {
 
 const styles = StyleSheet.create({
   card: { gap: Spacing.three },
-  codeBox: { borderWidth: 1, borderStyle: 'dashed', paddingVertical: Spacing.three, gap: Spacing.one },
+  codeBox: { borderRadius: Radius.large, borderWidth: 1, borderStyle: 'dashed', paddingVertical: Spacing.three, gap: Spacing.one },
   codeLabel: { textAlign: 'center' },
   code: { fontSize: 28, lineHeight: 36, letterSpacing: 6, textAlign: 'center' },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 56 },

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, View } from 'react-native';
 
-import { hardShadow, SpaceIcons, SpaceTones, Spacing, type SpaceIconKey } from '@/constants/theme';
+import { SpaceIcons, SpaceTones, Spacing, type SpaceIconKey, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { PopIn, PressableScale } from './motion';
@@ -43,9 +43,8 @@ export function SpaceAppearancePicker({
                 styles.iconChoice,
                 {
                   backgroundColor: selected ? `${color}22` : theme.surface,
-                  borderColor: selected ? theme.line : theme.border,
+                  borderColor: selected ? theme.primary : theme.border,
                 },
-                selected && hardShadow(theme.shadow, 2),
               ]}>
               <Ionicons name={SpaceIcons[key]} size={22} color={selected ? color : theme.textSecondary} />
             </PressableScale>
@@ -67,7 +66,7 @@ export function SpaceAppearancePicker({
               accessibilityState={{ selected }}
               onPress={() => onChangeColor(tone.color)}
               scaleTo={0.9}
-              style={[styles.colorRing, { borderColor: selected ? theme.line : 'transparent' }]}>
+              style={[styles.colorRing, { borderColor: selected ? theme.primary : 'transparent' }]}>
               <View style={[styles.colorDot, { backgroundColor: tone.color }]}>
                 {selected && (
                   <PopIn>
@@ -87,6 +86,7 @@ const styles = StyleSheet.create({
   container: { gap: Spacing.two },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginBottom: Spacing.two },
   iconChoice: {
+    borderRadius: Radius.medium,
     width: 48,
     height: 48,
     borderWidth: 1,
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // 色は四角い色見本。選んだものは墨の枠で囲む
-  colorRing: { padding: 3, borderWidth: 1.5 },
+  colorRing: { borderRadius: Radius.round, padding: 3, borderWidth: 1.5 },
   colorDot: {
     width: 34,
     height: 34,

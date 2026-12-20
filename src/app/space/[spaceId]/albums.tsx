@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { FadeInView, PressableScale } from '@/components/motion';
 import { StoredImage } from '@/components/photo-grid';
 import { AppText, Button, EmptyState, ErrorText, Icon, IconButton, Loading, Screen } from '@/components/ui';
-import { hardShadow, Spacing } from '@/constants/theme';
+import { Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchAlbums, formatDotDate, subscribeToSpaceAlbums, usePhotoUrls, type AlbumSummary } from '@/lib/albums';
 import { toMessage } from '@/lib/errors';
@@ -104,8 +104,7 @@ function AlbumCard({
       onPress={onPress}
       style={[
         styles.card,
-        { width, backgroundColor: theme.surface, borderColor: theme.line, transform: [{ rotate: TILTS[index % TILTS.length] }] },
-        hardShadow(theme.shadow, 3),
+        { width, backgroundColor: theme.surface, borderColor: theme.border, transform: [{ rotate: TILTS[index % TILTS.length] }] },
       ]}>
       {album.cover_thumb_path ? (
         <StoredImage path={album.cover_thumb_path} url={url} style={{ width: imageSize, height: imageSize }} />
@@ -138,7 +137,7 @@ const FRAME = Spacing.one;
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three, paddingTop: Spacing.one },
-  card: { borderWidth: 1, padding: FRAME },
+  card: { borderRadius: Radius.large, overflow: 'hidden', borderWidth: 1, padding: FRAME },
   emptyCover: { alignItems: 'center', justifyContent: 'center' },
   cardText: { paddingTop: Spacing.two, paddingHorizontal: Spacing.one, paddingBottom: Spacing.one, gap: Spacing.half },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.one, flexWrap: 'wrap' },

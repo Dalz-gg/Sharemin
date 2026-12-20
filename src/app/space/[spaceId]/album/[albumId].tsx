@@ -188,7 +188,7 @@ export default function AlbumScreen() {
               {progress.done} / {progress.total}
             </AppText>
           </View>
-          <View style={[styles.track, { backgroundColor: theme.surfaceMuted, borderColor: theme.line }]}>
+          <View style={[styles.track, { backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
             <View
               style={[
                 styles.bar,

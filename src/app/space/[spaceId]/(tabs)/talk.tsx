@@ -16,7 +16,7 @@ import {
   SectionTitle,
   SpaceBadge,
 } from '@/components/ui';
-import { hardShadow, Spacing } from '@/constants/theme';
+import { Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { toMessage } from '@/lib/errors';
@@ -228,7 +228,7 @@ function DmGroup({ dms }: { dms: ConversationSummary[] }) {
   const { spaceId, memberName } = useSpace();
   const preview = usePreview();
   return (
-    <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+    <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>
       {dms.map((dm, index) => (
         <FadeInView
           key={dm.conversation_id}
@@ -281,7 +281,7 @@ function RowBody({ title, subtitle, time, unread }: { title: string; subtitle: s
         {unread > 0 && (
           // 未読の数：四角い朱色の札
           <View
-            style={[styles.badge, { backgroundColor: theme.primary, borderColor: theme.line }]}
+            style={[styles.badge, { backgroundColor: theme.primary, borderColor: theme.primary }]}
             accessibilityLabel={`未読 ${unread}件`}>
             <AppText variant="meta" color="onPrimary" style={styles.badgeText}>
               {unread > 99 ? '99+' : unread}
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
   },
   // 紙の札：墨の細い枠とずらした影（行は細い線で区切る）
-  group: { borderWidth: 1 },
+  group: { borderRadius: Radius.large, borderWidth: 1 },
   body: { flex: 1, gap: 2 },
   line: {
     flexDirection: 'row',
@@ -310,6 +310,7 @@ const styles = StyleSheet.create({
   },
   flexShrink: { flexShrink: 1 },
   badge: {
+    borderRadius: Radius.pill,
     minWidth: 22,
     height: 22,
     borderWidth: 1,

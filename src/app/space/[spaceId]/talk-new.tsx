@@ -5,7 +5,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { MemberAvatar } from '@/components/member-avatar';
 import { FadeInView, PressableScale } from '@/components/motion';
 import { AppText, EmptyState, ErrorText, Icon, Screen } from '@/components/ui';
-import { hardShadow, Spacing } from '@/constants/theme';
+import { Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { toMessage } from '@/lib/errors';
@@ -55,7 +55,7 @@ export default function NewTalkScreen() {
       <AppText color="textSecondary">話しかけるメンバーを選んでください。2 人だけのトークになります。</AppText>
       <ErrorText message={error} />
       <View
-        style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+        style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         {others.map((member, index) => {
           const name = member.profile?.display_name || '名前なし';
           return (
@@ -95,7 +95,7 @@ export default function NewTalkScreen() {
 
 const styles = StyleSheet.create({
   // 紙の札：墨の細い枠とずらした影（行は細い線で区切る）
-  group: { borderWidth: 1 },
+  group: { borderRadius: Radius.large, borderWidth: 1 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

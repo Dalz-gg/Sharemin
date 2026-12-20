@@ -8,6 +8,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
+import { Radius } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { type CalendarEntry, entryDayKeys } from '@/lib/calendar-entries';
 import { type CalendarSettings, TextScale } from '@/lib/calendar-settings';
@@ -138,7 +139,7 @@ export function MonthView({
                         style={[
                           styles.dateBox,
                           { width: dateRow - 2, height: dateRow - 4 },
-                          isToday && { borderColor: theme.primary, borderWidth: 1.5 },
+                          isToday && { borderColor: theme.primary, borderWidth: 1.5, borderRadius: Radius.small },
                         ]}>
                         <AppText
                           style={[

@@ -11,7 +11,7 @@ import { WeekStrip } from '@/components/calendar/week-strip';
 import { YearView } from '@/components/calendar/year-view';
 import { Durations, enterFade, FadeInView } from '@/components/motion';
 import { AppText, Icon, SectionTitle, type IconName } from '@/components/ui';
-import { hardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, softShadow, Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { type CalendarEntry, fetchCalendarEntries, groupByDay } from '@/lib/calendar-entries';
 import {
@@ -71,7 +71,7 @@ export default function CalendarTab() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const settings = useCalendarSettings();
-  const { spaceId, space } = useSpace();
+  const { spaceId } = useSpace();
   const today = toDateKey(new Date());
   const { view, daysCount } = settings;
   const scale = TextScale[settings.textSize];
@@ -202,10 +202,9 @@ export default function CalendarTab() {
   function goBackLevel() {
     if (view === 'days') setView('month');
     else if (view === 'month') setView('year');
-    else router.dismissTo('/');
   }
 
-  const backLabel = view === 'days' ? `${month + 1}月` : view === 'month' ? `${year}年` : (space?.name ?? 'スペース');
+  const backLabel = view === 'days' ? `${month + 1}月` : `${year}年`;
   const selectedItems = byDay.get(selected) ?? [];
   const selectedHoliday = settings.showHolidays ? holidayNameByKey(selected) : null;
   /** いま見ている期間（変わったら、表示を入れ替える動きを出す） */
@@ -222,9 +221,14 @@ export default function CalendarTab() {
       <View style={styles.inner}>
         {/* 上のボタン：1 つ前に戻る ／ 表示の切り替え・検索・追加 */}
         <View style={styles.topBar}>
-          <InkBox>
-            <BoxButton icon="chevron-back" text={backLabel} label={`${backLabel}に戻る`} onPress={goBackLevel} />
-          </InkBox>
+          {/* 年の表示がいちばん上なので、そこでは戻るを出さない */}
+          {view === 'year' ? (
+            <View />
+          ) : (
+            <InkBox>
+              <BoxButton icon="chevron-back" text={backLabel} label={`${backLabel}に戻る`} onPress={goBackLevel} />
+            </InkBox>
+          )}
           <InkBox>
             <BoxButton icon="layers-outline" label="表示を切り替える" onPress={() => setMenuOpen(true)} />
             <BoxButton
@@ -367,8 +371,8 @@ export default function CalendarTab() {
             entering={enterFade()}
             style={[
               styles.menu,
-              { top: insets.top + 60, backgroundColor: theme.surface, borderColor: theme.line },
-              hardShadow(theme.shadow),
+              { top: insets.top + 60, backgroundColor: theme.surface, borderColor: theme.border },
+              softShadow(theme.shadow, 2),
             ]}>
             {MenuOptions.map((option) => {
               const current =
@@ -449,6 +453,7 @@ const styles = StyleSheet.create({
   },
   bottomRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },
   menu: {
+    borderRadius: Radius.large,
     position: 'absolute',
     right: Spacing.three,
     width: 210,

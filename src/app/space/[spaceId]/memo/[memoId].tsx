@@ -31,7 +31,7 @@ import MemoEditor, {
 import { MemberAvatar, memberTone } from '@/components/member-avatar';
 import { MemoTextColors } from '@/lib/memo-format';
 import { AppText, ErrorText, Icon, Loading, type IconName } from '@/components/ui';
-import { hardShadow, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, softShadow, Spacing } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
@@ -254,7 +254,7 @@ export default function MemoScreen() {
           }}
         />
         <View style={styles.flex} />
-        <View style={[styles.pill, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow, 3)]}>
+        <View style={[styles.pill, { backgroundColor: theme.surface, borderColor: theme.border }, softShadow(theme.shadow)]}>
           <PillButton icon="people-outline" label="参加者" onPress={() => setSheet('people')} badge={present.length} />
           <PillButton icon="share-outline" label="共有" onPress={shareMemo} />
           <PillButton icon="ellipsis-horizontal" label="その他" onPress={() => setSheet('more')} />
@@ -264,7 +264,7 @@ export default function MemoScreen() {
             accessibilityRole="button"
             accessibilityLabel="完了"
             onPress={done}
-            style={[styles.doneButton, { backgroundColor: theme.primary, borderColor: theme.line }, hardShadow(theme.shadow, 3)]}>
+            style={[styles.doneButton, { backgroundColor: theme.primary, borderColor: theme.primary }, softShadow(theme.shadow)]}>
             <Ionicons name="checkmark" size={28} color={theme.onPrimary} />
           </Pressable>
         )}
@@ -343,7 +343,7 @@ export default function MemoScreen() {
                 <FormatPanel format={format} run={run} onClose={() => setPanel(false)} />
               </FadeInView>
             )}
-            <View style={[styles.toolbar, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow, 3)]}>
+            <View style={[styles.toolbar, { backgroundColor: theme.surface, borderColor: theme.border }, softShadow(theme.shadow)]}>
               <ToolButton
                 label="Aa"
                 text
@@ -384,8 +384,9 @@ export default function MemoScreen() {
         <FadeInView
           style={[
             styles.toast,
-            { bottom: insets.bottom + Spacing.three, backgroundColor: theme.surface, borderColor: theme.line },
-          , hardShadow(theme.shadow)]}>
+            { bottom: insets.bottom + Spacing.three, backgroundColor: theme.surface, borderColor: theme.border },
+            softShadow(theme.shadow, 2),
+          ]}>
           <MemberAvatar userId={toast.by} name={memberName(toast.by)} size={30} />
           <View style={styles.flex}>
             <AppText variant="label">{`${memberName(toast.by)}さんが編集をしました。`}</AppText>
@@ -660,7 +661,7 @@ function FormatPanel({
   ];
   const groupStyle = [styles.group, { backgroundColor: theme.surfaceMuted }];
   return (
-    <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+    <View style={[styles.panel, { backgroundColor: theme.surface, borderColor: theme.border }, softShadow(theme.shadow, 2)]}>
       <View style={styles.panelHead}>
         <AppText variant="title" style={styles.flex}>
           フォーマット
@@ -669,7 +670,7 @@ function FormatPanel({
           accessibilityRole="button"
           accessibilityLabel="閉じる"
           onPress={onClose}
-          style={[styles.panelClose, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line }]}>
+          style={[styles.panelClose, { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }]}>
           <Ionicons name="close" size={22} color={theme.text} />
         </Pressable>
       </View>
@@ -802,7 +803,7 @@ function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () =
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityLabel="閉じる" style={styles.backdrop} onPress={onClose} />
       <View style={[styles.sheetWrap, { paddingTop: insets.top + 64 }]} pointerEvents="box-none">
-        <View style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.line }, hardShadow(theme.shadow)]}>
+        <View style={[styles.sheet, { backgroundColor: theme.background, borderColor: theme.border }, softShadow(theme.shadow, 2)]}>
           <ScrollView contentContainerStyle={styles.sheetContent}>{children}</ScrollView>
         </View>
       </View>
@@ -854,7 +855,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
-  circle: { width: 46, height: 46, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  circle: { borderRadius: Radius.round, width: 46, height: 46, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -876,7 +877,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   badgeText: { fontSize: 10 },
-  doneButton: { width: 46, height: 46, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  doneButton: { borderRadius: Radius.round, width: 46, height: 46, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -911,6 +912,7 @@ const styles = StyleSheet.create({
   },
   toolText: { fontSize: 18 },
   panel: {
+    borderRadius: Radius.large,
     borderWidth: 1,
     padding: Spacing.three,
     gap: Spacing.three,
@@ -944,7 +946,7 @@ const styles = StyleSheet.create({
   },
   backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheetWrap: { flex: 1, alignItems: 'center', paddingHorizontal: Spacing.three },
-  sheet: { width: '100%', maxWidth: 420, maxHeight: '80%', borderWidth: 1.5 },
+  sheet: { borderRadius: Radius.large, width: '100%', maxWidth: 420, maxHeight: '80%', borderWidth: 1.5 },
   sheetContent: { padding: Spacing.three, gap: Spacing.three },
   card: { borderWidth: 1, borderRadius: Radius.large, padding: Spacing.three, gap: Spacing.two + 2 },
   cardRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two + 2 },

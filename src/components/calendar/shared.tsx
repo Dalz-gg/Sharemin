@@ -8,7 +8,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { PressableScale } from '@/components/motion';
 import { AppText, Icon, Stamp, type IconName } from '@/components/ui';
-import { hardShadow, mix, Spacing } from '@/constants/theme';
+import { mix, softShadow, Spacing, Radius } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import type { CalendarEntry } from '@/lib/calendar-entries';
 import type { CalendarSettings } from '@/lib/calendar-settings';
@@ -102,8 +102,7 @@ export function InkBox({ children, style }: PropsWithChildren<{ style?: StylePro
     <View
       style={[
         styles.box,
-        { backgroundColor: theme.surface, borderColor: theme.line },
-        hardShadow(theme.shadow, 3),
+        { backgroundColor: theme.surface, borderColor: theme.border },
         style,
       ]}>
       {children}
@@ -147,7 +146,7 @@ export function AddSquare({ label, onPress }: { label: string; onPress: () => vo
       accessibilityLabel={label}
       onPress={onPress}
       scaleTo={0.9}
-      style={[styles.add, { backgroundColor: theme.primary, borderColor: theme.line }, hardShadow(theme.line, 3)]}>
+      style={[styles.add, { backgroundColor: theme.primary, borderColor: theme.primary }, softShadow(theme.shadow, 2)]}>
       <Icon name="add" size={28} color="onPrimary" />
     </PressableScale>
   );
@@ -328,6 +327,7 @@ export function EntryRow({
 const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   box: {
+    borderRadius: Radius.pill,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
@@ -341,8 +341,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two + 2,
     paddingVertical: Spacing.two,
   },
-  add: { width: 52, height: 52, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  entryPill: { overflow: 'hidden', paddingHorizontal: 3, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  add: { borderRadius: Radius.round, width: 52, height: 52, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  entryPill: { borderRadius: Radius.small, overflow: 'hidden', paddingHorizontal: 3, justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   dateColumn: { width: 48, alignItems: 'center' },
   line: {
     flexDirection: 'row',

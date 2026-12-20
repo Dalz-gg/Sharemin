@@ -8,7 +8,7 @@ import { memo, useId, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Line, LinearGradient, Polygon, Rect, Stop } from 'react-native-svg';
 
-import { hardShadow, mix } from '@/constants/theme';
+import { mix } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import {
   findLayout,
@@ -692,8 +692,7 @@ export function NotePageView({
 
   const frameStyle = [
     styles.page,
-    { width: W, height: H, backgroundColor: paper, borderColor: theme.line },
-    hardShadow(theme.shadow, W > 160 ? 4 : 2),
+    { width: W, height: H, backgroundColor: paper, borderColor: theme.border },
   ];
 
   return <View style={frameStyle}>{body}</View>;

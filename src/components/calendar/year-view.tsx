@@ -42,7 +42,7 @@ export function YearView({
               accessibilityLabel={`${month + 1}月を開く`}
               onPress={() => onPressMonth(month)}
               style={({ pressed }) => [styles.month, pressed && { backgroundColor: theme.surfaceMuted }]}>
-              <View style={[styles.monthHead, { borderBottomColor: theme.line }]}>
+              <View style={[styles.monthHead, { borderBottomColor: theme.border }]}>
                 <AppText variant="title" style={[styles.monthTitle, { color: isThisMonth ? theme.primary : theme.text }]}>
                   {`${month + 1}月`}
                 </AppText>

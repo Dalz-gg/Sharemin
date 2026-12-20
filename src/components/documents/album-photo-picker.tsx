@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
   photoCell: { width: '32.6%', aspectRatio: 1, overflow: 'hidden' },
-  pickedOverlay: { borderWidth: 3, backgroundColor: 'rgba(255,255,255,0.2)' },
+  pickedOverlay: { borderRadius: Radius.small, borderWidth: 3, backgroundColor: 'rgba(255,255,255,0.2)' },
   pickedBadge: {
     position: 'absolute',
     top: 4,

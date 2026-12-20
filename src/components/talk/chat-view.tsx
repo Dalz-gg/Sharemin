@@ -30,7 +30,7 @@ import {
   SpaceBadge,
   type IconName,
 } from '@/components/ui';
-import { hardShadow, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme, useTypography } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
@@ -555,7 +555,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
           styles.composer,
           {
             backgroundColor: theme.surface,
-            borderTopColor: theme.line,
+            borderTopColor: theme.border,
             paddingBottom: (inTab ? Spacing.two : Math.max(insets.bottom, Spacing.two)) + Spacing.one,
           },
         ]}>
@@ -614,7 +614,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
                 style={[
                   styles.composerInput,
                   type.body,
-                  { color: theme.text, backgroundColor: theme.background, borderColor: theme.line },
+                  { color: theme.text, backgroundColor: theme.background, borderColor: theme.border },
                 ]}
               />
               {/* 押せないときは薄くする（押したときの動きと重ならないよう、外側で薄くする） */}
@@ -627,8 +627,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
                   scaleTo={0.9}
                   style={[
                     styles.sendButton,
-                    { backgroundColor: theme.primary, borderColor: theme.line },
-                    canSend && hardShadow(theme.line, 2),
+                    { backgroundColor: theme.primary },
                   ]}>
                   <Icon name={mode.kind === 'edit' ? 'checkmark' : 'arrow-up'} size={20} color="onPrimary" />
                 </PressableScale>
@@ -697,7 +696,7 @@ function ComposeBanner({
     <Animated.View
       entering={enterFade()}
       exiting={exitFade}
-      style={[styles.banner, { backgroundColor: theme.background, borderColor: theme.line }]}>
+      style={[styles.banner, { backgroundColor: theme.background, borderColor: theme.border }]}>
       <Icon name={icon} size={16} color="primary" />
       <View style={styles.flex}>
         <AppText variant="label" color="primary" numberOfLines={1}>
@@ -827,7 +826,7 @@ function MessageRow({
         styles.quote,
         mine && !hasPhoto
           ? { borderColor: theme.onPrimary, backgroundColor: `${theme.onPrimary}1A` }
-          : { borderColor: theme.line, backgroundColor: theme.background },
+          : { borderColor: theme.border, backgroundColor: theme.background },
       ]}>
       <AppText
         variant="label"
@@ -851,13 +850,12 @@ function MessageRow({
     </Pressable>
   );
 
-  // 吹き出しは角を丸めない札：自分は朱色の札に白い文字、相手は紙の札に墨の枠。どちらも少しずらした影
+  // 吹き出しは角の丸い形：自分はテーマの色に白い文字、相手は紙の色に細い枠。話し手側の下の角だけ少し詰める
   const bubbleStyle = [
     styles.bubble,
     mine
-      ? { backgroundColor: theme.primary, borderColor: theme.line }
-      : { backgroundColor: theme.surface, borderColor: theme.line },
-    hardShadow(theme.shadow, 2),
+      ? [styles.bubbleMine, { backgroundColor: theme.primary, borderColor: theme.primary }]
+      : [styles.bubbleOther, { backgroundColor: theme.surface, borderColor: theme.border }],
   ];
 
   let content;
@@ -887,8 +885,7 @@ function MessageRow({
           accessibilityLabel={`${mine ? '自分' : name}が送った写真`}
           style={[
             styles.photo,
-            { width, height, backgroundColor: theme.surfaceMuted, borderColor: theme.line },
-            hardShadow(theme.shadow, 3),
+            { width, height, backgroundColor: theme.surfaceMuted, borderColor: theme.border },
           ]}>
           {photoUrl ? (
             <Image
@@ -1025,12 +1022,12 @@ function ReactionBar({
               accessibilityState={{ selected }}
               disabled={!canReact}
               onPress={() => onReact(selected ? null : g.kind)}
-              // 四角いつぶ。自分が付けたものは蛍光ペンの色
+              // 丸いつぶ。自分が付けたものはテーマの色
               style={[
                 styles.reactionPill,
                 {
-                  backgroundColor: selected ? theme.marker : theme.surface,
-                  borderColor: selected ? theme.line : theme.border,
+                  backgroundColor: selected ? theme.primarySoft : theme.surface,
+                  borderColor: selected ? theme.primary : theme.border,
                 },
               ]}>
               <Icon name={info.icon} size={14} color={selected ? 'text' : 'textSecondary'} />
@@ -1089,21 +1086,28 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     paddingHorizontal: Spacing.three - 2,
     paddingVertical: Spacing.two,
-    borderWidth: 1,
+    borderRadius: Radius.bubble,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
     gap: Spacing.one,
   },
+  bubbleMine: { borderBottomRightRadius: Radius.small },
+  bubbleOther: { borderBottomLeftRadius: Radius.small },
   bubbleDeleted: { borderStyle: 'dashed' },
   deletedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   // 写真は決まった幅なので縮めない（縮めると写真がはみ出して、横の既読・時刻を隠してしまう）
   photoColumn: { gap: Spacing.one, flexShrink: 0 },
   photo: {
-    borderWidth: 1,
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
   // 返信の引用：細い枠の小さな札（左だけ太い線にはしない）
   quote: {
+    borderRadius: Radius.medium,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.two,
     paddingVertical: 4,
@@ -1131,13 +1135,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
+    borderRadius: Radius.pill,
     borderWidth: 1,
     minHeight: 24,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
   composer: {
-    borderTopWidth: 1.5,
+    borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: Spacing.two,
     paddingHorizontal: Spacing.three,
   },
@@ -1164,7 +1169,8 @@ const styles = StyleSheet.create({
     outlineWidth: 0,
     minHeight: 44,
     maxHeight: 140,
-    borderWidth: 1,
+    borderRadius: 22,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.three,
     paddingTop: 10,
     paddingBottom: 10,
@@ -1172,7 +1178,7 @@ const styles = StyleSheet.create({
   sendButton: {
     width: 44,
     height: 44,
-    borderWidth: 1,
+    borderRadius: Radius.round,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1180,8 +1186,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    borderWidth: 1,
-    borderStyle: 'dashed',
+    borderRadius: Radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
   },

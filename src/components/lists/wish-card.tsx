@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { PopIn, PressableScale } from '@/components/motion';
 import { AppText, Icon, Stamp } from '@/components/ui';
-import { hardShadow, Spacing } from '@/constants/theme';
+import { Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDue, formatPrice, isOverdue } from '@/lib/lists';
 import { categoryLabel, WishCategories, type Wish } from '@/lib/wishes';
@@ -81,10 +81,10 @@ export function WishCard({
         styles.card,
         wish.done
           ? { backgroundColor: theme.surfaceMuted, borderColor: theme.textTertiary }
-          : [{ backgroundColor: theme.surface, borderColor: theme.line }, hardShadow(theme.shadow)],
+          : { backgroundColor: theme.surface, borderColor: theme.border },
       ]}>
       {hasPhoto && (
-        <View style={[styles.photo, { borderRightColor: theme.line }]}>
+        <View style={[styles.photo, { borderRightColor: theme.border }]}>
           <WishCover wish={wish} url={coverUrl} iconSize={26} />
         </View>
       )}
@@ -116,7 +116,7 @@ export function WishCard({
             )}
             <View style={styles.tags}>
               {creatorName !== '' && (
-                <View style={[styles.tag, { borderColor: theme.line }]}>
+                <View style={[styles.tag, { borderColor: theme.border }]}>
                   <AppText variant="small">{creatorName}</AppText>
                 </View>
               )}
@@ -150,14 +150,14 @@ export function WishCard({
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', borderWidth: 1, minHeight: 72 },
+  card: { borderRadius: Radius.large, overflow: 'hidden', flexDirection: 'row', borderWidth: 1, minHeight: 72 },
   photo: { width: PHOTO_WIDTH, minHeight: 104, borderRightWidth: 1, overflow: 'hidden' },
   coverFallback: { alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, paddingVertical: Spacing.three - 4, paddingHorizontal: Spacing.three - 2, gap: Spacing.one },
   bodyDone: { paddingRight: 72 },
   strike: { textDecorationLine: 'line-through' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.one + 2, marginTop: Spacing.one },
-  tag: { borderWidth: 1, paddingHorizontal: Spacing.one + 2, paddingVertical: 1 },
-  tagFill: { borderWidth: 0, paddingVertical: 2 },
+  tag: { borderRadius: Radius.pill, borderWidth: 1, paddingHorizontal: Spacing.one + 2, paddingVertical: 1 },
+  tagFill: { borderRadius: Radius.pill, borderWidth: 0, paddingVertical: 2 },
   stamp: { position: 'absolute', right: Spacing.three - 2, top: 0, bottom: 0, justifyContent: 'center' },
 });

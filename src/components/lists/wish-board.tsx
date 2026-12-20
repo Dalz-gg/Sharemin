@@ -5,7 +5,7 @@ import Animated, { LinearTransition } from 'react-native-reanimated';
 
 import { exitFade, FadeInView, PopIn, PressableScale } from '@/components/motion';
 import { AppText, Button, EmptyState, ErrorText, Icon, Loading, Screen, SegmentedControl } from '@/components/ui';
-import { hardShadow, Spacing } from '@/constants/theme';
+import { Spacing, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { toMessage } from '@/lib/errors';
 import { syncListReminders } from '@/lib/list-reminders';
@@ -103,7 +103,7 @@ export function WishBoard() {
         accessibilityLabel="やりたいことを追加"
         onPress={openForm}
         scaleTo={0.92}
-        style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.line }, hardShadow(theme.line)]}>
+        style={[styles.fab, { backgroundColor: theme.primary, borderColor: theme.primary }]}>
         <Icon name="add" size={28} color="onPrimary" />
       </PressableScale>
     </PopIn>
@@ -197,5 +197,5 @@ const styles = StyleSheet.create({
   cards: { gap: Spacing.three - 2 },
   fabSpace: { height: FAB_SIZE + Spacing.three },
   fabWrap: { position: 'absolute', right: Spacing.three + 2, bottom: Spacing.three + 2 },
-  fab: { width: FAB_SIZE, height: FAB_SIZE, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  fab: { borderRadius: Radius.round, width: FAB_SIZE, height: FAB_SIZE, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
