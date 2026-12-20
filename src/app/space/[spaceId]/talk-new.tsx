@@ -54,8 +54,7 @@ export default function NewTalkScreen() {
     <Screen>
       <AppText color="textSecondary">話しかけるメンバーを選んでください。2 人だけのトークになります。</AppText>
       <ErrorText message={error} />
-      <View
-        style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View style={[styles.group, { backgroundColor: theme.surface, borderColor: theme.border }]}>
         {others.map((member, index) => {
           const name = member.profile?.display_name || '名前なし';
           return (
@@ -94,8 +93,13 @@ export default function NewTalkScreen() {
 }
 
 const styles = StyleSheet.create({
-  // 紙の札：墨の細い枠とずらした影（行は細い線で区切る）
-  group: { borderRadius: Radius.large, borderWidth: 1 },
+  // 角の丸いカード：細い枠だけ（行は細い線で区切る）
+  group: {
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

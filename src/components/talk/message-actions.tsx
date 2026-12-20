@@ -83,12 +83,12 @@ export function MessageActions({
                       <View
                         style={[
                           styles.reactionBox,
-                          // 四角い札。選んでいるものは蛍光ペンの色に墨の枠とずらした影
+                          // 丸いボタン。選んでいるものはテーマの色
                           selected
-                            ? { backgroundColor: theme.marker, borderColor: theme.border }
+                            ? { backgroundColor: theme.primarySoft, borderColor: theme.primary }
                             : { backgroundColor: theme.background, borderColor: theme.border },
                         ]}>
-                        <Icon name={r.icon} size={24} color="text" />
+                        <Icon name={r.icon} size={24} color={selected ? 'primary' : 'text'} />
                       </View>
                       <AppText variant="small" color={selected ? 'text' : 'textSecondary'} style={styles.reactionLabel}>
                         {r.label}
@@ -99,11 +99,7 @@ export function MessageActions({
               </View>
             )}
 
-            <View
-              style={[
-                styles.group,
-                { borderColor: theme.border, backgroundColor: theme.surface },
-              ]}>
+            <View style={[styles.group, { borderColor: theme.border, backgroundColor: theme.surface }]}>
               {canPost && <ActionRow icon="arrow-undo-outline" label="返信する" onPress={onReply} first />}
               {canEdit && <ActionRow icon="create-outline" label="編集する" onPress={onEdit} />}
               {mine && (
@@ -172,7 +168,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopWidth: 1.5,
+    // 下から出るシート：上の角だけ丸く、細い枠
+    borderTopLeftRadius: Radius.large,
+    borderTopRightRadius: Radius.large,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
     paddingTop: Spacing.three,
     paddingHorizontal: Spacing.three,
   },
@@ -183,19 +183,18 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   preview: {
-    borderRadius: Radius.large,
+    borderRadius: Radius.medium,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    borderWidth: 1,
-    borderStyle: 'dashed',
+    borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
   },
   reactions: { flexDirection: 'row', justifyContent: 'space-between' },
   reaction: { alignItems: 'center', gap: 2, minWidth: 48 },
   reactionBox: {
-    borderRadius: Radius.large,
+    borderRadius: Radius.round,
     width: 48,
     height: 48,
     borderWidth: 1,
@@ -203,7 +202,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   reactionLabel: { fontSize: 10, lineHeight: 14 },
-  group: { borderRadius: Radius.large, borderWidth: 1 },
+  group: {
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
   action: {
     flexDirection: 'row',
     alignItems: 'center',

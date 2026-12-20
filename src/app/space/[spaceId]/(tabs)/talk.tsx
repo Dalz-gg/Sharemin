@@ -279,10 +279,8 @@ function RowBody({ title, subtitle, time, unread }: { title: string; subtitle: s
           {subtitle}
         </AppText>
         {unread > 0 && (
-          // 未読の数：四角い朱色の札
-          <View
-            style={[styles.badge, { backgroundColor: theme.primary, borderColor: theme.primary }]}
-            accessibilityLabel={`未読 ${unread}件`}>
+          // 未読の数：丸いバッジ
+          <View style={[styles.badge, { backgroundColor: theme.primary }]} accessibilityLabel={`未読 ${unread}件`}>
             <AppText variant="meta" color="onPrimary" style={styles.badgeText}>
               {unread > 99 ? '99+' : unread}
             </AppText>
@@ -299,8 +297,13 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.three - 2,
     paddingHorizontal: Spacing.three,
   },
-  // 紙の札：墨の細い枠とずらした影（行は細い線で区切る）
-  group: { borderRadius: Radius.large, borderWidth: 1 },
+  // 角の丸いカード：細い枠だけ（行は細い線で区切る）
+  group: {
+    borderRadius: Radius.large,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
   body: { flex: 1, gap: 2 },
   line: {
     flexDirection: 'row',
@@ -313,8 +316,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     minWidth: 22,
     height: 22,
-    borderWidth: 1,
-    paddingHorizontal: 5,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },

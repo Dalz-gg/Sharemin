@@ -20,16 +20,7 @@ import { MemberAvatar } from '@/components/member-avatar';
 import { Durations, enterFade, enterUp, exitFade, PopIn, PressableScale } from '@/components/motion';
 import { MessageActions } from '@/components/talk/message-actions';
 import { PhotoViewer } from '@/components/talk/photo-viewer';
-import {
-  AppText,
-  EmptyState,
-  ErrorText,
-  Icon,
-  Loading,
-  Rule,
-  SpaceBadge,
-  type IconName,
-} from '@/components/ui';
+import { AppText, EmptyState, ErrorText, Icon, Loading, SpaceBadge, type IconName } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme, useTypography } from '@/hooks/use-theme';
 import { useUserId } from '@/lib/auth';
@@ -74,7 +65,18 @@ type Row = {
   showDay: boolean;
   /** 送った人の名前とアイコンを出すか（グループトークで、続けて送ったときは省く） */
   showSender: boolean;
+  /** 同じ人が続けて送ったまとまりの、最初・最後か（吹き出しの角の詰め方と、既読・時刻の位置に使う） */
+  groupStart: boolean;
+  groupEnd: boolean;
 };
+
+/** 同じ人が同じ日に 3 分以内に続けて送ったものを、ひとまとまりに見せる */
+const GROUP_GAP_MS = 3 * 60 * 1000;
+function sameGroup(a: Message | undefined, b: Message | undefined): boolean {
+  if (!a || !b || a.sender_id !== b.sender_id) return false;
+  if (isDifferentDay(a.created_at, b.created_at)) return false;
+  return Math.abs(new Date(b.created_at).getTime() - new Date(a.created_at).getTime()) <= GROUP_GAP_MS;
+}
 
 /** 入力欄の「いま何をしているか」：ふつうに送る・返信する・編集する */
 type ComposeMode = { kind: 'normal' } | { kind: 'reply'; message: Message } | { kind: 'edit'; message: Message };
@@ -412,9 +414,12 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
     const result: Row[] = [];
     messages.forEach((message, index) => {
       const prev = messages[index - 1];
+      const next = messages[index + 1];
       const showDay = !prev || isDifferentDay(prev.created_at, message.created_at);
-      const showSender = isGroup && message.sender_id !== userId && (showDay || prev.sender_id !== message.sender_id);
-      result.push({ message, showDay, showSender });
+      const groupStart = !sameGroup(prev, message);
+      const groupEnd = !sameGroup(message, next);
+      const showSender = isGroup && message.sender_id !== userId && groupStart;
+      result.push({ message, showDay, showSender, groupStart, groupEnd });
     });
     return result.reverse();
   }, [messages, isGroup, userId]);
@@ -625,10 +630,7 @@ export function ChatView({ conversationId, inTab = false }: { conversationId: st
                   onPress={send}
                   disabled={!canSend}
                   scaleTo={0.9}
-                  style={[
-                    styles.sendButton,
-                    { backgroundColor: theme.primary },
-                  ]}>
+                  style={[styles.sendButton, { backgroundColor: theme.primary }]}>
                   <Icon name={mode.kind === 'edit' ? 'checkmark' : 'arrow-up'} size={20} color="onPrimary" />
                 </PressableScale>
               </View>
@@ -778,7 +780,7 @@ function MessageRow({
   const userId = useUserId();
   const { memberName } = useSpace();
   const { width: windowWidth } = useWindowDimensions();
-  const { message, showDay, showSender } = row;
+  const { message, showDay, showSender, groupStart, groupEnd } = row;
   const deleted = message.deleted_at !== null;
   const name = memberName(message.sender_id);
   const hasPhoto = !deleted && !!message.image_path;
@@ -787,22 +789,26 @@ function MessageRow({
   // 既読：DM は「既読」、グループは「既読 2」のように人数
   const readLabel = !mine || deleted || readCount === 0 ? '' : isGroup ? `既読 ${readCount}` : '既読';
 
-  const meta = (
+  // 既読・時刻は、続けて送ったまとまりの最後の吹き出しの横にだけ出す（既読は最後のものが読まれていれば前も読まれている）
+  const edited = !deleted && !!message.edited_at;
+  const meta = (groupEnd || edited) && (
     <View style={[styles.meta, mine ? styles.metaMine : null]}>
-      {readLabel !== '' && (
+      {groupEnd && readLabel !== '' && (
         <AppText variant="label" color="primary" style={styles.metaJa}>
           {readLabel}
         </AppText>
       )}
-      {!deleted && message.edited_at && (
+      {edited && (
         <AppText variant="small" color="textTertiary" style={styles.metaJa}>
           編集済み
         </AppText>
       )}
       {/* 時刻は等幅の英数字（meta） */}
-      <AppText variant="meta" color="textTertiary">
-        {formatTime(message.created_at)}
-      </AppText>
+      {groupEnd && (
+        <AppText variant="meta" color="textTertiary">
+          {formatTime(message.created_at)}
+        </AppText>
+      )}
     </View>
   );
 
@@ -850,18 +856,30 @@ function MessageRow({
     </Pressable>
   );
 
+  // 続けて送ったときは、話し手側の「となりの吹き出しとつながる角」だけ小さくする（1 つだけなら全部丸い）
+  const corners = mine
+    ? {
+        borderTopRightRadius: groupStart ? Radius.bubble : Radius.small,
+        borderBottomRightRadius: groupEnd ? Radius.bubble : Radius.small,
+      }
+    : {
+        borderTopLeftRadius: groupStart ? Radius.bubble : Radius.small,
+        borderBottomLeftRadius: groupEnd ? Radius.bubble : Radius.small,
+      };
+
   // 吹き出しは角の丸い形：自分はテーマの色に白い文字、相手は紙の色に細い枠。話し手側の下の角だけ少し詰める
   const bubbleStyle = [
     styles.bubble,
     mine
-      ? [styles.bubbleMine, { backgroundColor: theme.primary, borderColor: theme.primary }]
-      : [styles.bubbleOther, { backgroundColor: theme.surface, borderColor: theme.border }],
+      ? { backgroundColor: theme.primary, borderColor: theme.primary }
+      : { backgroundColor: theme.surface, borderColor: theme.border },
+    corners,
   ];
 
   let content;
   if (deleted) {
     content = (
-      <View style={[styles.bubble, styles.bubbleDeleted, { borderColor: theme.border }]}>
+      <View style={[styles.bubble, styles.bubbleDeleted, { borderColor: theme.border }, corners]}>
         <View style={styles.deletedRow}>
           <Icon name="remove-circle-outline" size={14} color="textTertiary" />
           <AppText variant="small" color="textTertiary">
@@ -883,10 +901,7 @@ function MessageRow({
           onPress={() => photoUrl && onOpenPhoto(photoUrl, message.image_path!)}
           accessibilityRole="imagebutton"
           accessibilityLabel={`${mine ? '自分' : name}が送った写真`}
-          style={[
-            styles.photo,
-            { width, height, backgroundColor: theme.surfaceMuted, borderColor: theme.border },
-          ]}>
+          style={[styles.photo, { width, height, backgroundColor: theme.surfaceMuted, borderColor: theme.border }]}>
           {photoUrl ? (
             <Image
               source={{
@@ -939,16 +954,17 @@ function MessageRow({
       style={[
         styles.rowWrap,
         // 返信の引用から飛んできたメッセージは、蛍光ペンの色で少しのあいだ目立たせる
-        highlighted && { backgroundColor: theme.marker },
+        { paddingTop: groupStart ? Spacing.two : 1, paddingBottom: groupEnd ? Spacing.one : 1 },
+        highlighted && { backgroundColor: theme.primarySoft },
       ]}>
       {showDay && (
-        // 日付の区切り：細い墨の線のあいだに日付
+        // 日付の区切り：真ん中に小さな丸い札
         <View style={styles.dayWrap}>
-          <Rule style={styles.flex} />
-          <AppText variant="label" color="textSecondary">
-            {formatDayLabel(message.created_at)}
-          </AppText>
-          <Rule style={styles.flex} />
+          <View style={[styles.day, { backgroundColor: theme.surfaceMuted }]}>
+            <AppText variant="small" color="textSecondary">
+              {formatDayLabel(message.created_at)}
+            </AppText>
+          </View>
         </View>
       )}
       {mine ? (
@@ -1071,8 +1087,9 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     padding: Spacing.four,
   },
-  rowWrap: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.one },
-  dayWrap: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.three },
+  rowWrap: { paddingHorizontal: Spacing.one, borderRadius: Radius.medium },
+  dayWrap: { alignItems: 'center', paddingVertical: Spacing.three },
+  day: { borderRadius: Radius.pill, paddingHorizontal: Spacing.three, paddingVertical: 2 },
   line: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.one + 2 },
   lineMine: { justifyContent: 'flex-end' },
   avatarSlot: { width: 32, alignSelf: 'flex-start' },
@@ -1091,8 +1108,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     gap: Spacing.one,
   },
-  bubbleMine: { borderBottomRightRadius: Radius.small },
-  bubbleOther: { borderBottomLeftRadius: Radius.small },
   bubbleDeleted: { borderStyle: 'dashed' },
   deletedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   // 写真は決まった幅なので縮めない（縮めると写真がはみ出して、横の既読・時刻を隠してしまう）
@@ -1169,7 +1184,7 @@ const styles = StyleSheet.create({
     outlineWidth: 0,
     minHeight: 44,
     maxHeight: 140,
-    borderRadius: 22,
+    borderRadius: Radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: Spacing.three,
     paddingTop: 10,
