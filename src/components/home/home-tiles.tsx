@@ -32,9 +32,9 @@ import {
   type Occurrence,
 } from '@/lib/events';
 import { fetchFeedEvents } from '@/lib/calendar-feeds';
-import { useCalendarSettings } from '@/lib/calendar-settings';
-import { notify } from '@/lib/confirm';
+import { resolveCalendarColor, useCalendarSettings, type CalendarColorKey } from '@/lib/calendar-settings';
 import { fetchDeviceEvents, type DeviceEvent } from '@/lib/device-calendar';
+import { openEventDetail, openExternalDetail } from '@/lib/entry-detail';
 import type { HomeTileId } from '@/lib/home-tiles';
 import { fetchConversations, type ConversationSummary } from '@/lib/talk';
 import {
@@ -72,6 +72,7 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
   const calendarSettings = useCalendarSettings();
   const showDevice = calendarSettings.showDeviceEvents;
   const deviceIds = calendarSettings.deviceCalendarIds;
+  const themeColor = useTheme().primary;
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [diary, setDiary] = useState<Document | null | undefined>(undefined);
@@ -85,10 +86,10 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
     const from = startOfDay(new Date());
     const to = addDays(from, 8);
     Promise.all([
-      fetchFeedEvents(from, to, () => '').then((r) => r.events, () => [] as DeviceEvent[]),
+      fetchFeedEvents(from, to, (feed) => resolveCalendarColor((feed.color ?? 'theme') as CalendarColorKey, themeColor)).then((r) => r.events, () => [] as DeviceEvent[]),
       showDevice ? fetchDeviceEvents(deviceIds, from, to).catch(() => [] as DeviceEvent[]) : Promise.resolve([]),
     ]).then(([feeds, device]) => setExternal([...feeds, ...device]));
-  }, [showDevice, deviceIds]);
+  }, [showDevice, deviceIds, themeColor]);
   const loadPhotos = useCallback(() => {
     fetchRecentPhotos(spaceId, 5).then(setPhotos, () => setPhotos([]));
   }, [spaceId]);
@@ -251,7 +252,7 @@ function useDayItems(spaceId: string, data: HomeData) {
     end: o.end,
     allDay: o.event.all_day,
     detail: [formatTimeRange(o), formatYears(o), o.event.location].filter(Boolean).join('・'),
-    open: () => router.push({ pathname: '/space/[spaceId]/event-form', params: { spaceId, eventId: o.event.id } }),
+    open: () => openEventDetail(spaceId, o),
   }));
   // 記念日は「次の予定」には出さない（今日のものだけ出す）
   const anniversaryKeys = new Set(
@@ -268,13 +269,7 @@ function useDayItems(spaceId: string, data: HomeData) {
       end: e.end,
       allDay: e.allDay,
       detail: [timeText(e.start, e.end, e.allDay), e.location, e.calendarTitle].filter(Boolean).join('・'),
-      open: () =>
-        notify(
-          e.title,
-          [`${formatDay(e.start)} ${timeText(e.start, e.end, e.allDay)}`, e.location, e.calendarTitle && `カレンダー：${e.calendarTitle}`, e.notes]
-            .filter(Boolean)
-            .join('\n'),
-        ),
+      open: () => openExternalDetail(spaceId, e),
     }));
 
   const all = [...space, ...mine];
@@ -485,7 +480,7 @@ function AnniversaryTile({ spaceId, data, editing, onLongPress }: TileProps) {
 
   const open = () =>
     item
-      ? router.push({ pathname: '/space/[spaceId]/event-form', params: { spaceId, eventId: item.event.id } })
+      ? openEventDetail(spaceId, item)
       : router.push({ pathname: '/space/[spaceId]/calendar', params: { spaceId } });
 
   return (

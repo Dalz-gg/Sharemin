@@ -155,7 +155,7 @@ export function parseFeed(ics: string, feed: Pick<CalendarFeed, 'id' | 'name'>, 
     if (e <= from && !(start.isDate && s >= from)) return;
     if (s >= to) return;
     out.push({
-      id: `${feed.id}:${event.uid}:${occurrenceKey}`,
+      id: `feed:${feed.id}:${event.uid}:${occurrenceKey}`,
       calendarId: feed.id,
       calendarTitle: feed.name,
       title: text(event.summary) || '（タイトルなし）',

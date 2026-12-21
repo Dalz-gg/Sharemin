@@ -12,7 +12,7 @@ import { mix, softShadow, Spacing, Radius } from '@/constants/theme';
 import { useFontNames, useTheme } from '@/hooks/use-theme';
 import type { CalendarEntry } from '@/lib/calendar-entries';
 import type { CalendarSettings } from '@/lib/calendar-settings';
-import { notify } from '@/lib/confirm';
+import { openEventDetail, openExternalDetail } from '@/lib/entry-detail';
 import { daysUntil, formatDay, formatDaysUntil, formatTimeRange, toTimeKey } from '@/lib/events';
 import { holidayName } from '@/lib/holidays';
 import { useAppTheme } from '@/lib/theme-context';
@@ -71,22 +71,14 @@ export const EntryIcons: Record<CalendarEntry['kind'], IconName> = {
   device: 'phone-portrait-outline',
 };
 
-/** 予定を開く（スペースの予定は編集画面、やりたいことは詳細、端末の予定は内容を表示） */
+/** 予定を開く（予定は詳細画面、やりたいことはその詳細） */
 export function openEntry(entry: CalendarEntry, spaceId: string) {
   if (entry.occurrence) {
-    router.push({
-      pathname: '/space/[spaceId]/event-form',
-      params: { spaceId, eventId: entry.occurrence.event.id },
-    });
+    openEventDetail(spaceId, entry.occurrence, entry.color);
   } else if (entry.kind === 'wish' && entry.itemId) {
     router.push({ pathname: '/space/[spaceId]/wish/[wishId]', params: { spaceId, wishId: entry.itemId } });
   } else if (entry.device) {
-    const d = entry.device;
-    const when = `${formatDay(d.start)} ${d.allDay ? '終日' : `${toTimeKey(d.start)}〜${toTimeKey(d.end)}`}`;
-    notify(
-      d.title,
-      [when, d.location, d.calendarTitle && `カレンダー：${d.calendarTitle}`, d.notes].filter(Boolean).join('\n'),
-    );
+    openExternalDetail(spaceId, entry.device, entry.color);
   }
 }
 
