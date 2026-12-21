@@ -18,6 +18,7 @@ import {
   type Document,
 } from '@/lib/documents';
 import {
+  addDays,
   daysUntil,
   EventKinds,
   fetchUpcoming,
@@ -25,10 +26,15 @@ import {
   formatDaysUntil,
   formatTimeRange,
   formatYears,
+  startOfDay,
   subscribeToSpaceEvents,
   toDateKey,
   type Occurrence,
 } from '@/lib/events';
+import { fetchFeedEvents } from '@/lib/calendar-feeds';
+import { useCalendarSettings } from '@/lib/calendar-settings';
+import { notify } from '@/lib/confirm';
+import { fetchDeviceEvents, type DeviceEvent } from '@/lib/device-calendar';
 import type { HomeTileId } from '@/lib/home-tiles';
 import { fetchConversations, type ConversationSummary } from '@/lib/talk';
 import {
@@ -45,6 +51,8 @@ import {
 // ---------------------------------------------------------------------
 export type HomeData = {
   upcoming: Occurrence[] | null;
+  /** 照会カレンダー（iCloud など）と端末のカレンダーの、今日から 8 日分の予定（自分にだけ見える） */
+  external: DeviceEvent[] | null;
   photos: Photo[] | null;
   conversations: ConversationSummary[] | null;
   /** 今日の自分の日記（まだ書いていなければ null。読み込み中は undefined） */
@@ -60,6 +68,10 @@ export type WishWithRating = { wish: Wish; average: number | null; count: number
 /** ホームでは、読めなかったものは「空」として扱い、ほかのタイルの表示を優先する（エラーは各タブで出す） */
 export function useHomeData(spaceId: string, userId: string | null): HomeData {
   const [upcoming, setUpcoming] = useState<Occurrence[] | null>(null);
+  const [external, setExternal] = useState<DeviceEvent[] | null>(null);
+  const calendarSettings = useCalendarSettings();
+  const showDevice = calendarSettings.showDeviceEvents;
+  const deviceIds = calendarSettings.deviceCalendarIds;
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [diary, setDiary] = useState<Document | null | undefined>(undefined);
@@ -69,6 +81,14 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
   const loadEvents = useCallback(() => {
     fetchUpcoming(spaceId, 30).then(setUpcoming, () => setUpcoming([]));
   }, [spaceId]);
+  const loadExternal = useCallback(() => {
+    const from = startOfDay(new Date());
+    const to = addDays(from, 8);
+    Promise.all([
+      fetchFeedEvents(from, to, () => '').then((r) => r.events, () => [] as DeviceEvent[]),
+      showDevice ? fetchDeviceEvents(deviceIds, from, to).catch(() => [] as DeviceEvent[]) : Promise.resolve([]),
+    ]).then(([feeds, device]) => setExternal([...feeds, ...device]));
+  }, [showDevice, deviceIds]);
   const loadPhotos = useCallback(() => {
     fetchRecentPhotos(spaceId, 5).then(setPhotos, () => setPhotos([]));
   }, [spaceId]);
@@ -105,19 +125,20 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
   useFocusEffect(
     useCallback(() => {
       loadEvents();
+      loadExternal();
       loadPhotos();
       loadWishes();
       loadMemo();
       fetchConversations(spaceId).then(setConversations, () => setConversations([]));
       if (userId) findMyDiary(spaceId, userId, toDateKey(new Date())).then(setDiary, () => setDiary(null));
-    }, [spaceId, userId, loadEvents, loadPhotos, loadWishes, loadMemo]),
+    }, [spaceId, userId, loadEvents, loadExternal, loadPhotos, loadWishes, loadMemo]),
   );
   useEffect(() => subscribeToSpaceEvents(spaceId, loadEvents), [spaceId, loadEvents]);
   useEffect(() => subscribeToSpaceAlbums(spaceId, loadPhotos), [spaceId, loadPhotos]);
   useEffect(() => subscribeToWishes(spaceId, loadWishes), [spaceId, loadWishes]);
   useEffect(() => subscribeToSpaceDocuments(spaceId, loadMemo), [spaceId, loadMemo]);
 
-  return { upcoming, photos, conversations, diary, wishes, memo };
+  return { upcoming, external, photos, conversations, diary, wishes, memo };
 }
 
 // ---------------------------------------------------------------------
@@ -204,25 +225,86 @@ function TileHead({ icon, label, right, onPrimary }: { icon: IconName; label: st
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 
+/** 今日の予定のタイルに並べる 1 件（スペースの予定と、自分のカレンダーの予定をそろえた形） */
+type DayItem = {
+  key: string;
+  title: string;
+  start: Date;
+  end: Date | null;
+  allDay: boolean;
+  /** 2 行目（時刻・場所など。今日でないときは頭に日付を付ける） */
+  detail: string;
+  open: () => void;
+};
+
+function timeText(start: Date, end: Date | null, allDay: boolean): string {
+  if (allDay) return '終日';
+  const hm = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return end && end > start ? `${hm(start)}〜${hm(end)}` : hm(start);
+}
+
+function useDayItems(spaceId: string, data: HomeData) {
+  const space: DayItem[] = (data.upcoming ?? []).map((o) => ({
+    key: `e:${o.key}`,
+    title: o.event.title,
+    start: o.start,
+    end: o.end,
+    allDay: o.event.all_day,
+    detail: [formatTimeRange(o), formatYears(o), o.event.location].filter(Boolean).join('・'),
+    open: () => router.push({ pathname: '/space/[spaceId]/event-form', params: { spaceId, eventId: o.event.id } }),
+  }));
+  // 記念日は「次の予定」には出さない（今日のものだけ出す）
+  const anniversaryKeys = new Set(
+    (data.upcoming ?? []).filter((o) => o.event.kind === 'anniversary').map((o) => `e:${o.key}`),
+  );
+  const now = Date.now();
+  const mine: DayItem[] = (data.external ?? [])
+    // 時刻つきで、もう終わったものは出さない
+    .filter((e) => e.allDay || e.end.getTime() >= now)
+    .map((e) => ({
+      key: `x:${e.id}`,
+      title: e.title,
+      start: e.start,
+      end: e.end,
+      allDay: e.allDay,
+      detail: [timeText(e.start, e.end, e.allDay), e.location, e.calendarTitle].filter(Boolean).join('・'),
+      open: () =>
+        notify(
+          e.title,
+          [`${formatDay(e.start)} ${timeText(e.start, e.end, e.allDay)}`, e.location, e.calendarTitle && `カレンダー：${e.calendarTitle}`, e.notes]
+            .filter(Boolean)
+            .join('\n'),
+        ),
+    }));
+
+  const all = [...space, ...mine];
+  const todayStart = startOfDay(new Date());
+  const tomorrow = addDays(todayStart, 1);
+  // 今日に入るもの（何日かにまたがって今日を含むものも）
+  const today = all
+    .filter((i) => i.start < tomorrow && (i.end && i.end > i.start ? i.end > todayStart : i.start >= todayStart))
+    .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start.getTime() - b.start.getTime());
+  const next = all
+    .filter((i) => !anniversaryKeys.has(i.key) && i.start >= tomorrow && daysUntil(i.start) <= 7)
+    .sort((a, b) => a.start.getTime() - b.start.getTime())[0];
+  return { today, next, loaded: data.upcoming !== null };
+}
+
 /** 横長・アクセントカラー：今日の予定（なければ 7 日以内の次の予定） */
 function TodayTile({ spaceId, data, editing, onLongPress }: TileProps) {
   const theme = useTheme();
-  const today = data.upcoming?.filter((o) => daysUntil(o.start) === 0) ?? [];
-  const next = data.upcoming?.find((o) => o.event.kind === 'event' && daysUntil(o.start) <= 7);
+  const { today, next, loaded } = useDayItems(spaceId, data);
   const main = today[0] ?? next;
   const isToday = today.length > 0;
 
-  const open = () =>
-    main
-      ? router.push({ pathname: '/space/[spaceId]/event-form', params: { spaceId, eventId: main.event.id } })
-      : router.push({ pathname: '/space/[spaceId]/calendar', params: { spaceId } });
+  const open = () => (main ? main.open() : router.push({ pathname: '/space/[spaceId]/calendar', params: { spaceId } }));
 
   return (
     <TileFrame
       onPress={open}
       editing={editing}
       onLongPress={onLongPress}
-      label={main ? `予定 ${main.event.title}` : 'カレンダーを開く'}
+      label={main ? `予定 ${main.title}` : 'カレンダーを開く'}
       style={[styles.today, { backgroundColor: theme.primary, borderColor: 'transparent' }]}>
       <View style={styles.flex}>
         <TileHead
@@ -233,21 +315,30 @@ function TodayTile({ spaceId, data, editing, onLongPress }: TileProps) {
         {main ? (
           <View style={styles.todayBody}>
             <AppText variant="title" color="onPrimary" numberOfLines={1}>
-              {main.event.title}
+              {main.title}
             </AppText>
             <AppText variant="small" color="onPrimary" numberOfLines={1} style={styles.soft}>
-              {[isToday ? '' : formatDay(main.start), formatTimeRange(main), formatYears(main), main.event.location]
-                .filter(Boolean)
-                .join('・')}
+              {[isToday ? '' : formatDay(main.start), main.detail].filter(Boolean).join('・')}
             </AppText>
+            {/* 今日の 2 件目以降（2 件まで） */}
+            {today.slice(1, 3).map((item) => (
+              <AppText key={item.key} variant="small" color="onPrimary" numberOfLines={1} style={styles.soft}>
+                {`・${item.allDay ? '' : `${timeText(item.start, null, false)} `}${item.title}`}
+              </AppText>
+            ))}
+            {today.length > 3 && (
+              <AppText variant="small" color="onPrimary" style={styles.soft}>
+                {`ほか ${today.length - 3} 件`}
+              </AppText>
+            )}
           </View>
         ) : (
           <View style={styles.todayBody}>
             <AppText variant="heading" color="onPrimary">
-              {data.upcoming ? '今日の予定はありません' : ' '}
+              {loaded ? '今日の予定はありません' : ' '}
             </AppText>
             <AppText variant="small" color="onPrimary" style={styles.soft}>
-              {data.upcoming ? 'タップしてカレンダーへ' : ' '}
+              {loaded ? 'タップしてカレンダーへ' : ' '}
             </AppText>
           </View>
         )}
