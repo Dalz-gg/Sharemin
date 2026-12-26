@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { NotePageView } from '@/components/documents/note-page';
 import { PressableScale } from '@/components/motion';
 import { StoredImage } from '@/components/photo-grid';
 import { AppText, Icon, type IconName } from '@/components/ui';
@@ -34,6 +35,7 @@ import { resolveCalendarColor, useCalendarSettings, type CalendarColorKey } from
 import { fetchDeviceEvents, type DeviceEvent } from '@/lib/device-calendar';
 import { openEventDetail, openExternalDetail } from '@/lib/entry-detail';
 import type { HomeTileId } from '@/lib/home-tiles';
+import { pagePhotoPaths, readNoteContent, textPage } from '@/lib/note-design';
 import { fetchConversations, type ConversationSummary } from '@/lib/talk';
 import {
   fetchSpaceWishRatings,
@@ -58,6 +60,8 @@ export type HomeData = {
   wishes: WishWithRating[] | null;
   /** いちばん最近更新されたメモ（無ければ null。読み込み中は undefined） */
   memo: Document | null | undefined;
+  /** いちばん新しく更新されたノート */
+  note: Document | null | undefined;
 };
 
 export type WishWithRating = { wish: Wish; average: number | null; count: number };
@@ -74,6 +78,7 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
   const [wishes, setWishes] = useState<WishWithRating[] | null>(null);
   const [memo, setMemo] = useState<Document | null | undefined>(undefined);
+  const [note, setNote] = useState<Document | null | undefined>(undefined);
 
   const loadEvents = useCallback(() => {
     fetchUpcoming(spaceId, 30).then(setUpcoming, () => setUpcoming([]));
@@ -117,6 +122,10 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
       (list) => setMemo([...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null),
       () => setMemo(null),
     );
+    fetchDocuments(spaceId, 'note').then(
+      (list) => setNote([...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0] ?? null),
+      () => setNote(null),
+    );
   }, [spaceId]);
 
   useFocusEffect(
@@ -134,7 +143,7 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
   useEffect(() => subscribeToWishes(spaceId, loadWishes), [spaceId, loadWishes]);
   useEffect(() => subscribeToSpaceDocuments(spaceId, loadMemo), [spaceId, loadMemo]);
 
-  return { upcoming, external, photos, conversations, wishes, memo };
+  return { upcoming, external, photos, conversations, wishes, memo, note };
 }
 
 // ---------------------------------------------------------------------
@@ -164,6 +173,8 @@ export function HomeTile({ id, ...props }: TileProps & { id: HomeTileId }) {
       return <AlbumTile {...props} />;
     case 'wish':
       return <WishTile {...props} />;
+    case 'note':
+      return <NoteTile {...props} />;
     case 'memo':
       return <MemoTile {...props} />;
     case 'countdown':
@@ -637,6 +648,55 @@ function MemoTile({ spaceId, data, memberName, editing, onLongPress }: TileProps
             </AppText>
           </>
         )}
+      </View>
+    </TileFrame>
+  );
+}
+
+/** 正方形：いちばん新しいノート（1 ページ目を表紙のように見せる） */
+function NoteTile({ spaceId, data, memberName, editing, onLongPress }: TileProps) {
+  const theme = useTheme();
+  const note = data.note;
+  const pages = note ? readNoteContent(note.content) : [];
+  const cover = pages[0] ?? (note ? textPage(firstLine(note.body) ? note.body : note.title) : null);
+  const urls = usePhotoUrls(cover ? pagePhotoPaths(cover, true) : []);
+  const [width, setWidth] = useState(0);
+  const openList = () => router.navigate({ pathname: '/space/[spaceId]/notes', params: { spaceId } });
+
+  if (!note || !cover) {
+    return (
+      <TileFrame onPress={openList} editing={editing} onLongPress={onLongPress} label="ノートを開く" style={styles.square}>
+        <TileHead icon="book-outline" label="NOTE" />
+        <View style={styles.squareBottom}>
+          <AppText variant="heading">{data.note === null ? 'ノートはまだありません' : ' '}</AppText>
+          <AppText variant="small" color="textSecondary">
+            写真やシールで思い出をまとめよう
+          </AppText>
+        </View>
+      </TileFrame>
+    );
+  }
+
+  return (
+    <TileFrame
+      onPress={() => router.push({ pathname: '/space/[spaceId]/doc/[docId]', params: { spaceId, docId: note.id } })}
+      editing={editing}
+      onLongPress={onLongPress}
+      label={`ノート ${note.title}`}
+      style={[styles.square, styles.noPad]}>
+      <View style={StyleSheet.absoluteFill} onLayout={(e) => setWidth(Math.ceil(e.nativeEvent.layout.width))} pointerEvents="none">
+        {width > 0 && <NotePageView page={cover} width={width} urls={urls} thumbs showEmpty={false} radius={0} />}
+      </View>
+      <View style={[styles.scrim, { backgroundColor: theme.text + '73' }]}>
+        <AppText variant="meta" style={[styles.onImage, styles.soft]}>
+          NOTE{pages.length > 1 ? `・${pages.length}P` : ''}
+        </AppText>
+        <AppText variant="label" numberOfLines={1} style={styles.onImage}>
+          {note.title}
+        </AppText>
+        <AppText variant="small" numberOfLines={1} style={[styles.onImage, styles.soft]}>
+          {formatUpdated(note.updated_at)}・{memberName(note.created_by)}
+        </AppText>
       </View>
     </TileFrame>
   );
