@@ -17,7 +17,7 @@ import { useTheme, useTypography } from '@/hooks/use-theme';
 import { usePhotoUrls, type Photo } from '@/lib/albums';
 import { useUserId } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
-import { createDocument, deleteDocument, updateDocument, type Document } from '@/lib/documents';
+import { createDocument, deleteDocument, fetchDocument, updateDocument, type Document } from '@/lib/documents';
 import { toMessage } from '@/lib/errors';
 import type { Visibility } from '@/lib/lists';
 import {
@@ -61,6 +61,7 @@ import {
   type TextSize,
   type TextStyleKey,
 } from '@/lib/note-design';
+import { mergeNotePages } from '@/lib/note-merge';
 import { albumPhotoRef, pickNotePhotos, removeNotePhotos } from '@/lib/note-photos';
 import { useSpace } from '@/lib/space-context';
 
@@ -89,11 +90,20 @@ function firstPages(doc: Document | null): NotePage[] {
 export function NoteEditor({
   doc,
   canDelete,
+  isAuthor = true,
+  others = [],
+  remoteSavedBy = null,
   onSaved,
   onCancel,
 }: {
   doc: Document | null;
   canDelete: boolean;
+  /** 作った人か（公開範囲を変えられるのは作った人だけ） */
+  isAuthor?: boolean;
+  /** いっしょに編集している人の名前 */
+  others?: string[];
+  /** 編集中に、ほかの人が保存したとき、その人の名前 */
+  remoteSavedBy?: string | null;
   /** 保存できたとき（読む画面に戻る） */
   onSaved: (saved: Document | null) => void;
   /** 保存せずに読む画面へ戻る */
@@ -267,20 +277,44 @@ export function NoteEditor({
     setError(null);
     if (!title.trim()) return setError('ノートのタイトルを入力してください。');
     setBusy('save');
-    const body = pages
-      .map((p) => p.text.trim())
-      .filter(Boolean)
-      .join('\n\n')
-      .slice(0, 20000);
-    const values = { title: title.trim(), body, visibility, content: toNoteContent(pages) as unknown as Record<string, unknown> };
     try {
       let created: Document | null = null;
-      if (doc) await updateDocument(doc.id, values);
-      else created = await createDocument(spaceId, 'note', userId, values);
-      // 使わなくなった写真ファイルを片付ける（ノート用に上げたものだけ）
+      let finalPages = pages;
+      let finalTitle = title.trim();
+      let latest: Document | null = null;
       if (doc) {
-        const before = new Set(readNoteContent(doc.content).flatMap((p) => [...pagePhotoPaths(p), ...pagePhotoPaths(p, true)]));
-        const now = new Set(allPaths);
+        // 共同編集：編集を始めてから、ほかの人が保存していたら、変更をまとめてから保存する
+        latest = await fetchDocument(doc.id);
+        if (!latest) throw new Error('見つかりません。ノートが削除された可能性があります。');
+        if (latest.updated_at !== doc.updated_at) {
+          finalPages = mergeNotePages(firstPages(doc), pages, firstPages(latest));
+          if (finalTitle === doc.title) finalTitle = latest.title;
+          setPages(finalPages);
+        }
+      }
+      const body = finalPages
+        .map((p) => p.text.trim())
+        .filter(Boolean)
+        .join('\n\n')
+        .slice(0, 20000);
+      const values = {
+        title: finalTitle,
+        body,
+        ...(isAuthor ? { visibility } : {}),
+        content: {
+          ...toNoteContent(finalPages),
+          last_by: userId,
+          last_at: new Date().toISOString(),
+        } as unknown as Record<string, unknown>,
+      };
+      if (doc) await updateDocument(doc.id, values);
+      else created = await createDocument(spaceId, 'note', userId, { ...values, visibility });
+      // 使わなくなった写真ファイルを片付ける（ノート用に上げたものだけ。消せるのは自分が上げたものだけ）
+      if (doc) {
+        const paths = (d: Document) =>
+          readNoteContent(d.content).flatMap((p) => [...pagePhotoPaths(p), ...pagePhotoPaths(p, true)]);
+        const before = new Set([...paths(doc), ...(latest ? paths(latest) : [])]);
+        const now = new Set(finalPages.flatMap((p) => [...pagePhotoPaths(p), ...pagePhotoPaths(p, true)]));
         await removeNotePhotos([...before].filter((p) => !now.has(p))).catch(() => undefined);
       }
       setBusy(null);
@@ -289,7 +323,9 @@ export function NoteEditor({
         // 新しいノートは、できあがったノートを読む画面に切り替える
         router.replace({ pathname: '/space/[spaceId]/doc/[docId]', params: { spaceId, docId: created.id } });
       } else {
-        onSaved(doc ? { ...doc, ...values, updated_at: new Date().toISOString() } : null);
+        // 保存した内容をサーバーから読み直す（次に編集するときの基準を正しくするため）
+        const fresh = doc ? await fetchDocument(doc.id).catch(() => null) : null;
+        onSaved(fresh ?? (doc ? { ...doc, ...values, updated_at: new Date().toISOString() } : null));
       }
     } catch (e) {
       setBusy(null);
@@ -341,6 +377,18 @@ export function NoteEditor({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.scrollContent}>
       <View style={styles.inner}>
+      {(others.length > 0 || remoteSavedBy) && (
+        <View style={[styles.coBanner, { borderColor: theme.border, backgroundColor: theme.surface }]}>
+          <Icon name="people-outline" size={16} color="primary" />
+          <AppText variant="small" color="textSecondary" style={styles.flex}>
+            {[
+              others.length > 0 ? `${others.join('、')} さんも編集中です。` : '',
+              remoteSavedBy ? `${remoteSavedBy} さんが保存しました。` : '',
+              '保存すると、ほかの人の変更とまとめて保存します。',
+            ].join('')}
+          </AppText>
+        </View>
+      )}
       <TextField label="タイトル" value={title} onChangeText={(v) => { setTitle(v); setDirty(true); }} placeholder="例：夏の京都旅行" maxLength={60} />
 
       {/* ページの一覧 */}
@@ -499,7 +547,7 @@ export function NoteEditor({
         {tab === 'text' && <TextPanel ink={ink} onInk={setInk} onAdd={addItem} />}
       </View>
 
-      <View style={styles.field}>
+      {isAuthor && <View style={styles.field}>
         <AppText variant="label" color="textSecondary">
           公開範囲
         </AppText>
@@ -511,7 +559,12 @@ export function NoteEditor({
             { value: 'private', label: '自分だけ', icon: 'lock-closed-outline' },
           ]}
         />
-      </View>
+        <AppText variant="small" color="textTertiary">
+          {visibility === 'space'
+            ? 'メンバー全員が見られて、みんなで書き直せます（共同編集）。'
+            : 'あなただけが見られます。'}
+        </AppText>
+      </View>}
 
       <Button title={doc ? '変更を保存' : '保存する'} icon="checkmark" onPress={save} loading={busy === 'save'} />
       {doc && onCancel && <Button title="保存せずに戻る" variant="ghost" icon="arrow-undo-outline" onPress={cancel} />}
@@ -1062,6 +1115,14 @@ function TextPanel({ ink, onInk, onAdd }: { ink: InkKey; onInk: (ink: InkKey) =>
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  coBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Radius.medium,
+    padding: Spacing.two + 2,
+  },
   root: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   inner: {

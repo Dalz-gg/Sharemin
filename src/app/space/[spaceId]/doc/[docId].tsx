@@ -1,5 +1,5 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
@@ -42,6 +42,7 @@ import {
 } from '@/lib/documents';
 import { toMessage } from '@/lib/errors';
 import type { Visibility } from '@/lib/lists';
+import { joinMemoPresence, subscribeToMemo, type MemoPresence } from '@/lib/memos';
 import { useSpace } from '@/lib/space-context';
 
 const BODY_MAX = 20000;
@@ -74,6 +75,40 @@ export default function DocumentScreen() {
   const [visibility, setVisibility] = useState<Visibility>(parseKind(params.kind) === 'diary' ? 'private' : 'space');
   // 新しい日記：選んだ日付の日記がもうあるとき、その日記
   const [sameDay, setSameDay] = useState<Document | null>(null);
+  // ノートの共同編集：いま開いている人と、編集中にほかの人が保存したか
+  const [coEditors, setCoEditors] = useState<MemoPresence[]>([]);
+  const [remoteSavedBy, setRemoteSavedBy] = useState<string | null>(null);
+  const presence = useRef<ReturnType<typeof joinMemoPresence> | null>(null);
+  const editingRef = useRef(false);
+
+  const noteId = doc?.kind === 'note' && doc.visibility === 'space' ? doc.id : null;
+  useEffect(() => {
+    if (!noteId || !userId) return;
+    const joined = joinMemoPresence(`note:${noteId}`, userId, (people) =>
+      setCoEditors(people.filter((p) => p.user_id !== userId)),
+    );
+    presence.current = joined;
+    const stop = subscribeToMemo(
+      noteId,
+      (updated) => {
+        const by = (updated.content as { last_by?: unknown } | null)?.last_by;
+        if (by === userId) return;
+        // 読んでいるときは、すぐ新しい内容に入れ替える。編集中は、保存するときにまとめる
+        if (editingRef.current) setRemoteSavedBy(typeof by === 'string' ? by : '');
+        else setDoc((current) => (current ? { ...current, ...updated } : current));
+      },
+      () => setDoc(null),
+    );
+    return () => {
+      stop();
+      joined.leave();
+      presence.current = null;
+    };
+  }, [noteId, userId]);
+  useEffect(() => {
+    editingRef.current = noteEditing;
+    presence.current?.setEditing(noteEditing);
+  }, [noteEditing]);
 
   useEffect(() => {
     if (isNew) return;
@@ -171,7 +206,8 @@ export default function DocumentScreen() {
   const isOwner = members.some((m) => m.user_id === userId && m.role === 'owner');
   const isAuthor = isNew || doc?.created_by === userId;
   // ホワイトボードの付箋（メンバー全員に公開のメモ）は、だれでも書き換えられる
-  const canEdit = isAuthor || (doc?.kind === 'memo' && doc.visibility === 'space');
+  // 「メンバー全員」に公開したノートも、メンバー全員で書き直せる（共同編集）
+  const canEdit = isAuthor || ((doc?.kind === 'memo' || doc?.kind === 'note') && doc.visibility === 'space');
   const canDelete = doc !== null && (doc.created_by === userId || (isOwner && doc.visibility === 'space'));
   const screenTitle = isNew ? `新しい${info.label}` : canEdit ? `${info.label}を編集` : info.label;
 
@@ -194,11 +230,18 @@ export default function DocumentScreen() {
           key={doc?.updated_at ?? 'new'}
           doc={doc}
           canDelete={canDelete}
+          isAuthor={isAuthor}
+          others={coEditors.filter((p) => p.editing).map((p) => memberName(p.user_id))}
+          remoteSavedBy={remoteSavedBy === null ? null : remoteSavedBy ? memberName(remoteSavedBy) : 'ほかの人'}
           onSaved={(saved) => {
+            setRemoteSavedBy(null);
             if (saved) setDoc(saved);
             setNoteEditing(false);
           }}
-          onCancel={() => setNoteEditing(false)}
+          onCancel={() => {
+            setRemoteSavedBy(null);
+            setNoteEditing(false);
+          }}
         />
       );
     }
@@ -210,7 +253,8 @@ export default function DocumentScreen() {
             doc={doc}
             author={memberName(doc.created_by)}
             onEdit={canEdit ? () => setNoteEditing(true) : undefined}
-            note={canEdit ? undefined : `書き直せるのは、作った ${memberName(doc.created_by)} さんだけです。`}
+            social={doc.visibility === 'space'}
+            editors={coEditors.filter((p) => p.editing).map((p) => memberName(p.user_id))}
           />
         )}
         <ErrorText message={error} />
@@ -418,6 +462,8 @@ function ReadOnlyView({ doc, author }: { doc: Document; author: string }) {
 /** 作成者・更新の記録 */
 function HistoryCard({ doc, memberName }: { doc: Document; memberName: (id: string) => string }) {
   const edited = doc.updated_at !== doc.created_at;
+  const lastBy = (doc.content as { last_by?: unknown } | null)?.last_by;
+  const lastByName = typeof lastBy === 'string' ? lastBy : null;
   return (
     <Card style={styles.history}>
       <View style={styles.historyLine}>
@@ -430,7 +476,8 @@ function HistoryCard({ doc, memberName }: { doc: Document; memberName: (id: stri
         <View style={styles.historyLine}>
           <Icon name="time-outline" size={14} color="textTertiary" />
           <AppText variant="small" color="textSecondary">
-            更新：{formatDateTime(doc.updated_at)}
+            更新：{lastByName ? `${memberName(lastByName)}・` : ''}
+            {formatDateTime(doc.updated_at)}
           </AppText>
         </View>
       )}
