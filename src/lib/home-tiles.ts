@@ -6,7 +6,6 @@ export type HomeTileId =
   | 'photo'
   | 'talk'
   | 'anniversary'
-  | 'diary'
   | 'album'
   | 'wish'
   | 'memo'
@@ -19,16 +18,15 @@ export const HomeTiles: Record<HomeTileId, { label: string; size: HomeTileSize }
   photo: { label: '新しい写真', size: 'square' },
   talk: { label: 'トーク', size: 'square' },
   anniversary: { label: 'もうすぐの記念日', size: 'square' },
-  diary: { label: '今日の日記', size: 'square' },
+  memo: { label: '最近のメモ', size: 'square' },
   album: { label: 'アルバム', size: 'wide' },
   // ここから下は、はじめは出ず「追加できるタイル」から足すもの
   wish: { label: 'やりたいこと', size: 'square' },
-  memo: { label: '最近のメモ', size: 'square' },
   countdown: { label: 'カウントダウン', size: 'square' },
 };
 
 /** はじめの並び：横長の「今日の予定」→ 正方形 4 つ → 横長のアルバム */
-export const DEFAULT_HOME_TILES: HomeTileId[] = ['today', 'photo', 'talk', 'anniversary', 'diary', 'album'];
+export const DEFAULT_HOME_TILES: HomeTileId[] = ['today', 'photo', 'talk', 'anniversary', 'memo', 'album'];
 
 const ALL = Object.keys(HomeTiles) as HomeTileId[];
 const key = (spaceId: string) => `homeTiles.${spaceId}`;

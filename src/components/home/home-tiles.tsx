@@ -11,7 +11,6 @@ import { fetchRecentPhotos, subscribeToSpaceAlbums, usePhotoUrls, type Photo } f
 import {
   documentHeadline,
   fetchDocuments,
-  findMyDiary,
   firstLine,
   formatUpdated,
   subscribeToSpaceDocuments,
@@ -28,7 +27,6 @@ import {
   formatYears,
   startOfDay,
   subscribeToSpaceEvents,
-  toDateKey,
   type Occurrence,
 } from '@/lib/events';
 import { fetchFeedEvents } from '@/lib/calendar-feeds';
@@ -56,7 +54,6 @@ export type HomeData = {
   photos: Photo[] | null;
   conversations: ConversationSummary[] | null;
   /** 今日の自分の日記（まだ書いていなければ null。読み込み中は undefined） */
-  diary: Document | null | undefined;
   /** 未完了のやりたいこと（やりたい度の平均が高い順。評価が無ければ新しい順） */
   wishes: WishWithRating[] | null;
   /** いちばん最近更新されたメモ（無ければ null。読み込み中は undefined） */
@@ -75,7 +72,6 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
   const themeColor = useTheme().primary;
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [conversations, setConversations] = useState<ConversationSummary[] | null>(null);
-  const [diary, setDiary] = useState<Document | null | undefined>(undefined);
   const [wishes, setWishes] = useState<WishWithRating[] | null>(null);
   const [memo, setMemo] = useState<Document | null | undefined>(undefined);
 
@@ -131,15 +127,14 @@ export function useHomeData(spaceId: string, userId: string | null): HomeData {
       loadWishes();
       loadMemo();
       fetchConversations(spaceId).then(setConversations, () => setConversations([]));
-      if (userId) findMyDiary(spaceId, userId, toDateKey(new Date())).then(setDiary, () => setDiary(null));
-    }, [spaceId, userId, loadEvents, loadExternal, loadPhotos, loadWishes, loadMemo]),
+    }, [spaceId, loadEvents, loadExternal, loadPhotos, loadWishes, loadMemo]),
   );
   useEffect(() => subscribeToSpaceEvents(spaceId, loadEvents), [spaceId, loadEvents]);
   useEffect(() => subscribeToSpaceAlbums(spaceId, loadPhotos), [spaceId, loadPhotos]);
   useEffect(() => subscribeToWishes(spaceId, loadWishes), [spaceId, loadWishes]);
   useEffect(() => subscribeToSpaceDocuments(spaceId, loadMemo), [spaceId, loadMemo]);
 
-  return { upcoming, external, photos, conversations, diary, wishes, memo };
+  return { upcoming, external, photos, conversations, wishes, memo };
 }
 
 // ---------------------------------------------------------------------
@@ -165,8 +160,6 @@ export function HomeTile({ id, ...props }: TileProps & { id: HomeTileId }) {
       return <TalkTile {...props} />;
     case 'anniversary':
       return <AnniversaryTile {...props} />;
-    case 'diary':
-      return <DiaryTile {...props} />;
     case 'album':
       return <AlbumTile {...props} />;
     case 'wish':
@@ -513,45 +506,6 @@ function AnniversaryTile({ spaceId, data, editing, onLongPress }: TileProps) {
             <AppText variant="small" color="textSecondary">
               30日以内のものが出ます
             </AppText>
-          </>
-        )}
-      </View>
-    </TileFrame>
-  );
-}
-
-/** 正方形：今日の日記（書いていれば中身、まだなら「書く」） */
-function DiaryTile({ spaceId, data, editing, onLongPress }: TileProps) {
-  const theme = useTheme();
-  const diary = data.diary;
-  const open = () =>
-    diary
-      ? router.push({ pathname: '/space/[spaceId]/doc/[docId]', params: { spaceId, docId: diary.id } })
-      : router.push({ pathname: '/space/[spaceId]/diary-form', params: { spaceId, date: toDateKey(new Date()) } });
-
-  return (
-    <TileFrame onPress={open} editing={editing} onLongPress={onLongPress} label={diary ? '今日の日記を開く' : '今日の日記を書く'}
-      style={[styles.square, { backgroundColor: mix(theme.surface, theme.accent, 0.09) }]}>
-      <TileHead icon="book-outline" label="DIARY" />
-      <View style={styles.squareBottom}>
-        {diary ? (
-          <>
-            <AppText variant="label" numberOfLines={1}>
-              {diary.title || '今日の日記'}
-            </AppText>
-            <AppText variant="small" color="textSecondary" numberOfLines={3}>
-              {diary.body}
-            </AppText>
-          </>
-        ) : (
-          <>
-            <AppText variant="heading">今日はどんな日？</AppText>
-            <View style={[styles.write, { borderColor: theme.primary }]}>
-              <Icon name="create-outline" size={14} color="primary" />
-              <AppText variant="label" color="primary">
-                書く
-              </AppText>
-            </View>
           </>
         )}
       </View>

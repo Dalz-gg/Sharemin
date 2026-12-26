@@ -39,7 +39,6 @@ const TILE_ICONS: Record<HomeTileId, IconName> = {
   photo: 'image-outline',
   talk: 'chatbubble-outline',
   anniversary: 'heart-outline',
-  diary: 'book-outline',
   album: 'images-outline',
   wish: 'star-outline',
   memo: 'document-text-outline',
