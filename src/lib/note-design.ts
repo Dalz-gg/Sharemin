@@ -560,6 +560,7 @@ export const IconStickerGroups: { key: string; label: string; icons: IconName[] 
       'heart-outline', 'star-outline', 'sparkles-outline', 'happy-outline', 'thumbs-up-outline', 'heart-circle-outline',
       'heart-half-outline', 'heart-dislike-outline', 'chatbubble-ellipses-outline', 'chatbubbles-outline', 'bulb-outline', 'flash-outline',
       'diamond-outline', 'infinite-outline', 'hand-left-outline', 'finger-print-outline',
+      'sad-outline', 'skull-outline', 'rocket-outline', 'star-half-outline', 'chatbox-ellipses-outline', 'megaphone-outline', 'notifications-outline', 'at-outline',
     ],
   },
   {
@@ -604,6 +605,32 @@ export const IconStickerGroups: { key: string; label: string; icons: IconName[] 
       'home-outline', 'book-outline', 'pencil-outline', 'bed-outline', 'shirt-outline', 'glasses-outline',
       'key-outline', 'time-outline', 'alarm-outline', 'calendar-outline', 'mail-outline', 'call-outline',
       'headset-outline', 'tv-outline', 'phone-portrait-outline', 'briefcase-outline', 'barbell-outline', 'cut-outline',
+      'cash-outline', 'card-outline', 'wallet-outline', 'lock-closed-outline', 'lock-open-outline', 'thermometer-outline', 'flame-outline', 'battery-charging-outline', 'pint-outline',
+    ],
+  },
+  {
+    key: 'mark',
+    label: 'しるし',
+    icons: [
+      'checkmark-circle-outline', 'checkmark-done-outline', 'add-circle-outline', 'close-circle-outline', 'alert-circle-outline', 'help-circle-outline', 'information-circle-outline', 'remove-circle-outline',
+      'arrow-forward-circle-outline', 'arrow-up-circle-outline', 'bookmark-outline', 'bookmarks-outline', 'pricetag-outline', 'pricetags-outline', 'paper-plane-outline', 'send-outline', 'pulse-outline', 'analytics-outline',
+      'stats-chart-outline', 'podium-outline', 'triangle-outline', 'square-outline', 'ellipse-outline', 'shapes-outline', 'cube-outline', 'prism-outline',
+    ],
+  },
+  {
+    key: 'study',
+    label: 'まなび',
+    icons: [
+      'library-outline', 'newspaper-outline', 'document-text-outline', 'clipboard-outline', 'attach-outline', 'calculator-outline', 'laptop-outline', 'desktop-outline', 'watch-outline', 'hourglass-outline', 'stopwatch-outline', 'create-outline',
+      'color-wand-outline', 'color-fill-outline', 'flask-outline', 'telescope-outline', 'magnet-outline', 'extension-puzzle-outline',
+    ],
+  },
+  {
+    key: 'play',
+    label: 'あそび',
+    icons: [
+      'dice-outline', 'disc-outline', 'radio-outline', 'albums-outline', 'videocam-outline', 'image-outline', 'images-outline', 'aperture-outline', 'walk-outline', 'fitness-outline', 'footsteps-outline', 'body-outline',
+      'people-outline', 'person-add-outline', 'man-outline', 'woman-outline', 'storefront-outline', 'basket-outline',
     ],
   },
 ];
@@ -636,6 +663,16 @@ export const Shapes = {
   circle: { label: 'まる', ratio: 1 },
   corner: { label: 'コーナー飾り', ratio: 1 },
   ticket: { label: 'チケット', ratio: 0.45 },
+  speech: { label: '吹き出し', ratio: 0.8 },
+  label: { label: 'ラベル', ratio: 0.42 },
+  stamp: { label: 'まるスタンプ', ratio: 1 },
+  crown: { label: 'おうかん', ratio: 0.7 },
+  moon: { label: '三日月', ratio: 1 },
+  leaf: { label: 'はっぱ', ratio: 0.6 },
+  hearts: { label: 'ハートいっぱい', ratio: 0.6 },
+  bunting: { label: 'フラッグ', ratio: 0.36 },
+  memo: { label: 'メモ用紙', ratio: 1 },
+  rainbow: { label: 'にじ', ratio: 0.55 },
 } as const satisfies Record<string, { label: string; ratio: number }>;
 
 export type ShapeKey = keyof typeof Shapes;

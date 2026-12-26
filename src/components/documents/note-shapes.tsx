@@ -238,6 +238,107 @@ function ShapeBody({ shape, color }: { shape: string; color: string }) {
           <Rect x={8} y={8} width={60} height={29} rx={2} fill="none" stroke={light} strokeWidth={1.2} />
         </>
       );
+    case 'speech':
+      return (
+        <Path
+          d="M14 4 H86 Q96 4 96 14 V52 Q96 62 86 62 H44 L24 78 L28 62 H14 Q4 62 4 52 V14 Q4 4 14 4 Z"
+          fill={color}
+          stroke={dark}
+          strokeWidth={1.5}
+          strokeLinejoin="round"
+        />
+      );
+    case 'label':
+      return (
+        <>
+          <Path d="M0 0 H86 L100 21 L86 42 H0 Z" fill={color} />
+          <Circle cx={84} cy={21} r={4} fill={light} />
+          <Line x1={8} y1={6} x2={8} y2={36} stroke={light} strokeWidth={1.2} strokeDasharray="2 3" />
+        </>
+      );
+    case 'stamp':
+      return (
+        <>
+          <Circle cx={50} cy={50} r={46} {...stroke} strokeWidth={4} />
+          <Circle cx={50} cy={50} r={38} {...stroke} strokeWidth={1.5} />
+          <Polygon points={starPoints(5, 18, 8, 50, 52)} fill={color} />
+          <Line x1={24} y1={26} x2={76} y2={26} stroke={color} strokeWidth={1.5} strokeDasharray="3 4" />
+          <Line x1={24} y1={76} x2={76} y2={76} stroke={color} strokeWidth={1.5} strokeDasharray="3 4" />
+        </>
+      );
+    case 'crown':
+      return (
+        <>
+          <Path d="M8 62 L4 16 L28 38 L50 6 L72 38 L96 16 L92 62 Z" fill={color} stroke={dark} strokeWidth={2} strokeLinejoin="round" />
+          <Rect x={8} y={56} width={84} height={10} fill={dark} />
+          <Circle cx={50} cy={40} r={5} fill={light} />
+          <Circle cx={28} cy={46} r={3.5} fill={light} />
+          <Circle cx={72} cy={46} r={3.5} fill={light} />
+        </>
+      );
+    case 'moon':
+      return <Path d="M60 6 A44 44 0 1 0 94 70 A36 36 0 1 1 60 6 Z" fill={color} />;
+    case 'leaf':
+      return (
+        <>
+          <Path d="M4 56 C10 20 50 0 96 4 C92 40 60 60 4 56 Z" fill={color} />
+          <Path d="M8 52 C34 38 60 22 88 10" stroke={light} strokeWidth={2} fill="none" strokeLinecap="round" />
+        </>
+      );
+    case 'hearts':
+      return (
+        <>
+          {[
+            [18, 30, 14],
+            [50, 22, 20],
+            [82, 32, 13],
+            [34, 46, 9],
+            [68, 48, 8],
+          ].map(([cx, cy, r], i) => (
+            <Path
+              key={i}
+              d={`M${cx} ${cy + r * 0.9} C${cx - r * 1.2} ${cy + r * 0.1} ${cx - r} ${cy - r * 0.9} ${cx} ${cy - r * 0.35} C${cx + r} ${cy - r * 0.9} ${cx + r * 1.2} ${cy + r * 0.1} ${cx} ${cy + r * 0.9} Z`}
+              fill={i % 2 ? light : color}
+            />
+          ))}
+        </>
+      );
+    case 'bunting':
+      return (
+        <>
+          <Path d="M0 4 Q50 14 100 4" {...stroke} strokeWidth={1.5} />
+          {Array.from({ length: 6 }, (_, i) => {
+            const x = 4 + i * 16;
+            const y = 5 + Math.sin(((i + 0.5) / 6) * Math.PI) * 5;
+            return <Polygon key={i} points={`${x},${y} ${x + 14},${y} ${x + 7},${y + 24}`} fill={i % 2 ? light : color} />;
+          })}
+        </>
+      );
+    case 'memo':
+      return (
+        <>
+          <Path d="M6 6 H94 V78 L78 94 H6 Z" fill={light} stroke={color} strokeWidth={2} strokeLinejoin="round" />
+          <Path d="M94 78 H78 V94" fill={color} />
+          {[30, 46, 62].map((y) => (
+            <Line key={y} x1={16} y1={y} x2={84} y2={y} stroke={color} strokeWidth={1.2} opacity={0.6} />
+          ))}
+          <Rect x={36} y={0} width={28} height={10} fill={color} opacity={0.7} />
+        </>
+      );
+    case 'rainbow':
+      return (
+        <>
+          {[46, 38, 30, 22].map((r, i) => (
+            <Path
+              key={r}
+              d={`M${50 - r} 54 A${r} ${r} 0 0 1 ${50 + r} 54`}
+              fill="none"
+              stroke={mix(color, '#FFFFFF', i * 0.22)}
+              strokeWidth={7}
+            />
+          ))}
+        </>
+      );
     default:
       return <Circle cx={50} cy={50} r={40} fill={color} />;
   }

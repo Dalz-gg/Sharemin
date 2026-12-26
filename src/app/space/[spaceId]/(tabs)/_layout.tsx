@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useSpace } from '@/lib/space-context';
 import { useTalkUnreadCount } from '@/lib/talk';
 
-/** スペースの中の 5 つのタブ（下のバーはすりガラスの浮いたバー） */
+/** スペースの中の 6 つのタブ（下のバーはすりガラスの浮いたバー） */
 export default function SpaceTabsLayout() {
   const theme = useTheme();
   const { space, spaceId } = useSpace();
@@ -77,6 +77,7 @@ export default function SpaceTabsLayout() {
         <Tabs.Screen name="lists" options={{ title: 'リスト', tabBarIcon: tabIcon('list-outline') }} />
         <Tabs.Screen name="calendar" options={{ title: 'カレンダー', tabBarIcon: tabIcon('calendar-outline') }} />
         <Tabs.Screen name="notes" options={{ title: 'ノート', tabBarIcon: tabIcon('book-outline') }} />
+        <Tabs.Screen name="album" options={{ title: 'アルバム', tabBarIcon: tabIcon('images-outline') }} />
         <Tabs.Screen
           name="talk"
           options={{

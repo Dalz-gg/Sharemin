@@ -369,7 +369,7 @@ function PhotoTile({ spaceId, data, editing, onLongPress }: TileProps) {
   if (!photo) {
     return (
       <TileFrame
-        onPress={() => router.push({ pathname: '/space/[spaceId]/albums', params: { spaceId } })}
+        onPress={() => router.navigate({ pathname: '/space/[spaceId]/album', params: { spaceId } })}
         editing={editing}
       onLongPress={onLongPress}
         label="アルバムを開く"
@@ -564,7 +564,7 @@ function AlbumTile({ spaceId, data, editing, onLongPress }: TileProps) {
   const theme = useTheme();
   const photos = (data.photos ?? []).slice(0, 4);
   const urls = usePhotoUrls(photos.map((p) => p.thumb_path));
-  const openAlbums = () => router.push({ pathname: '/space/[spaceId]/albums', params: { spaceId } });
+  const openAlbums = () => router.navigate({ pathname: '/space/[spaceId]/album', params: { spaceId } });
 
   return (
     <TileFrame onPress={openAlbums} editing={editing} onLongPress={onLongPress} label="アルバムを開く" style={styles.album}>
